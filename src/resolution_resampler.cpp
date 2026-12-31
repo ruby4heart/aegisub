@@ -134,6 +134,8 @@ namespace {
 		VariableDataType curType = cur->GetType();
 		if (curType == VariableDataType::FLOAT)
 			cur->Set((cur->Get<double>() + shift) * resizer);
+		else if (curType == VariableDataType::INT && cur->Get<std::string>().find('.') != std::string::npos)
+			cur->Set((cur->Get<double>() + shift) * resizer);
 		else if (curType == VariableDataType::INT)
 			cur->Set<int>((cur->Get<int>() + shift) * resizer + 0.5);
 	}

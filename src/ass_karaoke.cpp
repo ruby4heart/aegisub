@@ -52,7 +52,8 @@ std::vector<KaraokeSyllable> ParseKaraokeSyllables(const AssDialogue *line) {
 			auto ovr = static_cast<AssDialogueBlockOverride*>(block.get());
 			bool in_tag = false;
 			for (auto& tag : ovr->Tags) {
-				if (tag.IsValid() && boost::istarts_with(tag.Name, "\\k")) {
+				// \kt moves the start of the next syllable but isn't one itself
+				if (tag.IsValid() && boost::istarts_with(tag.Name, "\\k") && tag.Name != "\\kt") {
 					if (in_tag) {
 						syl.ovr_tags[syl.text.size()] += "}";
 						in_tag = false;

@@ -100,6 +100,8 @@ public:
 };
 
 class AssDialogueBlockOverride final : public AssDialogueBlock {
+	size_t parsed_tags = 0;
+
 public:
 	AssDialogueBlockOverride(std::string const& text = std::string()) : AssDialogueBlock(text) { }
 
@@ -109,6 +111,9 @@ public:
 	std::string GetText() override;
 	void ParseTags();
 	void AddTag(std::string const& tag);
+
+	/// Has anything in this block been changed since it was parsed?
+	bool IsModified() const;
 
 	/// Type of callback function passed to ProcessParameters
 	typedef void (*ProcessParametersCallback)(std::string const&, AssOverrideParameter *, void *);

@@ -40,6 +40,7 @@
 
 #include <boost/range/adaptor/filtered.hpp>
 #include <boost/range/adaptor/transformed.hpp>
+#include <algorithm>
 #include <functional>
 
 using namespace boost::adaptors;
@@ -96,8 +97,18 @@ template<> AssDialogueBlockOverride *AssOverrideParameter::Get<AssDialogueBlockO
 
 template<> void AssOverrideParameter::Set<std::string>(std::string new_value) {
 	omitted = false;
+	modified = true;
 	value = new_value;
 	block.reset();
+}
+
+void AssOverrideParameter::SetOriginal(std::string text) {
+	Set(std::move(text));
+	modified = false;
+}
+
+bool AssOverrideParameter::IsModified() const {
+	return modified || (block && block->IsModified());
 }
 
 template<> void AssOverrideParameter::Set<int>(int new_value) {
@@ -175,7 +186,7 @@ static std::vector<AssOverrideTagProto> proto;
 static void load_protos() {
 	if (!proto.empty()) return;
 
-	proto.resize(56);
+	proto.resize(85);
 	int i = 0;
 
 	// Longer tag names must appear before shorter tag names
@@ -200,6 +211,60 @@ static void load_protos() {
 	proto[i].AddParam(VariableDataType::INT, AssParameterClass::RELATIVE_TIME_START);
 	proto[i].AddParam(VariableDataType::INT, AssParameterClass::RELATIVE_TIME_START);
 	proto[i].AddParam(VariableDataType::INT, AssParameterClass::RELATIVE_TIME_START);
+
+	// VSFilterMod tags. Those which begin with the name of a standard tag have
+	// to be listed before it.
+	using enum AssParameterClass;
+	auto add = [&](const char *name, std::initializer_list<std::pair<VariableDataType, AssParameterClass>> params) {
+		proto[++i].name = name;
+		for (auto [type, classification] : params)
+			proto[i].AddParam(type, classification);
+	};
+	constexpr auto F = VariableDataType::FLOAT;
+	constexpr auto N = VariableDataType::INT;
+	constexpr auto T = VariableDataType::TEXT;
+
+	// \mover(<x1>,<y1>,<x2>,<y2>,<angle1>,<angle2>,<radius1>,<radius2>[,<t1>,<t2>])
+	add("\\mover", {{F, ABSOLUTE_POS_X}, {F, ABSOLUTE_POS_Y}, {F, ABSOLUTE_POS_X}, {F, ABSOLUTE_POS_Y},
+		{F, NORMAL}, {F, NORMAL}, {F, ABSOLUTE_SIZE_XY}, {F, ABSOLUTE_SIZE_XY},
+		{N, RELATIVE_TIME_START}, {N, RELATIVE_TIME_START}});
+	// \moves3(<x1>,<y1>,<x2>,<y2>,<x3>,<y3>[,<t1>,<t2>])
+	add("\\moves3", {{F, ABSOLUTE_POS_X}, {F, ABSOLUTE_POS_Y}, {F, ABSOLUTE_POS_X}, {F, ABSOLUTE_POS_Y},
+		{F, ABSOLUTE_POS_X}, {F, ABSOLUTE_POS_Y},
+		{N, RELATIVE_TIME_START}, {N, RELATIVE_TIME_START}});
+	// \moves4(<x1>,<y1>,<x2>,<y2>,<x3>,<y3>,<x4>,<y4>[,<t1>,<t2>])
+	add("\\moves4", {{F, ABSOLUTE_POS_X}, {F, ABSOLUTE_POS_Y}, {F, ABSOLUTE_POS_X}, {F, ABSOLUTE_POS_Y},
+		{F, ABSOLUTE_POS_X}, {F, ABSOLUTE_POS_Y}, {F, ABSOLUTE_POS_X}, {F, ABSOLUTE_POS_Y},
+		{N, RELATIVE_TIME_START}, {N, RELATIVE_TIME_START}});
+	// \movevc(<dx1>,<dy1>[,<dx2>,<dy2>[,<t1>,<t2>]]), offsets for the vector clip
+	add("\\movevc", {{F, ABSOLUTE_SIZE_X}, {F, ABSOLUTE_SIZE_Y}, {F, ABSOLUTE_SIZE_X}, {F, ABSOLUTE_SIZE_Y},
+		{N, RELATIVE_TIME_START}, {N, RELATIVE_TIME_START}});
+	// \distort(<u1>,<v1>,<u2>,<v2>,<u3>,<v3>), fractions of the glyph's size
+	add("\\distort", {{F, NORMAL}, {F, NORMAL}, {F, NORMAL}, {F, NORMAL}, {F, NORMAL}, {F, NORMAL}});
+	// \jitter(<left>,<right>,<up>,<down>[,<period>[,<seed>]])
+	add("\\jitter", {{F, ABSOLUTE_SIZE_X}, {F, ABSOLUTE_SIZE_X}, {F, ABSOLUTE_SIZE_Y}, {F, ABSOLUTE_SIZE_Y},
+		{N, NORMAL}, {N, NORMAL}});
+	add("\\1img", {{T, NORMAL}, {F, NORMAL}, {F, NORMAL}}); // \1img(<path>[,<x>,<y>])
+	add("\\2img", {{T, NORMAL}, {F, NORMAL}, {F, NORMAL}});
+	add("\\3img", {{T, NORMAL}, {F, NORMAL}, {F, NORMAL}});
+	add("\\4img", {{T, NORMAL}, {F, NORMAL}, {F, NORMAL}});
+	add("\\1vc", {{T, COLOR}, {T, COLOR}, {T, COLOR}, {T, COLOR}}); // \1vc(<top left>,<top right>,<bottom left>,<bottom right>)
+	add("\\2vc", {{T, COLOR}, {T, COLOR}, {T, COLOR}, {T, COLOR}});
+	add("\\3vc", {{T, COLOR}, {T, COLOR}, {T, COLOR}, {T, COLOR}});
+	add("\\4vc", {{T, COLOR}, {T, COLOR}, {T, COLOR}, {T, COLOR}});
+	add("\\1va", {{T, ALPHA}, {T, ALPHA}, {T, ALPHA}, {T, ALPHA}});
+	add("\\2va", {{T, ALPHA}, {T, ALPHA}, {T, ALPHA}, {T, ALPHA}});
+	add("\\3va", {{T, ALPHA}, {T, ALPHA}, {T, ALPHA}, {T, ALPHA}});
+	add("\\4va", {{T, ALPHA}, {T, ALPHA}, {T, ALPHA}, {T, ALPHA}});
+	add("\\fsvp", {{F, ABSOLUTE_SIZE_Y}}); // \fsvp<vertical offset>
+	add("\\frs", {{F, NORMAL}}); // \frs<baseline angle>
+	add("\\rndx", {{F, ABSOLUTE_SIZE_X}});
+	add("\\rndy", {{F, ABSOLUTE_SIZE_Y}});
+	add("\\rndz", {{F, NORMAL}});
+	add("\\rnds", {{T, NORMAL}}); // \rnds<hexadecimal seed>
+	add("\\rnd", {{F, ABSOLUTE_SIZE_XY}});
+	add("\\z", {{F, NORMAL}}); // \z<depth>
+	add("\\kt", {{F, NORMAL}}); // \kt<start of the next syllable>
 
 	// \move(<x1>,<y1>,<x2>,<y2>[,<t1>,<t2>])
 	i++;
@@ -242,17 +307,23 @@ static void load_protos() {
 
 	proto[++i].Set("\\fscx", VariableDataType::FLOAT, AssParameterClass::RELATIVE_SIZE_X); // \fscx<percent>
 	proto[++i].Set("\\fscy", VariableDataType::FLOAT, AssParameterClass::RELATIVE_SIZE_Y); // \fscy<percent>
-	// \pos(<x>,<y>)
+	add("\\fsc", {{F, NORMAL}}); // \fsc<percent> (VSFilterMod)
+	// \pos(<x>,<y>[,<z>]), <z> is VSFilterMod only
 	i++;
 	proto[i].name = "\\pos";
 	proto[i].AddParam(VariableDataType::FLOAT, AssParameterClass::ABSOLUTE_POS_X);
 	proto[i].AddParam(VariableDataType::FLOAT, AssParameterClass::ABSOLUTE_POS_Y);
+	proto[i].AddParam(VariableDataType::FLOAT);
 
-	// \org(<x>,<y>)
+	// \org(<x1>,<y1>[,<x2>,<y2>[,<t1>,<t2>]]), more than two are VSFilterMod only
 	i++;
 	proto[i].name = "\\org";
 	proto[i].AddParam(VariableDataType::FLOAT, AssParameterClass::ABSOLUTE_POS_X);
 	proto[i].AddParam(VariableDataType::FLOAT, AssParameterClass::ABSOLUTE_POS_Y);
+	proto[i].AddParam(VariableDataType::FLOAT, AssParameterClass::ABSOLUTE_POS_X);
+	proto[i].AddParam(VariableDataType::FLOAT, AssParameterClass::ABSOLUTE_POS_Y);
+	proto[i].AddParam(VariableDataType::INT, AssParameterClass::RELATIVE_TIME_START);
+	proto[i].AddParam(VariableDataType::INT, AssParameterClass::RELATIVE_TIME_START);
 
 	proto[++i].Set("\\pbo", VariableDataType::INT, AssParameterClass::ABSOLUTE_SIZE_Y); // \pbo<y>
 	// \fad(<t1>,<t2>)
@@ -380,7 +451,7 @@ void parse_parameters(AssOverrideTag *tag, std::string_view text, AssOverrideTag
 		if (!(curproto.optional & parsFlag) || curPar >= totalPars)
 			continue;
 
-		tag->Params.back().Set(paramList[curPar++]);
+		tag->Params.back().SetOriginal(paramList[curPar++]);
 	}
 }
 
@@ -396,6 +467,8 @@ void AssDialogueBlockOverride::ParseTags() {
 		if (depth > 0) {
 			if (text[i] == ')')
 				--depth;
+			else if (text[i] == '(')
+				++depth;
 		}
 		else if (text[i] == '\\') {
 			Tags.emplace_back(text.substr(start, i - start));
@@ -407,16 +480,33 @@ void AssDialogueBlockOverride::ParseTags() {
 
 	if (!text.empty())
 		Tags.emplace_back(text.substr(start));
+	parsed_tags = Tags.size();
 }
 
 void AssDialogueBlockOverride::AddTag(std::string const& tag) {
 	Tags.emplace_back(tag);
 }
 
-static std::string tag_str(AssOverrideTag const& t) { return t; }
 std::string AssDialogueBlockOverride::GetText() {
-	text = agi::Str("{", agi::Join("", Tags | transformed(tag_str)), "}");
+	std::string new_text = "{";
+	for (size_t i = 0; i < Tags.size(); ++i) {
+		std::string tag = Tags[i];
+		new_text += tag;
+		// A tag which was never closed swallows everything after it, so it has
+		// to be closed if something was added
+		if (i + 1 < Tags.size()) {
+			auto unclosed = std::count(tag.begin(), tag.end(), '(') - std::count(tag.begin(), tag.end(), ')');
+			if (unclosed > 0) new_text.append(unclosed, ')');
+		}
+	}
+	new_text += "}";
+	text = std::move(new_text);
 	return text;
+}
+
+bool AssDialogueBlockOverride::IsModified() const {
+	return Tags.size() != parsed_tags || std::any_of(Tags.begin(), Tags.end(),
+		[](AssOverrideTag const& tag) { return tag.IsModified(); });
 }
 
 void AssDialogueBlockOverride::ProcessParameters(ProcessParametersCallback callback, void *userData) {
@@ -441,6 +531,13 @@ void AssOverrideTag::Clear() {
 	Params.clear();
 	Params.reserve(6);
 	valid = false;
+	original.clear();
+	parsed_params = 0;
+}
+
+bool AssOverrideTag::IsModified() const {
+	return !valid || Params.size() != parsed_params || !original.starts_with(Name) ||
+		std::any_of(Params.begin(), Params.end(), [](AssOverrideParameter const& p) { return p.IsModified(); });
 }
 
 void AssOverrideTag::SetText(const std::string &text) {
@@ -450,17 +547,21 @@ void AssOverrideTag::SetText(const std::string &text) {
 			Name = cur->name;
 			parse_parameters(this, text.substr(Name.size()), cur);
 			valid = true;
+			original = text;
+			parsed_params = Params.size();
 			return;
 		}
 	}
 
 	// Junk tag
+	Clear();
 	Name = text;
-	valid = false;
 }
 
 static std::string param_str(AssOverrideParameter const& p) { return p.Get<std::string>(); }
 AssOverrideTag::operator std::string() const {
+	if (valid && !IsModified()) return original;
+
 	std::string result = Name;
 
 	// Determine if it needs parentheses

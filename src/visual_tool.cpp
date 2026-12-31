@@ -361,7 +361,9 @@ Vector2D VisualToolBase::GetLinePosition(AssDialogue *diag) {
 	auto blocks = diag->ParseTags();
 
 	if (Vector2D ret = vec_or_bad(find_tag(blocks, "\\pos"), 0, 1)) return ret;
-	if (Vector2D ret = vec_or_bad(find_tag(blocks, "\\move"), 0, 1)) return ret;
+	for (auto name : {"\\move", "\\moves3", "\\moves4", "\\mover"}) {
+		if (Vector2D ret = vec_or_bad(find_tag(blocks, name), 0, 1)) return ret;
+	}
 
 	// Get default position
 	auto margin = diag->Margin;
@@ -532,10 +534,11 @@ void VisualToolBase::SetOverride(AssDialogue* line, std::string const& tag, std:
 	if (!line) return;
 
 	std::string removeTag;
+	auto is_movement = [](std::string const& name) {
+		return name == "\\pos" || name == "\\move" || name == "\\mover" || name == "\\moves3" || name == "\\moves4";
+	};
 	if (tag == "\\1c") removeTag = "\\c";
 	else if (tag == "\\frz") removeTag = "\\fr";
-	else if (tag == "\\pos") removeTag = "\\move";
-	else if (tag == "\\move") removeTag = "\\pos";
 	else if (tag == "\\clip") removeTag = "\\iclip";
 	else if (tag == "\\iclip") removeTag = "\\clip";
 
@@ -548,7 +551,7 @@ void VisualToolBase::SetOverride(AssDialogue* line, std::string const& tag, std:
 		// Remove old of same
 		for (size_t i = 0; i < ovr->Tags.size(); i++) {
 			std::string const& name = ovr->Tags[i].Name;
-			if (tag == name || removeTag == name) {
+			if (tag == name || removeTag == name || (is_movement(tag) && is_movement(name))) {
 				ovr->Tags.erase(ovr->Tags.begin() + i);
 				i--;
 			}

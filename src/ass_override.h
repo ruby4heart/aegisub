@@ -70,6 +70,7 @@ class AssOverrideParameter {
 	std::string value;
 	mutable std::unique_ptr<AssDialogueBlockOverride> block;
 	VariableDataType type;
+	bool modified = false;
 
 public:
 	AssOverrideParameter(VariableDataType type, AssParameterClass classification);
@@ -83,6 +84,10 @@ public:
 	/// Is this parameter actually present?
 	bool omitted = true;
 
+	/// Has the value been changed since it was parsed?
+	bool IsModified() const;
+	void SetOriginal(std::string text);
+
 	VariableDataType GetType() const { return type; }
 	template<class T> void Set(T param);
 	template<class T> T Get() const;
@@ -93,6 +98,10 @@ public:
 
 class AssOverrideTag {
 	bool valid = false;
+	/// Text this tag was parsed from. Written back verbatim unless a parameter
+	/// was changed, so that editing one tag never rewrites its neighbours.
+	std::string original;
+	size_t parsed_params = 0;
 
 public:
 	AssOverrideTag() = default;
@@ -104,6 +113,8 @@ public:
 	std::vector<AssOverrideParameter> Params;
 
 	bool IsValid() const { return valid; }
+	/// Does this need to be written out from its parameters rather than as parsed?
+	bool IsModified() const;
 	void Clear();
 	void SetText(const std::string &text);
 	operator std::string() const;
