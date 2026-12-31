@@ -248,6 +248,7 @@ else
         # Aegisub registers only wxPNGHandler. Avoid building the unused TIFF
         # codec and its additional zlib/JPEG dependency plumbing.
         'wxUSE_LIBTIFF': 'OFF',
+        'wxUSE_LIBWEBP': 'OFF',
         'wxUSE_ZLIB': 'sys',            # supplied by Meson below
         'CMAKE_BUILD_TYPE': build_type,
         'wxUSE_IMAGE': true,
