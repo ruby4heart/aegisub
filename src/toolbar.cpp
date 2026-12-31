@@ -35,7 +35,11 @@
 #include <vector>
 
 #include <wx/frame.h>
+#include <wx/brush.h>
 #include <wx/toolbar.h>
+#ifdef __WXMSW__
+#include <wx/msw/wrapwin.h>
+#endif
 
 namespace {
 	json::Object const& get_root() {
@@ -161,6 +165,20 @@ namespace {
 				SetBackgroundColour(theme::Get().panel);
 #endif
 		}
+
+#ifdef __WXMSW__
+		/// The native toolbar leaves its background to the parent, which only draws it while
+		/// the toolbar gets painted, so whatever was there before can stay visible
+		WXLRESULT MSWWindowProc(WXUINT message, WXWPARAM w, WXLPARAM l) override {
+			if (message == WM_ERASEBKGND) {
+				RECT rect;
+				::GetClientRect(static_cast<HWND>(GetHWND()), &rect);
+				::FillRect(reinterpret_cast<HDC>(w), &rect, static_cast<HBRUSH>(wxBrush(GetBackgroundColour()).GetResourceHandle()));
+				return 1;
+			}
+			return wxToolBar::MSWWindowProc(message, w, l);
+		}
+#endif
 
 	public:
 		Toolbar(wxWindow *parent, std::string name, agi::Context *c, std::string ht_context, bool vertical)

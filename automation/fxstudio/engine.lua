@@ -57,17 +57,27 @@ include "../autoload/kara-templater.lua"
 -- looks like without its numbers and colours. That way neither adding another
 -- effect nor adjusting one shuffles everything.
 local current, calls = "", {}
-local real_random = math.random
+local bit = require "bit"
 local function hash(s)
 	local h = 5381
 	for i = 1, #s do h = (h * 33 + s:byte(i)) % 4294967296 end
 	return h
 end
+-- 32 bit multiplication, the product of two such numbers does not fit into a double
+local function mul(a, b)
+	local low = a % 65536
+	return (low * b + (a - low) / 65536 * (b % 65536) * 65536) % 4294967296
+end
+-- The last steps of MurmurHash3, neighbouring numbers have nothing in common afterwards
+local function mix(h)
+	h = mul(bit.bxor(h, bit.rshift(h, 16)) % 4294967296, 0x85ebca6b)
+	h = mul(bit.bxor(h, bit.rshift(h, 13)) % 4294967296, 0xc2b2ae35)
+	return bit.bxor(h, bit.rshift(h, 16)) % 4294967296
+end
 math.random = function(a, b)
 	calls[current] = (calls[current] or 0) + 1
-	local h = (hash(current .. ":" .. seed) + calls[current] * 2654435761) % 4294967296
-	h = (h * 1103515245 + 12345) % 4294967296
-	local r = math.floor(h / 65536) / 65536
+	local h = mix((mix(hash(current .. ":" .. seed)) + calls[current]) % 4294967296)
+	local r = h / 4294967296
 	if not a then return r end
 	if not b then a, b = 1, a end
 	if b < a then a, b = b, a end
@@ -116,7 +126,7 @@ local function parse(text)
 		{class = "info", section = "[Script Info]", key = "PlayResX", value = tostring(resx)},
 		{class = "info", section = "[Script Info]", key = "PlayResY", value = tostring(resy)},
 	}
-	local seen = {}
+	local seen, source = {}, 0
 	for line in text:gmatch("[^\n]+") do
 		local key, value = line:match("^(%a+):%s?(.*)$")
 		if key == "Style" then
@@ -136,11 +146,14 @@ local function parse(text)
 				-- Written into files by the studio
 				seed = tonumber(rest:match("^%s*fxseed%s*=%s*(%d+)%s*$")) or seed
 				rest = rest .. "\1" .. row_key(f[9], rest, seen) .. "\1"
+			else
+				source = source + 1
 			end
 			lines[#lines + 1] = {class = "dialogue", section = "[Events]", raw = line, comment = key == "Comment",
 				layer = tonumber(f[1]) or 0, start_time = to_ms(f[2]), end_time = to_ms(f[3]), style = f[4], actor = f[5],
 				margin_l = tonumber(f[6]), margin_r = tonumber(f[7]), margin_t = tonumber(f[8]),
-				margin_b = tonumber(f[8]), effect = f[9], text = rest, extra = {}}
+				margin_b = tonumber(f[8]), effect = f[9], text = rest, extra = {},
+				source = kind ~= "template" and kind ~= "code" and source or nil}
 		end
 	end
 	return lines
@@ -152,7 +165,8 @@ local function clone(t)
 	return r
 end
 
--- Returns the generated lines as text, or nil and what went wrong
+-- Returns the generated lines as text and the numbers of the lines which they
+-- were made of, or nil and what went wrong
 function fx_run(text, new_seed, w, h, frame_rate)
 	log, calls, current = {}, {}, ""
 	seed, resx, resy, fps = new_seed, w, h, frame_rate
@@ -179,13 +193,14 @@ function fx_run(text, new_seed, w, h, frame_rate)
 		return nil, tostring(err)
 	end
 
-	local out = {}
+	local out, used = {}, {}
 	for _, line in rawipairs(list) do
+		if line.source and line.comment and line.effect == "karaoke" then used[#used + 1] = line.source end
 		if line.class == "dialogue" and line.effect == "fx" and line.end_time > line.start_time then
 			out[#out + 1] = ("Dialogue: %d,%s,%s,%s,%s,%d,%d,%d,fx,%s"):format(math.max(0, line.layer), to_time(line.start_time),
 				to_time(line.end_time), line.style, line.actor or "", line.margin_l or 0, line.margin_r or 0, line.margin_t or 0,
 				(line.text:gsub("[\r\n]", " ")))
 		end
 	end
-	return table.concat(out, "\n")
+	return table.concat(out, "\n"), table.concat(used, " ")
 end

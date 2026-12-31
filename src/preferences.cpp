@@ -224,6 +224,9 @@ void Video(wxTreebook *book, Preferences *parent) {
 	p->OptionChoice(general, _("Default Zoom"), choice_zoom, "Video/Default Zoom");
 
 	p->OptionAdd(general, _("Fast jump step in frames"), "Video/Slider/Fast Jump Step");
+	p->OptionAdd(general, _("Smooth preview: draw effects in the background"), "Video/Prefetch/Enabled");
+	p->CellSkip(general);
+	p->OptionAdd(general, _("Memory for smooth preview (MB)"), "Video/Prefetch/Size", {.min = 64, .max = 8192});
 
 	const wxString cscr_arr[3] = { "?video", "?script", "." };
 	wxArrayString scr_res(3, cscr_arr);
@@ -288,6 +291,7 @@ void Interface(wxTreebook *book, Preferences *parent) {
 	auto grid = p->PageSizer(_("Grid"));
 	p->OptionAdd(grid, _("Focus grid on click"), "Subtitle/Grid/Focus Allow");
 	p->OptionAdd(grid, _("Highlight visible subtitles"), "Subtitle/Grid/Highlight Subtitles in Frame");
+	p->OptionAdd(grid, _("Fold generated lines"), "Subtitle/Grid/Fold FX");
 	p->OptionAdd(grid, _("Hide overrides symbol"), "Subtitle/Grid/Hide Overrides Char");
 	p->OptionFont(grid, "Subtitle/Grid/");
 

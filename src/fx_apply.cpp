@@ -53,7 +53,7 @@ bool IsRow(AssDialogue const& line) {
 bool IsGenerated(AssDialogue const& line) { return line.Effect.get() == "fx"; }
 bool IsKaraokeSource(AssDialogue const& line) { return line.Comment && FirstWord(line.Effect) == "karaoke"; }
 bool IsUsable(AssDialogue const& line) {
-	return !IsRow(line) && !IsGenerated(line) && (!line.Comment || IsKaraokeSource(line));
+	return !IsRow(line) && !IsGenerated(line) && line.Actor.get() != "fx mask" && (!line.Comment || IsKaraokeSource(line));
 }
 
 /// Run the engine with a window that allows to cancel it
@@ -236,31 +236,25 @@ FxApplyResult ApplyFx(agi::Context *c, std::vector<AssDialogue *> const& lines, 
 
 FxApplyResult RegenerateFx(agi::Context *c, wxWindow *parent) {
 	FxApplyResult ret;
-	std::set<std::string> styles;
 	std::string script;
 	for (auto const& style : c->ass->Styles) (script += style.GetEntryData()) += '\n';
-	for (auto const& line : c->ass->Events) {
-		if (!IsRow(line)) continue;
-		// "all" makes a row work for every style
-		std::string effect = " " + boost::to_lower_copy(line.Effect.get()) + " ";
-		styles.insert(effect.find(" all ") != effect.npos ? "*" : line.Style.get());
-	}
-	if (styles.empty()) {
-		ret.error = from_wx(_("There are no templates in this file."));
-		return ret;
-	}
-
-	bool all = styles.count("*") > 0;
-	std::vector<AssDialogue *> sources;
+	bool any = false;
+	std::vector<AssDialogue *> lines;
 	for (auto& line : c->ass->Events) {
-		if (IsRow(line))
+		if (IsRow(line)) {
 			(script += RowLine(line)) += '\n';
-		else if (IsUsable(line) && (IsKaraokeSource(line) || all || styles.count(line.Style))) {
+			any = true;
+		}
+		else if (IsUsable(line)) {
 			AssDialogue copy(static_cast<AssDialogueBase const&>(line));
 			copy.Comment = false;
 			(script += copy.GetEntryData()) += '\n';
-			sources.push_back(&line);
+			lines.push_back(&line);
 		}
+	}
+	if (!any) {
+		ret.error = from_wx(_("There are no templates in this file."));
+		return ret;
 	}
 
 	auto result = RunEngine(script, FileOptions(c), parent);
@@ -273,9 +267,13 @@ FxApplyResult RegenerateFx(agi::Context *c, wxWindow *parent) {
 		if (line == active) active = nullptr;
 		delete line;
 	});
-	for (auto line : sources) {
-		line->Comment = true;
-		line->Effect = "karaoke";
+	// Lines without a template stay normal subtitles
+	std::vector<AssDialogue *> sources;
+	for (size_t n : result.used) {
+		if (n >= lines.size()) continue;
+		lines[n]->Comment = true;
+		lines[n]->Effect = "karaoke";
+		sources.push_back(lines[n]);
 	}
 	ret.generated = AddGenerated(c, result.lines);
 	ret.source_lines = sources.size();

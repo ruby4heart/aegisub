@@ -8158,3 +8158,9 @@ msgstr "智能打K"
 
 msgid "Preparing the sound..."
 msgstr "正在准备声音..."
+
+msgid "Memory for smooth preview (MB)"
+msgstr "流畅预览可用内存（MB）"
+
+msgid "Smooth preview: draw effects in the background"
+msgstr "流畅预览：在后台提前渲染特效"

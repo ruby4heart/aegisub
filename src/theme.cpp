@@ -187,8 +187,12 @@ void Init() {
 
 #ifdef __WXMSW__
 	// The native controls only follow after a restart
-	if (kind == DARK)
-		wxTheApp->MSWEnableDarkMode(wxApp::DarkMode_Always, new DarkSettings);
+	if (kind == DARK && !wxTheApp->MSWEnableDarkMode(wxApp::DarkMode_Always, new DarkSettings)) {
+		// Too old for dark controls, and half of a dark window is worse than none
+		kind = LIGHT;
+		SetPalette();
+		SetOptions();
+	}
 #endif
 
 	static agi::signal::Connection slot = OPT_SUB("App/Theme", [](agi::OptionValue const& opt) {

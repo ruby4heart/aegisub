@@ -31,6 +31,7 @@
 #include <libaegisub/path.h>
 
 #include <boost/algorithm/string/predicate.hpp>
+#include <sstream>
 
 using namespace agi::lua;
 
@@ -230,6 +231,8 @@ FxEngine::Result FxEngine::RunScript(std::string const& script, Options const& o
 			result.lines.emplace_back(rest.substr(0, end));
 			rest.remove_prefix(std::min(end + 1, rest.size()));
 		}
+		std::istringstream used(get_string_or_default(L, 2));
+		for (size_t n; used >> n; ) result.used.push_back(n - 1);
 	}
 	lua_settop(L, 0);
 	// Effects leave a lot of garbage behind

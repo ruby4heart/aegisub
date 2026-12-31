@@ -68,6 +68,7 @@
 #include <libaegisub/util.h>
 
 #include <boost/interprocess/streams/bufferstream.hpp>
+#include <filesystem>
 #include <optional>
 #include <wx/clipbrd.h>
 #include <wx/msgdlg.h>
@@ -136,6 +137,34 @@ AegisubApp::AegisubApp() {
 	#endif
 
 }
+
+#ifdef __WXMSW__
+/// Copy styles, hotkeys, scripts and dictionaries of an official Aegisub when
+/// this one is started for the first time. The original files aren't touched.
+static void ImportOfficialFiles() {
+	namespace fs = std::filesystem;
+	std::error_code err;
+	fs::path target = config::path->Decode("?user").wstring();
+	fs::path source = target.parent_path() / L"Aegisub";
+	if (fs::exists(target / L"config.json", err) || !fs::is_directory(source, err)) return;
+
+	fs::create_directories(target, err);
+	fs::copy_file(source / L"hotkey.json", target / L"hotkey.json", fs::copy_options::skip_existing, err);
+	fs::path bundled = config::path->Decode("?data").wstring();
+	for (auto folder : {L"catalog", L"automation", L"dictionaries"}) {
+		for (fs::recursive_directory_iterator it(source / folder, err), end; !err && it != end; it.increment(err)) {
+			if (!it->is_regular_file(err)) continue;
+			auto relative = fs::relative(it->path(), source, err);
+			// Scripts which are included in this version would show up twice
+			if (err || fs::exists(bundled / relative, err)) continue;
+			fs::create_directories((target / relative).parent_path(), err);
+			fs::copy_file(it->path(), target / relative, fs::copy_options::skip_existing, err);
+			err.clear();
+		}
+		err.clear();
+	}
+}
+#endif
 
 namespace {
 wxDEFINE_EVENT(EVT_CALL_THUNK, ValueEvent<agi::dispatch::Thunk>);
@@ -210,6 +239,7 @@ bool AegisubApp::OnInit() {
 		} catch (agi::fs::FileSystemError const&) {
 			// File doesn't exist or we can't read it
 			// Might be worth displaying an error in the second case
+			if (!config_file) ImportOfficialFiles();
 		}
 	}
 #endif

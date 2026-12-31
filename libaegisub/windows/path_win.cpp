@@ -43,9 +43,11 @@ namespace agi {
 void Path::FillPlatformSpecificPaths() {
 	SetToken("?temp", agi::fs::path(std::filesystem::temp_directory_path()));
 
-	SetToken("?user", WinGetFolderPath(CSIDL_APPDATA)/"Aegisub");
-	SetToken("?cache", WinGetFolderPath(CSIDL_LOCAL_APPDATA)/"Aegisub");
-	SetToken("?state", WinGetFolderPath(CSIDL_APPDATA)/"Aegisub");
+	// A folder of its own, as the settings of an official Aegisub which may be
+	// installed as well have to stay as they are
+	SetToken("?user", WinGetFolderPath(CSIDL_APPDATA)/"Aegisub FX");
+	SetToken("?cache", WinGetFolderPath(CSIDL_LOCAL_APPDATA)/"Aegisub FX");
+	SetToken("?state", WinGetFolderPath(CSIDL_APPDATA)/"Aegisub FX");
 
 	std::wstring filename(MAX_PATH + 1, L'\0');
 	while (static_cast<DWORD>(filename.size()) == GetModuleFileNameW(nullptr, &filename[0], filename.size()))

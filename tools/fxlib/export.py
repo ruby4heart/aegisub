@@ -6,12 +6,30 @@ usage: export.py items.json split.json outdir [folder with <id>.jpg files]
 import collections
 import json
 import os
+import re
 import struct
 import sys
 
 
 def clean(s):
     return ' '.join(s.replace('\t', ' ').splitlines())
+
+
+# Templates which draw the letters from their own data have none for other characters
+OWN_LETTERS = re.compile(r'\bfont_\w*\s*=\s*\{\s*\[\d+\]')
+# Rows which only work for lines with some name in the actor field
+ACTOR = re.compile(r'(fxgroup\.\w+\s*=\s*)\(line\.actor == "(\w+)"\)')
+
+
+def notes_of(fixed, rows):
+    text = ' '.join(r['new'][1] for r in rows.values())
+    notes = [fixed] if fixed else []
+    names = sorted({m[2] for m in ACTOR.finditer(text)})
+    if names:
+        notes.append('原来只对「说话人」为 %s 的行生效，现在对所有行生效' % '、'.join(names))
+    if OWN_LETTERS.search(text):
+        notes.append('只支持模板自带笔画数据的文字（多为英文字母），其他文字不会显示')
+    return '；'.join(notes)
 
 
 def styles_of(path):
@@ -44,10 +62,10 @@ def main(items_file, split_file, out, strips=None):
         styles = styles_of(split[num - 1]['file'])
         names = collections.Counter(r['style'] for r in source if r['kind'] == 'template')
         style = next((styles[n] for n, _ in names.most_common() if n in styles), styles.get('Default', ''))
-        lines.append('\t'.join(['T', clean(t['title']), clean(t['file']), clean(t['fixed']), clean(style)]))
+        lines.append('\t'.join(['T', clean(t['title']), clean(t['file']), clean(notes_of(t['fixed'], rows)), clean(style)]))
         for n in sorted(rows):
             r = rows[n]
-            lines.append('\t'.join(['R', str(n), r['kind'], str(r['layer']), clean(r['new'][0]), clean(r['new'][1])]))
+            lines.append('\t'.join(['R', str(n), r['kind'], str(r['layer']), clean(r['new'][0]), clean(ACTOR.sub(r'\1true', r['new'][1]))]))
         for it in parts:
             if it['dup']:
                 continue

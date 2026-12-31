@@ -166,6 +166,9 @@ def main(split, names_file, fixes_file, out_file):
                     g['uses'] |= set(p['uses'])
                     g['last'] = r['text']
                     continue
+            # Only prepares something for other rows
+            if i in (fixes.get(stem) or {}).get('hide', []):
+                continue
             groups.append({'what': what, 'rows': [i], 'uses': set(p['uses']), 'last': r['text']})
         ids = []
         count = collections.Counter(g['what'][:2] for g in groups)

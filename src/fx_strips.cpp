@@ -191,12 +191,17 @@ void BuildLibrary(std::string const& job) {
 		if (result.ok && last > first) {
 			auto provider = SubtitlesProviderFactory::GetProvider(nullptr);
 			provider->LoadText(scene.ToAss(result.lines));
-			for (int n = 0; n < frames; ++n) {
-				auto frame = std::make_shared<VideoFrame>(*shot.background);
-				provider->DrawSubtitles(*frame, first + (last - first) * (n + .5) / frames);
-				for (size_t p = 0; p < frame->data.size(); p += 4)
-					ink += abs(frame->data[p] - shot.background->data[p]) + abs(frame->data[p + 1] - shot.background->data[p + 1]) > 16;
-				pictures.push_back(std::move(frame));
+			// Text that flips can be seen edge-on in all of the pictures, so have another go then
+			for (double when : {.5, .3}) {
+				if (ink) break;
+				pictures.clear();
+				for (int n = 0; n < frames; ++n) {
+					auto frame = std::make_shared<VideoFrame>(*shot.background);
+					provider->DrawSubtitles(*frame, first + (last - first) * (n + when) / frames);
+					for (size_t p = 0; p < frame->data.size(); p += 4)
+						ink += abs(frame->data[p] - shot.background->data[p]) + abs(frame->data[p + 1] - shot.background->data[p + 1]) > 16;
+					pictures.push_back(std::move(frame));
+				}
 			}
 			std::ofstream file(folder / (item.id + ".jpg"), std::ios::binary);
 			auto data = Join(pictures);

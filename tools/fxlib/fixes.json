@@ -1,68 +1,98 @@
 {
- "Baby (Fx2)": {
-  "add": [
-   "temp = {}",
-   "function set_temp(ref,val) temp[ref] = val; return val; end",
-   "heart = \"m 30 23 b 24 23 24 33 30 38 b 36 33 36 23 30 23\""
-  ],
-  "note": "原模板漏了 set_temp 和爱心图形"
- },
- "Getsuga tenshiau particles": {
-  "add": [
-   "logic = {100, 230, 310, 50}"
-  ],
-  "note": "原模板漏了闪烁间隔表"
- },
- "firework - FX2": {
-  "add": [
-   "fly = {}",
-   "function savefly(a,b,c,d,e,f,g,h,stt) if stt==1 then fly[1]=a; fly[2]=b; fly[3]=c; fly[4]=d; fly[5]=e; fly[6]=f; fly[7]=g; fly[8]=h; end return \"\"; end",
-   "temp = {}",
-   "function set_temp(ref,val) temp[ref] = val; return val; end"
-  ],
-  "note": "原模板漏了 savefly / set_temp"
- },
- "firework - FX3": {
-  "add": [
-   "fly = {}",
-   "function savefly(a,b,c,d,e,f,g,h,stt) if stt==1 then fly[1]=a; fly[2]=b; fly[3]=c; fly[4]=d; fly[5]=e; fly[6]=f; fly[7]=g; fly[8]=h; end return \"\"; end",
-   "temp = {}",
-   "function set_temp(ref,val) temp[ref] = val; return val; end"
-  ],
-  "note": "原模板漏了 savefly / set_temp"
- },
- "Aegisub Effet karaoké (Colors+blur+lead in) your-fansub - FX2": {
-  "add": [
-   "romaji_start = -1"
-  ],
-  "note": "原模板漏了起始行的初值"
- },
- "Aegisub Effect - HandWriting": {
-  "replace": {
-   "cfg_res,config=_G.aegisub.dialog.display(handwritting_conf)": "cfg_res,config=true,{font_size=500,fq=3,thickness=5,border=0,border_color=\"#000000\",text_color=\"#FFFFFF\"}"
-  },
-  "note": "用固定参数代替每次弹出的设置窗口"
- },
- "Avanzado charkleons 文字单向拉伸+频闪": {
-  "add": [
-   "colores = {\"F6C8A5&\",\"C3BF79&\",\"26E5F1&\",\"CD4B3C&\",\"3CCD66&\"}"
-  ],
-  "note": "原模板漏了颜色表"
- },
- "粉紫色横向电弧柱 - Lampglass Electric": {
-  "hoist": [
-   "function thunder(",
-   "function AutoTags("
-  ],
-  "note": "函数定义得太晚，提到最前面"
- },
- "淋雨的伞（静止） - PARAPLUI (1) - FX2": {
-  "sub": [
-   [
-    "\\iclip(0,!j<math.floor($dur/b) and \")\\move(0,0,0,0)}",
-    "}"
-   ]
-  ],
-  "note": "去掉一段写了一半的 \\iclip"
- }
+	"Baby (Fx2)": {
+		"add": [
+			"temp = {}",
+			"function set_temp(ref,val) temp[ref] = val; return val; end",
+			"heart = \"m 30 23 b 24 23 24 33 30 38 b 36 33 36 23 30 23\""
+		],
+		"note": "原模板漏了 set_temp 和爱心图形"
+	},
+	"Getsuga tenshiau particles": {
+		"add": [
+			"logic = {100, 230, 310, 50}"
+		],
+		"note": "原模板漏了闪烁间隔表"
+	},
+	"firework - FX2": {
+		"add": [
+			"fly = {}",
+			"function savefly(a,b,c,d,e,f,g,h,stt) if stt==1 then fly[1]=a; fly[2]=b; fly[3]=c; fly[4]=d; fly[5]=e; fly[6]=f; fly[7]=g; fly[8]=h; end return \"\"; end",
+			"temp = {}",
+			"function set_temp(ref,val) temp[ref] = val; return val; end"
+		],
+		"note": "原模板漏了 savefly / set_temp"
+	},
+	"firework - FX3": {
+		"add": [
+			"fly = {}",
+			"function savefly(a,b,c,d,e,f,g,h,stt) if stt==1 then fly[1]=a; fly[2]=b; fly[3]=c; fly[4]=d; fly[5]=e; fly[6]=f; fly[7]=g; fly[8]=h; end return \"\"; end",
+			"temp = {}",
+			"function set_temp(ref,val) temp[ref] = val; return val; end"
+		],
+		"note": "原模板漏了 savefly / set_temp"
+	},
+	"Aegisub Effet karaoké (Colors+blur+lead in) your-fansub - FX2": {
+		"add": [
+			"romaji_start = -1"
+		],
+		"note": "原模板漏了起始行的初值"
+	},
+	"Aegisub Effect - HandWriting": {
+		"replace": {
+			"cfg_res,config=_G.aegisub.dialog.display(handwritting_conf)": "cfg_res,config=true,{font_size=500,fq=3,thickness=5,border=0,border_color=\"#000000\",text_color=\"#FFFFFF\"}"
+		},
+		"note": "用固定参数代替每次弹出的设置窗口"
+	},
+	"Avanzado charkleons 文字单向拉伸+频闪": {
+		"add": [
+			"colores = {\"F6C8A5&\",\"C3BF79&\",\"26E5F1&\",\"CD4B3C&\",\"3CCD66&\"}"
+		],
+		"note": "原模板漏了颜色表"
+	},
+	"粉紫色横向电弧柱 - Lampglass Electric": {
+		"hoist": [
+			"function thunder(",
+			"function AutoTags("
+		],
+		"note": "函数定义得太晚，提到最前面"
+	},
+	"淋雨的伞（静止） - PARAPLUI (1) - FX2": {
+		"sub": [
+			[
+				"\\iclip(0,!j<math.floor($dur/b) and \")\\move(0,0,0,0)}",
+				"}"
+			]
+		],
+		"note": "去掉一段写了一半的 \\iclip"
+	},
+	"Aegisub Effet karaoké (Colors+blur+lead in) your-fansub - FX1": {
+		"add": [
+			"feather=\"m 59 0 b 61 14 51 32 38 40 b 29 46 19 48 13 43 b 8 45 4 45 0 45 l 0 44 b 4 44 8 44 12 42 b 15 35 25 31 34 24 b 48 15 56 2 59 0 \"",
+			"bubble_shape=\"m 30 0 b 13 0 0 13 0 30 b 0 47 13 60 30 60 b 47 60 60 47 60 30 b 60 13 47 0 30 0 l 30 9 b 34 9 37 7 38 3 b 51 7 58 18 58 30 b 58 41 51 50 46 52 b 46 47 36 45 30 45 b 24 45 14 47 14 52 b 9 50 3 41 2 30 b 2 18 10 7 22 3 b 22 7 26 9 30 9 \""
+		],
+		"note": "原模板漏了羽毛和泡泡图形"
+	},
+	"Trái tim (Nhỏ)": {
+		"sub": [
+			[
+				"shape[3]",
+				"shape[2]"
+			]
+		],
+		"note": "原模板引用了不存在的第 3 个爱心图形"
+	},
+	"彩虹泡泡拱形跳 - Bọt màu (Jump)": {
+		"hide": [
+			14
+		]
+	},
+	"爱心+振动文字 - Trái tim (Nhỏ)": {
+		"sub": [
+			[
+				"shape[3]",
+				"shape[2]"
+			]
+		],
+		"note": "原模板引用了不存在的第 3 个爱心图形"
+	}
 }

@@ -34,6 +34,14 @@ while read -r lang; do
 done < <(tr ' ' '\n' < "$src/po/LINGUAS")
 
 cp "$src/LICENCE" "$out/licenses/Aegisub.txt"
-[ -d "$src/packages/licenses" ] && cp "$src"/packages/licenses/* "$out/licenses/"
+cp "$src"/packages/licenses/* "$out/licenses/"
+for dir in "$src"/subprojects/*/; do
+	name=$(basename "$dir"); name=${name%%-[0-9]*}
+	case $name in packagecache|packagefiles|googletest*|checkasm|boost_*) continue;; esac
+	for file in "$dir"{LICENSE,LICENSE.TXT,LICENSE.md,COPYING,COPYING.GPLv3,COPYING.LESSER,COPYING.MPL,COPYRIGHT,license.hunspell,license.myspell}; do
+		[ -f "$file" ] && cp "$file" "$out/licenses/${name%%-04*} $(basename "$file" | sed 's/\.\(TXT\|md\)$//').txt"
+	done
+done
+cp "$src"/subprojects/boost_*/LICENSE_1_0.txt "$out/licenses/boost.txt" 2>/dev/null || true
 [ -n "$extras" ] && cp -r "$extras/." "$out/"
 echo "$(du -sh "$out" | cut -f1) $out"
