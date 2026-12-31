@@ -57,6 +57,7 @@ installer_version='0.0.0'
 resource_version='0, 0, 0'
 if test x$git_version_str != x; then
   git_version_str="${git_version_str##v}"
+  git_version_str="${git_version_str##fx-}"
   tagged_release=1
   if [ $(echo $git_version_str | grep '^[0-9]\.[0-9]\.[0-9]$') ]; then
     installer_version=$git_version_str
