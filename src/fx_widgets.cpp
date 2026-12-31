@@ -74,7 +74,7 @@ Control::Control(wxWindow *parent, wxSize const& size)
 		bool was = pressed;
 		pressed = false;
 		Refresh();
-		if (was && GetClientRect().Contains(evt.GetPosition()) && IsEnabled()) Click(evt.GetPosition());
+		if (was && GetClientRect().Contains(evt.GetPosition()) && IsThisEnabled()) Click(evt.GetPosition());
 	});
 	Bind(wxEVT_MOUSE_CAPTURE_LOST, [this](wxMouseCaptureLostEvent&) { pressed = false; Refresh(); });
 }
@@ -121,7 +121,7 @@ void Button::Paint(wxDC& dc) {
 	wxColour fill = look == PRIMARY ? p.accent : active ? p.accent_soft : look == GHOST ? wxColour() : p.raised;
 	wxColour text = look == PRIMARY ? p.accent_text : active ? p.accent : p.text;
 	wxColour border = look == NORMAL ? (active ? p.accent : p.border) : wxColour();
-	if (!IsEnabled()) {
+	if (!IsThisEnabled()) {
 		if (look == PRIMARY) fill = p.raised;
 		text = theme::Blend(p.dim, p.panel, .4);
 	}
@@ -138,7 +138,7 @@ void Button::Paint(wxDC& dc) {
 	int x = std::max(FromDIP(4), (size.x - w - icon_size - gap) / 2);
 	if (icon_size) {
 		auto bitmap = icon.GetBitmap(wxSize(icon_size, icon_size));
-		if (look == PRIMARY || !IsEnabled()) {
+		if (look == PRIMARY || !IsThisEnabled()) {
 			auto image = bitmap.ConvertToImage();
 			if (!image.HasAlpha()) image.InitAlpha();
 			auto data = image.GetData();

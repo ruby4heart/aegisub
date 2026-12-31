@@ -71,8 +71,11 @@ public:
 	std::string GetStrip(std::string const& id) const;
 
 private:
-	struct Strip { uint32_t offset, size; };
+	struct Strip {
+		uint32_t offset, size;
+		size_t file; ///< Index in strip_files
+	};
 	std::vector<std::pair<std::string, Strip>> strips; ///< Sorted by id
-	agi::fs::path strips_file;
-	void LoadStrips();
+	std::vector<agi::fs::path> strip_files;
+	void LoadStrips(agi::fs::path const& path);
 };

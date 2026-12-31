@@ -262,6 +262,11 @@ static agi::fs::path FileSelector(agi::Context *c, wxString const& message, std:
 	wxString path;
 	if (!option_name.empty())
 		path = to_wx(c->path->Decode(OPT_GET(option_name)->GetString()).string());
+	// Next to the subtitles is a better place for new files than wherever Windows was last
+	if (path.empty() && (flags & wxFD_SAVE)) {
+		auto folder = c->path->Decode("?script/");
+		if (folder.is_absolute() && agi::fs::DirectoryExists(folder)) path = to_wx(folder.string());
+	}
 
 	agi::fs::path filename = from_wx(wxFileSelector(message, path, to_wx(default_filename), to_wx(default_extension), to_wx(wildcard), flags, parent));
 

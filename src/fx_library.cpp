@@ -56,7 +56,8 @@ FxLibrary::FxLibrary() {
 	Load(MineFile(), FxItem::Mine);
 	Load(config::path->Decode("?data/automation/fxstudio/originals.txt"), FxItem::Original);
 	Load(config::path->Decode("?data/fxlib/library.txt"), FxItem::Bundled);
-	LoadStrips();
+	LoadStrips(config::path->Decode("?data/fxlib/strips.bin"));
+	LoadStrips(config::path->Decode("?data/automation/fxstudio/originals.bin"));
 }
 
 FxLibrary& FxLibrary::Get() {
@@ -181,12 +182,11 @@ agi::fs::path FxLibrary::StripFile(std::string const& id) {
 	return config::path->Decode("?user/fxlib/" + id + ".jpg");
 }
 
-// The strips are in one big file: "FXST", number of strips, then id length
+// The strips are in big files: "FXST", number of strips, then id length
 // (one byte), id, offset and size for each of them. All integers are little
 // endian with 32 bits.
-void FxLibrary::LoadStrips() {
-	strips_file = config::path->Decode("?data/fxlib/strips.bin");
-	std::ifstream file(strips_file, std::ios::binary);
+void FxLibrary::LoadStrips(agi::fs::path const& path) {
+	std::ifstream file(path, std::ios::binary);
 	char magic[4];
 	uint32_t count = 0;
 	if (!file.read(magic, 4) || memcmp(magic, "FXST", 4) || !file.read(reinterpret_cast<char *>(&count), 4)) return;
@@ -194,16 +194,18 @@ void FxLibrary::LoadStrips() {
 		unsigned char len;
 		char id[256];
 		Strip strip;
-		if (!file.read(reinterpret_cast<char *>(&len), 1) || !file.read(id, len) || !file.read(reinterpret_cast<char *>(&strip), sizeof strip)) break;
+		if (!file.read(reinterpret_cast<char *>(&len), 1) || !file.read(id, len) || !file.read(reinterpret_cast<char *>(&strip), 8)) break;
+		strip.file = strip_files.size();
 		strips.emplace_back(std::string(id, len), strip);
 	}
+	strip_files.push_back(path);
 	std::sort(strips.begin(), strips.end(), [](auto const& a, auto const& b) { return a.first < b.first; });
 }
 
 std::string FxLibrary::GetStrip(std::string const& id) const {
 	auto it = std::lower_bound(strips.begin(), strips.end(), id, [](auto const& a, std::string const& b) { return a.first < b; });
 	if (it != strips.end() && it->first == id) {
-		std::ifstream file(strips_file, std::ios::binary);
+		std::ifstream file(strip_files[it->second.file], std::ios::binary);
 		std::string data(it->second.size, '\0');
 		file.seekg(it->second.offset);
 		return file.read(&data[0], data.size()) ? data : "";

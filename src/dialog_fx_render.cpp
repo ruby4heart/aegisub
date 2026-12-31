@@ -378,7 +378,7 @@ public:
 		DialogProgress progress(parent, _("Encode video"), _("Loading the subtitles..."));
 		auto subs = SubtitlesProviderFactory::GetProvider(&progress);
 		subs->LoadSubtitles(c->ass.get());
-		progress.Run([&](agi::ProgressSink *ps) {
+		auto work = [&](agi::ProgressSink *ps) {
 			try {
 				// This is exactly what can be heard in the program, so it can't be out of sync
 				if (audio) {
@@ -399,7 +399,9 @@ public:
 			}
 			catch (agi::Exception const& e) { message = e.GetMessage(); done = false; }
 			catch (std::exception const& e) { message = e.what(); done = false; }
-		});
+		};
+		try { progress.Run(work); }
+		catch (agi::UserCancelException const&) { cancelled = true; done = false; }
 
 		try {
 			if (audio && agi::fs::FileExists(sound)) agi::fs::Remove(sound);
@@ -425,6 +427,8 @@ class RenderDialog final : public wxDialog {
 		auto name = c->subsController->Filename().empty() ? c->project->VideoName().stem().string() : c->subsController->Filename().stem().string();
 		s.target = SaveFileSelector(c, _("Save video"), "Path/Last/Video", name + "_fx.mp4", "mp4", "MP4 (*.mp4)|*.mp4|Matroska (*.mkv)|*.mkv", this);
 		if (s.target.empty()) return;
+		// Windows adds the extension of the chosen type to names which have another one
+		if (agi::fs::HasExtension(s.target.stem(), "mkv")) s.target.replace_filename(s.target.stem());
 		if (!agi::fs::HasExtension(s.target, "mp4") && !agi::fs::HasExtension(s.target, "mkv")) s.target += ".mp4";
 		if (s.target == c->project->VideoName() || s.target == c->project->AudioName()) {
 			wxMessageBox(_("The video can't replace the file it's made from. Choose another name."), _("Encode video"), wxOK | wxICON_ERROR | wxCENTER, this);

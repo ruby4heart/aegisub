@@ -7,8 +7,10 @@ import collections
 import json
 import os
 import re
-import struct
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pictures
 
 
 def clean(s):
@@ -93,17 +95,7 @@ def main(items_file, split_file, out, strips=None):
     open(os.path.join(out, 'library.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
     print(len(ids), 'effects')
     if strips:
-        blobs = [(i, open(os.path.join(strips, i + '.jpg'), 'rb').read()) for i in ids if os.path.exists(os.path.join(strips, i + '.jpg'))]
-        blobs = [b for b in blobs if b[1]]
-        offset = 8 + sum(9 + len(i.encode()) for i, _ in blobs)
-        with open(os.path.join(out, 'strips.bin'), 'wb') as f:
-            f.write(b'FXST' + struct.pack('<I', len(blobs)))
-            for i, b in blobs:
-                f.write(bytes([len(i.encode())]) + i.encode() + struct.pack('<II', offset, len(b)))
-                offset += len(b)
-            for _, b in blobs:
-                f.write(b)
-        print(len(blobs), 'pictures', offset // 1024, 'KB')
+        pictures.write(os.path.join(out, 'strips.bin'), strips, ids)
 
 
 main(*sys.argv[1:])

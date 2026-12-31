@@ -45,6 +45,7 @@ public:
 
 private:
 	struct Strip {
+		int still = 0; ///< Picture to show while it doesn't move
 		wxBitmap bitmap;
 		std::list<std::string>::iterator age;
 	};
@@ -56,7 +57,7 @@ private:
 	std::list<std::string> ages; ///< Most recently used first
 	wxTimer timer;
 
-	wxBitmap const& GetStrip(FxItem const& item);
+	Strip const& GetStrip(FxItem const& item);
 	void Arrange();
 	wxRect CardRect(int index) const;
 	int Find(wxPoint pos) const;

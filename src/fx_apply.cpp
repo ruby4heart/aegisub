@@ -60,13 +60,15 @@ bool IsUsable(AssDialogue const& line) {
 FxEngine::Result RunEngine(std::string const& script, FxEngine::Options const& options, wxWindow *parent) {
 	FxEngine::Result result;
 	DialogProgress progress(parent, _("Generating effects"));
-	progress.Run([&](agi::ProgressSink *ps) {
+	auto work = [&](agi::ProgressSink *ps) {
 		ps->SetTitle(from_wx(_("Generating effects")));
 		ps->SetIndeterminate();
 		FxEngine engine;
 		engine.is_cancelled = [=] { return ps->IsCancelled(); };
 		result = engine.RunScript(script, options);
-	});
+	};
+	try { progress.Run(work); }
+	catch (agi::UserCancelException const&) { result.cancelled = true; }
 	return result;
 }
 

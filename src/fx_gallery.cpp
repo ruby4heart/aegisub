@@ -164,11 +164,33 @@ int FxGallery::Find(wxPoint pos) const {
 	return index < static_cast<int>(items.size()) ? index : -1;
 }
 
-wxBitmap const& FxGallery::GetStrip(FxItem const& item) {
+/// Choose the picture which shows best what an effect does
+static int BestPicture(wxImage const& image, FxItem::Phase phase) {
+	int ink[fx_strip::frames] = {}, most = 0;
+	if (image.GetWidth() < fx_strip::width * fx_strip::frames) return 0;
+	for (int n = 0; n < fx_strip::frames; ++n) {
+		for (int y = 0; y < image.GetHeight(); y += 2) {
+			auto row = image.GetData() + (y * image.GetWidth() + n * fx_strip::width) * 3;
+			for (int x = 6; x < fx_strip::width * 3; ++x)
+				ink[n] += abs(row[x] - row[x % 3]) > 32;
+		}
+		if (ink[n] > ink[most]) most = n;
+	}
+	// The first moments of something that appears and the last ones of something that vanishes
+	if (phase == FxItem::In)
+		for (int n = 0; n < most; ++n)
+			if (ink[n] * 4 > ink[most]) return n;
+	if (phase == FxItem::Out)
+		for (int n = fx_strip::frames - 1; n > most; --n)
+			if (ink[n] * 4 > ink[most]) return n;
+	return most;
+}
+
+FxGallery::Strip const& FxGallery::GetStrip(FxItem const& item) {
 	auto it = strips.find(item.id);
 	if (it != strips.end()) {
 		ages.splice(ages.begin(), ages, it->second.age);
-		return it->second.bitmap;
+		return it->second;
 	}
 	if (strips.size() > 400) {
 		strips.erase(ages.back());
@@ -182,9 +204,12 @@ wxBitmap const& FxGallery::GetStrip(FxItem const& item) {
 		wxLogNull no_messages;
 		wxMemoryInputStream stream(data.data(), data.size());
 		wxImage image(stream, wxBITMAP_TYPE_JPEG);
-		if (image.IsOk()) strip.bitmap = wxBitmap(image);
+		if (image.IsOk()) {
+			strip.bitmap = wxBitmap(image);
+			strip.still = BestPicture(image, item.phase);
+		}
 	}
-	return strip.bitmap;
+	return strip;
 }
 
 void FxGallery::OnPaint(wxPaintEvent&) {
@@ -215,9 +240,9 @@ void FxGallery::OnPaint(wxPaintEvent&) {
 
 		wxRect image(rect.x + FromDIP(4), rect.y + FromDIP(4), rect.width - FromDIP(8), (rect.width - FromDIP(8)) * fx_strip::height / fx_strip::width);
 		auto const& strip = GetStrip(item);
-		if (strip.IsOk()) {
-			wxMemoryDC source(const_cast<wxBitmap&>(strip));
-			int n = i == hover ? frame : fx_strip::frames / 2 - 1;
+		if (strip.bitmap.IsOk()) {
+			wxMemoryDC source(const_cast<wxBitmap&>(strip.bitmap));
+			int n = i == hover ? frame : strip.still;
 			dc.StretchBlit(image.x, image.y, image.width, image.height, &source, n * fx_strip::width, 0, fx_strip::width, fx_strip::height);
 		}
 		else {

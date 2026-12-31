@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """Writes automation/fxstudio/originals.txt, the effects made for the studio.
 
+usage: originals.py [folder with <id>.jpg files made by strips.py]
+
 All sizes depend on the height of the font (u(80) is one line height), all
 shapes are centred on 0,0 so that they grow and turn around their middle, and
 text effects start and end with the look of the style, so that everything can
 be combined with everything else.
 """
 import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pictures
 
 U = ('code once', 0, 'function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; '
      'function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end')
@@ -190,10 +196,11 @@ with open(target, 'w', encoding='utf-8', newline='\n') as f:
         if any('u(' in r[2] for r in rows if not r[0].startswith('code')) or any('!r(' in r[2] for r in rows):
             rows = [U] + [r for r in rows if r != U]
         if any('set_x' in r[2] for r in rows): rows.insert(0, X)
-        rows = [r if r[0].startswith('code') else r for r in rows]
         f.write('T\t%s\t原创\t\t\n' % title)
         for n, (effect, layer, text) in enumerate(rows, 1):
             word, _, rest = effect.partition(' ')
             f.write('R\t%d\t%s\t%d\t%s\t%s\n' % (n, word, layer, effect, text))
         f.write('P\tn%d\t%s\t%s\t%s\t%s%s\t\t1\t1\t1\t*\n' % (i, phase, kind, tags, 'm' * mod, 'r' * rnd))
 print(len(E), 'effects')
+if len(sys.argv) > 1:
+    pictures.write(target[:-4] + '.bin', sys.argv[1], ['n%d' % i for i in range(1, len(E) + 1)])

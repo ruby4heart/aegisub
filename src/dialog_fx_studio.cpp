@@ -437,6 +437,7 @@ class FxStudioDialog final : public wxDialog {
 			if (ok) items.push_back(item.get());
 		}
 		count->SetLabel(wxString::Format(_("%d effects"), static_cast<int>(items.size())));
+		count->Refresh();
 		gallery->SetItems(std::move(items));
 	}
 
@@ -703,7 +704,10 @@ public:
 		similar = new Button(this, _("Hide similar"), Button::GHOST, {}, _("Hide effects which only differ in their numbers from another one"));
 		similar->SetActive(true);
 		similar->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { similar->SetActive(!similar->IsActive()); Filter(); });
-		count = Label(this, wxString::Format(_("%d effects"), 99999));
+		// Always the same size, so that nothing moves when the number changes
+		count = new wxStaticText(this, -1, wxString::Format(_("%d effects"), 99999), wxDefaultPosition, wxDefaultSize, wxALIGN_RIGHT | wxST_NO_AUTORESIZE);
+		count->SetForegroundColour(p.dim);
+		count->SetMinSize(count->GetBestSize());
 		top->Add(search, wxSizerFlags().Center());
 		top->Add(origins, wxSizerFlags().Center().Border(wxLEFT, FromDIP(12)));
 		top->AddStretchSpacer();
