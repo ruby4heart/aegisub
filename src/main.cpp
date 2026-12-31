@@ -59,10 +59,13 @@
 #include "version.h"
 #include "xdg_desktop_portal_utils.h"
 
+#include <libaegisub/cajun/elements.h>
+#include <libaegisub/cajun/writer.h>
 #include <libaegisub/dispatch.h>
 #include <libaegisub/format_path.h>
 #include <libaegisub/fs.h>
 #include <libaegisub/io.h>
+#include <libaegisub/json.h>
 #include <libaegisub/log.h>
 #include <libaegisub/path.h>
 #include <libaegisub/util.h>
@@ -163,6 +166,20 @@ static void ImportOfficialFiles() {
 		}
 		err.clear();
 	}
+
+	// Without the list of upgrades the shortcuts went through already, removed ones would come back
+	try {
+		auto config = agi::json_util::parse(*agi::io::Open(agi::fs::path(source / L"config.json")));
+		json::Object& app = static_cast<json::Object&>(config)["App"];
+		auto upgrades = app.find("Hotkey Migrations");
+		if (upgrades == app.end()) return;
+		json::Object kept, root;
+		kept["Hotkey Migrations"] = std::move(upgrades->second);
+		root["App"] = std::move(kept);
+		agi::JsonWriter::Write(root, agi::io::Save(agi::fs::path(target / L"config.json")).Get());
+	}
+	catch (agi::Exception const&) { }
+	catch (json::Exception const&) { }
 }
 #endif
 

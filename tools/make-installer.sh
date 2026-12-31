@@ -12,6 +12,7 @@ work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 (cd "$dir" && find . -mindepth 1 -type d | sort -r | cut -c3- | tr / '\\' | sed 's/\$/$$/g; s/.*/RMDir "$INSTDIR\\&"/') >> "$work/files.nsh"
 size=$(du -sk "$dir" | cut -f1)
 
-makensis -V2 -INPUTCHARSET UTF8 -DSOURCE="$dir" -DOUTPUT="$out" -DVERSION="$version" -DSIZE="$size" -DFILES="$work/files.nsh" \
+# makensis can only read names with Chinese characters in a UTF-8 locale
+LC_ALL=C.UTF-8 makensis -V2 -INPUTCHARSET UTF8 -DSOURCE="$dir" -DOUTPUT="$out" -DVERSION="$version" -DSIZE="$size" -DFILES="$work/files.nsh" \
 	-DICON="$src/src/bitmaps/windows/icon.ico" "$src/packages/win_installer/aegisub-fx.nsi"
 ls -la "$out"
