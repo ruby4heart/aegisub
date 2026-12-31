@@ -33,6 +33,7 @@ while read -r lang; do
 	done
 done < <(tr ' ' '\n' < "$src/po/LINGUAS")
 
+cp -r "$src/packages/manual/." "$out/"
 cp "$src/LICENCE" "$out/licenses/Aegisub.txt"
 cp "$src"/packages/licenses/* "$out/licenses/"
 for dir in "$src"/subprojects/*/; do

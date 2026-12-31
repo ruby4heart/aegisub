@@ -1,0 +1,21 @@
+[Script Info]
+Title: Aegisub FX 示例
+ScriptType: v4.00+
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+YCbCr Matrix: TV.709
+PlayResX: 1920
+PlayResY: 1080
+LayoutResX: 1920
+LayoutResY: 1080
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: 中文,微软雅黑,84,&H00FFFFFF,&H000000FF,&H00503020,&H00000000,-1,0,0,0,100,100,4,0,1,3,0,2,20,20,70,1
+Style: 日文,微软雅黑,72,&H00FFFFFF,&H000000FF,&H00503020,&H00000000,-1,0,0,0,100,100,4,0,1,3,0,8,20,20,60,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.00,0:00:04.40,中文,,0,0,0,,{\k36}把{\k30}今{\k34}晚{\k28}的{\k52}月{\k40}光{\k30}借{\k40}给{\k50}你
+Dialogue: 0,0:00:05.00,0:00:08.60,中文,,0,0,0,,{\k34}风{\k30}会{\k36}替{\k34}我{\k46}唱{\k30}完{\k28}这{\k34}一{\k88}句
+Dialogue: 0,0:00:09.20,0:00:13.00,中文,,0,0,0,,明天醒来还没打K轴的一行也可以用
