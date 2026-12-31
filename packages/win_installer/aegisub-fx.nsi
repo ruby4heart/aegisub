@@ -19,6 +19,7 @@ BrandingText "Aegisub FX ${VERSION}"
 !define MUI_UNICON "${ICON}"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\aegisub.exe"
 !define MUI_FINISHPAGE_SHOWREADME "$INSTDIR\使用说明.html"
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "打开使用说明"
 
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_DIRECTORY
