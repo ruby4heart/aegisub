@@ -47,6 +47,17 @@ namespace {
 		{nullptr}
 	};
 
+	const char *added_hotkeys_fx[][3] = {
+		{"app/workspace/timing", "Default", "Ctrl-F1"},
+		{"app/workspace/fx", "Default", "Ctrl-F2"},
+		{"app/workspace/proof", "Default", "Ctrl-F3"},
+		{"fx/library", "Default", "Ctrl-E"},
+		{"fx/variants", "Default", "Ctrl-Shift-E"},
+		{"fx/generate", "Default", "Ctrl-Shift-G"},
+		{"fx/karaoke/auto", "Default", "Ctrl-K"},
+		{nullptr}
+	};
+
 #ifdef __WXMAC__
 	const char *added_hotkeys_minimize[][3] = {
 		{"app/minimize", "Default", "Ctrl-M"},
@@ -114,6 +125,12 @@ void init() {
 
 		hotkey::inst->SetHotkeyMap(std::move(hk_map));
 		migrations.emplace_back("duplicate -> split");
+	}
+
+	// Keys which are in use already are never replaced
+	if (boost::find(migrations, "fx") == end(migrations)) {
+		migrate_hotkeys(added_hotkeys_fx);
+		migrations.emplace_back("fx");
 	}
 
 #ifdef __WXMAC__

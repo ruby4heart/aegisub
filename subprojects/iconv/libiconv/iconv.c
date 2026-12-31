@@ -173,7 +173,7 @@ static const struct alias sysdep_aliases[] = {
 #undef S
 };
 #ifdef __GNUC__
-__inline
+static __inline
 #endif
 const struct alias *
 aliases2_lookup (register const char *str)

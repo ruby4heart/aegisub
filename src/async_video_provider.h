@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "overlay_cache.h"
 #include "include/aegisub/video_provider.h"
 
 #include <libaegisub/exception.h>
@@ -80,6 +81,17 @@ class AsyncVideoProvider {
 
 	std::vector<std::shared_ptr<VideoFrame>> buffers;
 
+	/// Subtitles of the frames which were already rendered
+	OverlayCache overlay;
+	/// Frame most recently drawn on, before there were subtitles on it
+	std::unique_ptr<VideoFrame> bare_frame;
+	int bare_frame_number = -1;
+	/// Timecodes used to find out which frames a line is visible on
+	agi::vfr::Framerate timecodes;
+
+	void PrefetchStep(uint_fast32_t req_version, int current, int next, int last, int reported);
+	void ForgetLine(AssDialogue const& line);
+
 	// Returns a monochromatic frame with the current dimensions
 	VideoFrame GetBlankFrame(bool white);
 
@@ -120,6 +132,18 @@ public:
 	/// results in the current rendered frame with subtitles. This function is for
 	/// purposes like copying the current subtitles to the clipboard.
 	VideoFrame GetSubtitles(double time);
+
+	/// @brief Render frames which will probably be needed soon in the background
+	/// @param current Frame which is being looked at
+	/// @param first First frame to render
+	/// @param last Last frame to render
+	///
+	/// Stops as soon as anything else is requested
+	void Prefetch(int current, int first, int last);
+	/// Inclusive ranges of frames which can be shown without rendering subtitles
+	std::vector<std::pair<int, int>> GetPrefetched() const { return overlay.Ranges(); }
+	void SetPrefetchLimit(size_t bytes);
+	void SetTimecodes(agi::vfr::Framerate const& timecodes);
 
 	/// Ask the video provider to change YCbCr matrices
 	void SetColorSpace(agi::ycbcr::Header matrix);
@@ -170,5 +194,6 @@ struct SubtitlesProviderErrorEvent final : public wxEvent, public agi::Exception
 };
 
 wxDECLARE_EVENT(EVT_FRAME_READY, FrameReadyEvent);
+wxDECLARE_EVENT(EVT_PREFETCHED, wxThreadEvent);
 wxDECLARE_EVENT(EVT_VIDEO_ERROR, VideoProviderErrorEvent);
 wxDECLARE_EVENT(EVT_SUBTITLES_ERROR, SubtitlesProviderErrorEvent);

@@ -53,17 +53,56 @@ VideoController::VideoController(agi::Context *c)
 	context->ass->AddCommitListener(&VideoController::OnSubtitlesCommit, this),
 	context->project->AddVideoProviderListener(&VideoController::OnNewVideoProvider, this),
 	context->selectionController->AddActiveLineListener(&VideoController::OnActiveLineChanged, this),
+	context->project->AddTimecodesListener([this](agi::vfr::Framerate const& fps) {
+		if (provider && fps.IsLoaded()) provider->SetTimecodes(fps);
+	}),
+	OPT_SUB("Video/Prefetch/Enabled", &VideoController::UpdatePrefetchLimit, this),
+	OPT_SUB("Video/Prefetch/Size", &VideoController::UpdatePrefetchLimit, this),
 }))
 {
 	Bind(EVT_VIDEO_ERROR, &VideoController::OnVideoError, this);
 	Bind(EVT_SUBTITLES_ERROR, &VideoController::OnSubtitlesError, this);
 	playback.Bind(wxEVT_TIMER, &VideoController::OnPlayTimer, this);
+	prefetch.Bind(wxEVT_TIMER, &VideoController::OnPrefetchTimer, this);
 }
 
 void VideoController::OnNewVideoProvider(AsyncVideoProvider *new_provider) {
 	Stop();
 	provider = new_provider;
 	color_matrix = std::nullopt;
+	prefetch.Stop();
+	if (provider) {
+		provider->SetTimecodes(context->project->Timecodes().IsLoaded() ? context->project->Timecodes() : provider->GetFPS());
+		UpdatePrefetchLimit();
+	}
+}
+
+void VideoController::UpdatePrefetchLimit() {
+	if (!provider) return;
+	provider->SetPrefetchLimit(OPT_GET("Video/Prefetch/Enabled")->GetBool() ? OPT_GET("Video/Prefetch/Size")->GetInt() << 20 : 0);
+	SchedulePrefetch();
+}
+
+void VideoController::SchedulePrefetch() {
+	if (provider && !IsPlaying())
+		prefetch.StartOnce(350);
+}
+
+void VideoController::OnPrefetchTimer(wxTimerEvent &) {
+	if (!provider || IsPlaying() || !OPT_GET("Video/Prefetch/Enabled")->GetBool()) return;
+
+	// The line being worked on if it is in view, and a few seconds more
+	int first = frame_n;
+	int last = FrameAtTime(TimeAtFrame(frame_n) + 5000);
+	if (AssDialogue *line = context->selectionController->GetActiveLine()) {
+		int line_first = FrameAtTime(line->Start, agi::vfr::START);
+		int line_last = FrameAtTime(line->End, agi::vfr::END);
+		if (line_first <= last && line_last >= first && TimeAtFrame(line_last) - TimeAtFrame(line_first) < 30000) {
+			first = std::min(first, line_first);
+			last = std::max(last, line_last);
+		}
+	}
+	provider->Prefetch(frame_n, first, last);
 }
 
 void VideoController::OnSubtitlesCommit(int type, const AssDialogue *changed) {
@@ -81,6 +120,7 @@ void VideoController::OnSubtitlesCommit(int type, const AssDialogue *changed) {
 		provider->LoadSubtitles(context->ass.get());
 	else
 		provider->UpdateSubtitles(changed);
+	SchedulePrefetch();
 }
 
 void VideoController::OnActiveLineChanged(AssDialogue *line) {
@@ -93,6 +133,7 @@ void VideoController::OnActiveLineChanged(AssDialogue *line) {
 void VideoController::RequestFrame() {
 	context->ass->Properties.video_position = frame_n;
 	provider->RequestFrame(frame_n, TimeAtFrame(frame_n));
+	SchedulePrefetch();
 }
 
 void VideoController::JumpToFrame(int n) {
@@ -172,6 +213,7 @@ void VideoController::Stop() {
 	if (IsPlaying()) {
 		playback.Stop();
 		context->audioController->Stop();
+		SchedulePrefetch();
 	}
 }
 

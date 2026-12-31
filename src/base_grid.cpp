@@ -37,17 +37,20 @@
 #include "ass_file.h"
 #include "audio_box.h"
 #include "compat.h"
+#include "format.h"
 #include "grid_column.h"
 #include "options.h"
 #include "project.h"
 #include "utils.h"
 #include "selection_controller.h"
 #include "subs_controller.h"
+#include "theme.h"
 #include "video_controller.h"
 
 #include <libaegisub/util.h>
 
 #include <algorithm>
+#include <climits>
 
 #include <wx/dcbuffer.h>
 #include <wx/menu.h>
@@ -61,7 +64,7 @@ enum {
 };
 
 BaseGrid::BaseGrid(wxWindow* parent, agi::Context *context)
-: wxWindow(parent, -1, wxDefaultPosition, wxDefaultSize, wxWANTS_CHARS | wxSUNKEN_BORDER)
+: wxWindow(parent, -1, wxDefaultPosition, wxDefaultSize, wxWANTS_CHARS | (theme::IsModern() ? wxBORDER_NONE : wxSUNKEN_BORDER))
 , scrollBar(new wxScrollBar(this, GRID_SCROLLBAR, wxDefaultPosition, wxDefaultSize, wxSB_VERTICAL))
 , context(context)
 , columns(GetGridColumns())
@@ -110,6 +113,8 @@ BaseGrid::BaseGrid(wxWindow* parent, agi::Context *context)
 		OPT_SUB("Colour/Subtitle Grid/Standard", &BaseGrid::UpdateStyle, this),
 
 		OPT_SUB("Subtitle/Grid/Highlight Subtitles in Frame", &BaseGrid::OnHighlightVisibleChange, this),
+		OPT_SUB("Subtitle/Grid/Fold FX", [&](agi::OptionValue const&) { UpdateView(); }),
+		OPT_SUB("App/Theme", &BaseGrid::UpdateStyle, this),
 		OPT_SUB("Subtitle/Grid/Hide Overrides", [&](agi::OptionValue const&) { Refresh(false); }),
 	});
 
@@ -139,6 +144,7 @@ void BaseGrid::OnSubtitlesCommit(int type) {
 		UpdateMaps();
 
 	if (type & AssFile::COMMIT_DIAG_META) {
+		UpdateView();
 		SetColumnWidths();
 		Refresh(false);
 		return;
@@ -182,7 +188,7 @@ void BaseGrid::UpdateStyle() {
 	dc.SetFont(font);
 
 	// Set line height
-	lineHeight = dc.GetCharHeight() + 4;
+	lineHeight = dc.GetCharHeight() + (theme::IsModern() ? FromDIP(8) : 4);
 
 	// Set row brushes
 	row_colors.Default.SetColour(to_wx(OPT_GET("Colour/Subtitle Grid/Background/Background")->GetColor()));
@@ -209,15 +215,67 @@ void BaseGrid::UpdateMaps() {
 		index_line_map.push_back(&curdiag);
 
 	SetColumnWidths();
+	UpdateView();
+}
+
+void BaseGrid::UpdateView() {
+	static const agi::OptionValue *fold = OPT_GET("Subtitle/Grid/Fold FX");
+	// Folding a handful of lines would only hide them
+	const int min_run = 6;
+
+	int top_line = yPos < GetRows() ? view[yPos].line : 0;
+	view.clear();
+
+	int n = index_line_map.size();
+	auto is_fx = [&](int i) { return !index_line_map[i]->Comment && index_line_map[i]->Effect.get() == "fx"; };
+	for (int i = 0; i < n; ) {
+		int end = i;
+		if (fold->GetBool())
+			while (end < n && is_fx(end)) ++end;
+		if (end - i < min_run)
+			end = std::max(end, i + 1);
+		else {
+			bool open = open_runs.count(index_line_map[i]->Id);
+			view.push_back({i, end - i, open});
+			if (!open) i = end;
+		}
+		for (; i < end; ++i)
+			view.push_back({i, 0, false});
+	}
+
+	// The active line may already be gone when a file has just been replaced
+	auto active = std::find(begin(index_line_map), end(index_line_map), context->selectionController->GetActiveLine());
+	if (active != end(index_line_map))
+		extendRow = active_row = RowOf(std::distance(begin(index_line_map), active));
+	yPos = std::max(0, RowOf(top_line));
 	AdjustScrollbar();
 	Refresh(false);
 }
 
+int BaseGrid::RowOf(int line) const {
+	auto it = std::upper_bound(begin(view), end(view), line, [](int line, ViewRow const& row) { return line < row.line; });
+	return std::distance(begin(view), it) - 1;
+}
+
+void BaseGrid::AddRow(Selection &selection, int row) const {
+	if (row < 0 || row >= GetRows()) return;
+	for (int i = view[row].line, end = i + std::max(1, view[row].count); i < end; ++i)
+		selection.insert(index_line_map[i]);
+}
+
+void BaseGrid::ToggleRun(int row) {
+	int id = index_line_map[view[row].line]->Id;
+	if (!open_runs.erase(id))
+		open_runs.insert(id);
+	UpdateView();
+}
+
 void BaseGrid::OnActiveLineChanged(AssDialogue *new_active) {
 	if (new_active) {
-		if (new_active->Row != active_row)
-			MakeRowVisible(new_active->Row);
-		extendRow = active_row = new_active->Row;
+		int row = RowOf(new_active->Row);
+		if (row != active_row)
+			MakeRowVisible(row);
+		extendRow = active_row = row;
 		Refresh(false);
 	}
 	else
@@ -228,30 +286,31 @@ void BaseGrid::MakeRowVisible(int row) {
 	int h = GetClientSize().GetHeight();
 
 	if (row < yPos + 1)
-		ScrollTo(row - 1);
+		ScrollToRow(row - 1);
 	else if (row > yPos + h/lineHeight - 3)
-		ScrollTo(row - h/lineHeight + 3);
+		ScrollToRow(row - h/lineHeight + 3);
 }
 
 void BaseGrid::SelectRow(int row, bool addToSelected, bool select) {
-	if (row < 0 || (size_t)row >= index_line_map.size()) return;
+	if (row < 0 || row >= GetRows()) return;
 
-	AssDialogue *line = index_line_map[row];
+	Selection lines;
+	AddRow(lines, row);
 
 	if (!addToSelected) {
-		context->selectionController->SetSelectedSet(Selection{line});
+		context->selectionController->SetSelectedSet(std::move(lines));
 		return;
 	}
 
-	bool selected = !!context->selectionController->GetSelectedSet().count(line);
-	if (select != selected) {
-		auto selection = context->selectionController->GetSelectedSet();
+	auto selection = context->selectionController->GetSelectedSet();
+	for (auto line : lines) {
 		if (select)
 			selection.insert(line);
 		else
 			selection.erase(line);
-		context->selectionController->SetSelectedSet(std::move(selection));
 	}
+	if (selection != context->selectionController->GetSelectedSet())
+		context->selectionController->SetSelectedSet(std::move(selection));
 }
 
 void BaseGrid::OnSeek() {
@@ -260,7 +319,7 @@ void BaseGrid::OnSeek() {
 
 	auto it = begin(visible_rows);
 	for (int i : boost::irange(yPos, yPos + lines)) {
-		if (IsDisplayed(index_line_map[i])) {
+		if (!view[i].count && IsDisplayed(GetDialogue(i))) {
 			if (it == end(visible_rows) || *it != i) {
 				Refresh(false);
 				return;
@@ -319,6 +378,9 @@ void BaseGrid::OnPaint(wxPaintEvent &) {
 	dc.DrawLine(0, 0, w, 0);
 	dc.SetPen(*wxTRANSPARENT_PEN);
 
+	const bool modern = theme::IsModern();
+	const int text_offset = std::max(2, (lineHeight - dc.GetCharHeight()) / 2);
+
 	auto paint_text = [&](wxString const& str, int x, int y, int col) {
 		int left = x + 4;
 		if (columns[col]->Centered()) {
@@ -326,12 +388,12 @@ void BaseGrid::OnPaint(wxPaintEvent &) {
 			left += (columns[col]->Width() - 6 - ext.GetWidth()) / 2;
 		}
 
-		dc.DrawText(str, left, y + 2);
+		dc.DrawText(str, left, y + text_offset);
 	};
 
 	// Paint header
 	{
-		dc.SetTextForeground(text_standard);
+		dc.SetTextForeground(modern ? theme::Get().dim : text_standard);
 		dc.SetBrush(row_colors.Header);
 		dc.DrawRectangle(0, 0, w, lineHeight);
 
@@ -357,9 +419,17 @@ void BaseGrid::OnPaint(wxPaintEvent &) {
 
 	for (int i : agi::util::range(nDraw)) {
 		wxBrush color = row_colors.Default;
-		AssDialogue *curDiag = index_line_map[i + yPos];
+		AssDialogue *curDiag = GetDialogue(i + yPos);
 
 		bool inSel = !!selection.count(curDiag);
+		if (view[i + yPos].count) {
+			PaintRun(dc, view[i + yPos], (i + 1) * lineHeight, w, inSel);
+			dc.SetPen(grid_pen);
+			dc.DrawLine(0, (i + 2) * lineHeight, w, (i + 2) * lineHeight);
+			dc.SetPen(*wxTRANSPARENT_PEN);
+			continue;
+		}
+
 		if (inSel && curDiag->Comment)
 			color = row_colors.SelectedComment;
 		else if (inSel)
@@ -377,13 +447,15 @@ void BaseGrid::OnPaint(wxPaintEvent &) {
 		// Draw row background color
 		if (color != row_colors.Default) {
 			dc.SetPen(*wxTRANSPARENT_PEN);
-			dc.DrawRectangle(grid_x, (i + 1) * lineHeight + 1, w, lineHeight);
+			dc.DrawRectangle(modern ? 0 : grid_x, (i + 1) * lineHeight + 1, w, lineHeight);
 		}
 
 		if (active_line != curDiag && curDiag->CollidesWith(active_line))
 			dc.SetTextForeground(text_collision);
 		else if (inSel)
 			dc.SetTextForeground(text_selection);
+		else if (modern && curDiag->Comment)
+			dc.SetTextForeground(theme::Blend(text_standard, color.GetColour(), .35));
 		else
 			dc.SetTextForeground(text_standard);
 
@@ -392,7 +464,7 @@ void BaseGrid::OnPaint(wxPaintEvent &) {
 		int y = (i + 1) * lineHeight;
 		for (size_t j : agi::util::range(columns.size())) {
 			if (paint_columns[j])
-				columns[j]->Paint(dc, x, y, curDiag, context);
+				columns[j]->Paint(dc, x, y + text_offset - 2, curDiag, context);
 			x += columns[j]->Width();
 		}
 
@@ -403,7 +475,7 @@ void BaseGrid::OnPaint(wxPaintEvent &) {
 	}
 
 	// Draw grid columns
-	{
+	if (!modern) {
 		int maxH = (nDraw + 1) * lineHeight;
 		int x = 0;
 		dc.SetPen(grid_pen);
@@ -416,11 +488,47 @@ void BaseGrid::OnPaint(wxPaintEvent &) {
 		dc.DrawLine(w, 0, w, maxH);
 	}
 
-	if (active_line && active_line->Row >= yPos && active_line->Row < yPos + nDraw) {
-		dc.SetPen(wxPen(to_wx(OPT_GET("Colour/Subtitle Grid/Active Border")->GetColor())));
-		dc.SetBrush(*wxTRANSPARENT_BRUSH);
-		dc.DrawRectangle(0, (active_line->Row - yPos + 1) * lineHeight, w, lineHeight + 1);
+	int active = active_line ? RowOf(active_line->Row) : -1;
+	if (active >= yPos && active < yPos + nDraw) {
+		wxColour border = to_wx(OPT_GET("Colour/Subtitle Grid/Active Border")->GetColor());
+		int y = (active - yPos + 1) * lineHeight;
+		if (modern) {
+			dc.SetPen(*wxTRANSPARENT_PEN);
+			dc.SetBrush(border);
+			dc.DrawRectangle(0, y + 1, FromDIP(3), lineHeight);
+		}
+		else {
+			dc.SetPen(wxPen(border));
+			dc.SetBrush(*wxTRANSPARENT_BRUSH);
+			dc.DrawRectangle(0, y, w, lineHeight + 1);
+		}
 	}
+}
+
+void BaseGrid::PaintRun(wxDC &dc, ViewRow const& row, int y, int w, bool selected) {
+	auto const& palette = theme::Get();
+	wxColour back = selected ? row_colors.Selection.GetColour() : theme::Blend(row_colors.Default.GetColour(), palette.accent, .12);
+	dc.SetPen(*wxTRANSPARENT_PEN);
+	dc.SetBrush(back);
+	dc.DrawRectangle(0, y + 1, w, lineHeight);
+
+	// The triangle
+	int size = lineHeight / 5, cx = columns[0]->Width() / 2, cy = y + lineHeight / 2;
+	wxPoint closed[] = {{cx - size / 2, cy - size}, {cx - size / 2, cy + size}, {cx + size / 2 + 1, cy}};
+	wxPoint open[] = {{cx - size, cy - size / 2}, {cx + size, cy - size / 2}, {cx, cy + size / 2 + 1}};
+	dc.SetBrush(palette.accent);
+	dc.DrawPolygon(3, row.open ? open : closed);
+
+	int start = INT_MAX, end = 0;
+	for (int i = row.line; i < row.line + row.count; ++i) {
+		start = std::min<int>(start, index_line_map[i]->Start);
+		end = std::max<int>(end, index_line_map[i]->End);
+	}
+	dc.SetTextForeground(selected ? to_wx(OPT_GET("Colour/Subtitle Grid/Selection")->GetColor()) : palette.accent);
+	dc.DrawText(fmt_tl("%d generated fx lines", row.count) +
+		wxString::Format("   %s - %s   ", to_wx(agi::Time(start).GetAssFormatted()), to_wx(agi::Time(end).GetAssFormatted())) +
+		(row.open ? _("(double click to fold)") : _("(double click to unfold)")),
+		columns[0]->Width() + 4, y + std::max(2, (lineHeight - dc.GetCharHeight()) / 2));
 }
 
 void BaseGrid::OnSize(wxSizeEvent &) {
@@ -431,7 +539,8 @@ void BaseGrid::OnSize(wxSizeEvent &) {
 void BaseGrid::OnScroll(wxScrollEvent &event) {
 	int newPos = event.GetPosition();
 	if (yPos != newPos) {
-		context->ass->Properties.scroll_position = yPos = newPos;
+		yPos = newPos;
+		context->ass->Properties.scroll_position = view[mid(0, yPos, GetRows() - 1)].line;
 		Refresh(false);
 	}
 }
@@ -454,6 +563,13 @@ void BaseGrid::OnMouseEvent(wxMouseEvent &event) {
 	if (event.ButtonDown() && OPT_GET("Subtitle/Grid/Focus Allow")->GetBool())
 		SetFocus();
 
+	if (dlg && view[row].count && (dclick || (click && event.GetX() < columns[0]->Width()))) {
+		if (HasCapture()) ReleaseMouse();
+		holding = false;
+		ToggleRun(row);
+		return;
+	}
+
 	if (holding) {
 		if (!event.LeftIsDown()) {
 			if (dlg)
@@ -466,12 +582,12 @@ void BaseGrid::OnMouseEvent(wxMouseEvent &event) {
 			// scrolling on sloppy clicks
 			if (row != extendRow) {
 				if (row <= yPos)
-					ScrollTo(yPos - 3);
+					ScrollToRow(yPos - 3);
 				// When dragging down we give a 3 row margin to make it easier
 				// to see what's going on, but we don't want to scroll down if
 				// the user clicks on the bottom row and drags up
 				else if (row > yPos + h / lineHeight - (row > extendRow ? 3 : 1))
-					ScrollTo(yPos + 3);
+					ScrollToRow(yPos + 3);
 			}
 		}
 	}
@@ -488,7 +604,7 @@ void BaseGrid::OnMouseEvent(wxMouseEvent &event) {
 		// released, to avoid selecting multiple lines on a click
 		int old_y_pos = yPos;
 		context->selectionController->SetActiveLine(dlg);
-		ScrollTo(old_y_pos);
+		ScrollToRow(old_y_pos);
 		extendRow = row;
 
 		auto const& selection = context->selectionController->GetSelectedSet();
@@ -528,7 +644,7 @@ void BaseGrid::OnMouseEvent(wxMouseEvent &event) {
 			Selection newsel;
 			if (ctrl) newsel = selection;
 			for (int i = i1; i <= i2; i++)
-				newsel.insert(GetDialogue(i));
+				AddRow(newsel, i);
 			context->selectionController->SetSelectedSet(std::move(newsel));
 			return;
 		}
@@ -541,7 +657,7 @@ void BaseGrid::OnMouseEvent(wxMouseEvent &event) {
 		if (ForwardMouseWheelEvent(this, event)) {
 			int step = shift ? h / lineHeight - 2 : 3;
 			scrollWheelProgress += event.GetWheelRotation();
-			ScrollTo(yPos - step * (scrollWheelProgress / event.GetWheelDelta()));
+			ScrollToRow(yPos - step * (scrollWheelProgress / event.GetWheelDelta()));
 			scrollWheelProgress %= event.GetWheelDelta();
 		}
 		return;
@@ -566,10 +682,15 @@ void BaseGrid::OnContextMenu(wxContextMenuEvent &evt) {
 	}
 }
 
-void BaseGrid::ScrollTo(int y) {
+void BaseGrid::ScrollTo(int line) {
+	ScrollToRow(RowOf(line));
+}
+
+void BaseGrid::ScrollToRow(int y) {
 	int nextY = mid(0, y, GetRows() - 1);
 	if (yPos != nextY) {
-		context->ass->Properties.scroll_position = yPos = nextY;
+		yPos = nextY;
+		context->ass->Properties.scroll_position = view[yPos].line;
 		scrollBar->SetThumbPosition(yPos);
 		Refresh(false);
 	}
@@ -595,7 +716,8 @@ void BaseGrid::AdjustScrollbar() {
 	int drawPerScreen = clientSize.GetHeight() / lineHeight;
 	int rows = GetRows();
 
-	context->ass->Properties.scroll_position = yPos = mid(0, yPos, rows - 1);
+	yPos = mid(0, yPos, rows - 1);
+	context->ass->Properties.scroll_position = view[yPos].line;
 
 	scrollBar->SetScrollbar(yPos, drawPerScreen, rows + drawPerScreen - 1, drawPerScreen - 2, true);
 	scrollBar->Thaw();
@@ -626,8 +748,8 @@ void BaseGrid::SetColumnWidths() {
 }
 
 AssDialogue *BaseGrid::GetDialogue(int n) const {
-	if (static_cast<size_t>(n) >= index_line_map.size()) return nullptr;
-	return index_line_map[n];
+	if (n < 0 || n >= GetRows()) return nullptr;
+	return index_line_map[view[n].line];
 }
 
 bool BaseGrid::IsDisplayed(const AssDialogue *line) const {
@@ -691,7 +813,16 @@ void BaseGrid::OnKeyDown(wxKeyEvent &event) {
 
 	auto active_line = context->selectionController->GetActiveLine();
 	int old_extend = extendRow;
-	int next = mid(0, (active_line ? active_line->Row : 0) + dir * step, GetRows() - 1);
+	int row = active_line ? RowOf(active_line->Row) : 0;
+	int next = mid(0, row + dir * step, GetRows() - 1);
+	// Step over the headings as editing a line after moving onto one would
+	// change all of its lines
+	while (next >= 0 && next < GetRows() && view[next].count) next += dir;
+	if (next < 0 || next >= GetRows()) {
+		next = mid(0, next, GetRows() - 1);
+		while (next != row && view[next].count) next -= dir;
+	}
+	if (view[next].count) return;
 	context->selectionController->SetActiveLine(GetDialogue(next));
 
 	// Move selection
@@ -716,7 +847,7 @@ void BaseGrid::OnKeyDown(wxKeyEvent &event) {
 		// Select range
 		Selection newsel;
 		for (int i = begin; i <= end; i++)
-			newsel.insert(GetDialogue(i));
+			AddRow(newsel, i);
 
 		context->selectionController->SetSelectedSet(std::move(newsel));
 

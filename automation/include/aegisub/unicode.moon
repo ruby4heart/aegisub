@@ -44,9 +44,11 @@ conv_func = (f) -> check'string' (str) ->
   ffi_util.string result
 
 local unicode
+-- Templates often use functions with several results as the argument, such as
+-- unicode.len(text:gsub(' ', '')), so additional arguments are ignored
 unicode =
   -- Return the number of bytes occupied by the character starting at the i'th byte in s
-  charwidth: check'string ?number' (s, i) ->
+  charwidth: check'string ?number ...' (s, i) ->
     b = s\byte i or 1
     -- FIXME, something in karaskel results in this case, shouldn't happen
     -- What would "proper" behaviour be? Zero? Or just explode?
@@ -57,7 +59,7 @@ unicode =
     else                4
 
   -- Returns an iterator function for iterating over the characters in s
-  chars: check'string' (s) ->
+  chars: check'string ...' (s) ->
     curchar, i = 0, 1
     ->
       return if i > s\len()
@@ -69,13 +71,13 @@ unicode =
 
   -- Returns the number of characters in s
   -- Runs in O(s:len()) time!
-  len: check'string' (s) ->
+  len: check'string ...' (s) ->
     n = 0
     n += 1 for c in unicode.chars s
     n
 
   -- Get codepoint of first char in s
-  codepoint: check'string' (s) ->
+  codepoint: check'string ...' (s) ->
     -- Basic case, ASCII
     b = s\byte 1
     return b if b < 128

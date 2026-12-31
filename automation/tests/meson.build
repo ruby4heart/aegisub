@@ -1,6 +1,6 @@
 aegisub_lua_args = []
 # force UTF8 for MSVC
-if host_machine.system() == 'windows'
+if cc.get_argument_syntax() == 'msvc'
     aegisub_lua_args += ['/utf-8']
 endif
 

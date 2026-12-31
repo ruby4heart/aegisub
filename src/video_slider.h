@@ -65,6 +65,9 @@ class VideoSlider: public wxWindow {
 	void OnKeyDown(wxKeyEvent &event);
 	void OnCharHook(wxKeyEvent &event);
 	void OnPaint(wxPaintEvent &);
+	void OnPrefetched(wxThreadEvent &evt);
+	/// Draw everything in the look of the modern themes
+	void PaintModern(wxDC &dc, int w, int h);
 	void OnFocus(wxFocusEvent &);
 
 public:

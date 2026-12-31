@@ -1,6 +1,8 @@
 conf_pkg = configuration_data()
 
-if host_machine.system() == 'windows'
+if host_machine.system() == 'windows' and build_machine.system() != 'windows'
+    # Cross builds are packaged by tools/package-windows.sh
+elif host_machine.system() == 'windows'
     package_arch = host_machine.cpu_family() == 'aarch64' ? 'arm64' : 'x64'
     installer_setup = [powershell_exe,
                        '-ExecutionPolicy', 'Bypass',

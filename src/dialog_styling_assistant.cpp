@@ -33,6 +33,7 @@
 #include "persist_location.h"
 #include "project.h"
 #include "selection_controller.h"
+#include "theme.h"
 #include "video_controller.h"
 
 #include <wx/checkbox.h>
@@ -214,7 +215,7 @@ void DialogStyling::OnStyleBoxModified(wxCommandEvent &) {
 		}
 	}
 
-	style_name->SetBackgroundColour(wxColour(255, 108, 108));
+	style_name->SetBackgroundColour(theme::IsDark() ? wxColour(140, 48, 56) : wxColour(255, 108, 108));
 	style_name->Refresh();
 }
 

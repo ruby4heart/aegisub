@@ -64,6 +64,13 @@ bool ShowPlainTextImportDialog();
 void ShowAboutDialog(wxWindow *parent);
 void ShowAttachmentsDialog(agi::Context *c);
 void ShowAutomationDialog(agi::Context *c);
+/// Cover burned-in subtitles with a piece of another frame
+void ShowFxMaskDialog(agi::Context *c);
+/// Make a video with the subtitles
+void ShowFxRenderDialog(agi::Context *c);
+void ShowFxStudio(agi::Context *c);
+/// Open the studio and its window with nine versions of the templates in the file
+void ShowFxVariants(agi::Context *c);
 void ShowExportDialog(agi::Context *c);
 void ShowFontsCollectorDialog(agi::Context *c);
 void ShowJumpToDialog(agi::Context *c);

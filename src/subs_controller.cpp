@@ -26,6 +26,7 @@
 #include "format.h"
 #include "frame_main.h"
 #include "include/aegisub/context.h"
+#include "include/aegisub/subtitles_provider.h"
 #include "options.h"
 #include "project.h"
 #include "selection_controller.h"
@@ -303,6 +304,7 @@ bool SubsController::CanSave() const {
 void SubsController::SetFileName(agi::fs::path const& path) {
 	filename = path;
 	context->path->SetToken("?script", path.parent_path());
+	SubtitlesProvider::SetImageFolder(path.parent_path().string());
 	config::mru->Add("Subtitle", path);
 	OPT_SET("Path/Last/Subtitles")->SetString(filename.parent_path().string());
 }

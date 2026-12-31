@@ -65,7 +65,6 @@
 #include <wx/dnd.h>
 #include <wx/msgdlg.h>
 #include <wx/sizer.h>
-#include <wx/statline.h>
 #include <wx/sysopt.h>
 #include <wx/toolbar.h>
 
@@ -99,7 +98,7 @@ FrameMain::FrameMain()
 {
 	StartupLog("Entering FrameMain constructor");
 
-	SetSize(FromDIP(wxSize(920, 700)));
+	SetSize(FromDIP(wxSize(1280, 800)));
 
 #ifdef __WXGTK__
 	// XXX HACK XXX
@@ -185,36 +184,66 @@ void FrameMain::EnableToolBar(agi::OptionValue const& opt) {
 
 void FrameMain::InitContents() {
 	StartupLog("Create background panel");
-	auto Panel = new wxPanel(this, -1, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL | wxCLIP_CHILDREN);
+	contents = new wxPanel(this, -1, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL | wxCLIP_CHILDREN);
 
 	StartupLog("Create subtitles grid");
-	context->subsGrid = new BaseGrid(Panel, context.get());
+	context->subsGrid = new BaseGrid(contents, context.get());
 
 	StartupLog("Create video box");
-	videoBox = new VideoBox(Panel, false, context.get());
+	videoBox = new VideoBox(contents, false, context.get());
 
 	StartupLog("Create audio box");
-	context->audioBox = audioBox = new AudioBox(Panel, context.get());
+	context->audioBox = audioBox = new AudioBox(contents, context.get());
 
 	StartupLog("Create subtitle editing box");
-	auto EditBox = new SubsEditBox(Panel, context.get());
+	editBox = new SubsEditBox(contents, context.get());
 
 	StartupLog("Arrange main sizers");
-	ToolsSizer = new wxBoxSizer(wxVERTICAL);
-	ToolsSizer->Add(audioBox, 0, wxEXPAND);
-	ToolsSizer->Add(EditBox, 1, wxEXPAND);
-	TopSizer = new wxBoxSizer(wxHORIZONTAL);
-	TopSizer->Add(videoBox, 0, wxEXPAND, 0);
-	TopSizer->Add(ToolsSizer, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 5);
-	MainSizer = new wxBoxSizer(wxVERTICAL);
-	MainSizer->Add(new wxStaticLine(Panel),0,wxEXPAND,0);
-	MainSizer->Add(TopSizer,0,wxEXPAND,0);
-	MainSizer->Add(context->subsGrid,1,wxEXPAND,0);
-	Panel->SetSizer(MainSizer);
+	ArrangeContents();
+	BindConnection(OPT_SUB("App/Workspace", [this](agi::OptionValue const&) { ArrangeContents(); }));
+	BindConnection(OPT_SUB("App/Theme", [this](agi::OptionValue const&) { Refresh(); }));
 
-	StartupLog("Perform layout");
-	Layout();
 	StartupLog("Leaving InitContents");
+}
+
+void FrameMain::ArrangeContents() {
+	auto const workspace = OPT_GET("App/Workspace")->GetString();
+
+	contents->Freeze();
+	contents->SetSizer(nullptr);
+	videoBox->Show(showVideo);
+	audioBox->Show(showAudio && workspace != "proof");
+
+	wxSizer *main;
+	if (workspace == "fx" && showVideo) {
+		// Large video on the left, everything else gets the full height on the right
+		auto left = new wxBoxSizer(wxVERTICAL);
+		left->Add(videoBox, wxSizerFlags().Expand());
+		left->Add(audioBox, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT));
+		auto right = new wxBoxSizer(wxVERTICAL);
+		right->Add(editBox, wxSizerFlags(2).Expand().Border(wxLEFT | wxRIGHT | wxBOTTOM));
+		right->Add(context->subsGrid, wxSizerFlags(5).Expand());
+		main = new wxBoxSizer(wxHORIZONTAL);
+		main->Add(left, wxSizerFlags().Expand());
+		main->Add(right, wxSizerFlags(1).Expand());
+	}
+	else {
+		auto tools = new wxBoxSizer(wxVERTICAL);
+		tools->Add(audioBox, wxSizerFlags().Expand());
+		tools->Add(editBox, wxSizerFlags(1).Expand());
+		auto top = new wxBoxSizer(wxHORIZONTAL);
+		top->Add(videoBox, wxSizerFlags().Expand());
+		top->Add(tools, wxSizerFlags(1).Expand().Border(wxLEFT | wxRIGHT | wxBOTTOM));
+		main = new wxBoxSizer(wxVERTICAL);
+		main->Add(top, wxSizerFlags().Expand());
+		main->Add(context->subsGrid, wxSizerFlags(1).Expand());
+	}
+
+	contents->SetSizer(main);
+	contents->Thaw();
+	contents->Layout();
+	Layout();
+	contents->Refresh();
 }
 
 void FrameMain::SetDisplayMode(int video, int audio) {
@@ -239,11 +268,7 @@ void FrameMain::SetDisplayMode(int video, int audio) {
 
 	context->videoController->Stop();
 
-	TopSizer->Show(videoBox, showVideo, true);
-	ToolsSizer->Show(audioBox, showAudio, true);
-
-	MainSizer->Layout();
-	Layout();
+	ArrangeContents();
 
 	if (didFreeze) Thaw();
 }
@@ -254,7 +279,7 @@ void FrameMain::UpdateTitle() {
 	newTitle << context->subsController->Filename().filename().wstring();
 
 #ifndef __WXMAC__
-	newTitle << " - Aegisub " << GetAegisubLongVersionString();
+	newTitle << " - Aegisub FX " << GetAegisubLongVersionString();
 #endif
 
 #if defined(__WXMAC__)

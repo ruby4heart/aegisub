@@ -1,0 +1,39 @@
+#!/bin/bash
+# Puts everything the cross-compiled Windows version needs into one folder.
+#
+# package-windows.sh <build dir> <output dir> [extras dir]
+#
+# Everything in the extras dir is copied over the result. This is meant for
+# the parts which aren't in the repository: csri/VSFilterMod.dll, ffmpeg.exe
+# and the effect library in fxlib/.
+set -e
+src=$(cd "$(dirname "$0")/.." && pwd)
+build=$1 out=$2 extras=$3
+[ -f "$build/aegisub.exe" ] || { echo "usage: $0 <build dir> <output dir> [extras dir]"; exit 1; }
+
+mkdir -p "$out"/{automation,csri,locale,licenses}
+${STRIP:-x86_64-w64-mingw32-strip} -o "$out/aegisub.exe" "$build/aegisub.exe"
+
+for dir in autoload demos include fxstudio; do
+	mkdir -p "$out/automation/$dir"
+	cp -r "$src/automation/$dir/." "$out/automation/$dir/"
+done
+find "$out/automation" -name meson.build -delete
+
+wx=$(grep -oP "^wx-config = '\K[^']+" "$(dirname "$build")/mingw64.ini" 2>/dev/null || true)
+while read -r lang; do
+	[[ -z $lang || $lang == \#* ]] && continue
+	mkdir -p "$out/locale/$lang"
+	msgfmt -o "$out/locale/$lang/aegisub.mo" "$src/po/$lang.po"
+	for name in "$lang" "${lang%%_*}"; do
+		if [ -n "$wx" ] && [ -f "$(dirname "$wx")/../share/locale/$name/LC_MESSAGES/wxstd-3.3.mo" ]; then
+			cp "$(dirname "$wx")/../share/locale/$name/LC_MESSAGES/wxstd-3.3.mo" "$out/locale/$lang/"
+			break
+		fi
+	done
+done < <(tr ' ' '\n' < "$src/po/LINGUAS")
+
+cp "$src/LICENCE" "$out/licenses/Aegisub.txt"
+[ -d "$src/packages/licenses" ] && cp "$src"/packages/licenses/* "$out/licenses/"
+[ -n "$extras" ] && cp -r "$extras/." "$out/"
+echo "$(du -sh "$out" | cut -f1) $out"

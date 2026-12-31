@@ -34,6 +34,8 @@
 
 #include "toggle_bitmap.h"
 
+#include "theme.h"
+
 #include "command/command.h"
 
 #include <wx/dcbuffer.h>
@@ -67,6 +69,20 @@ void ToggleBitmap::OnMouseEvent(wxMouseEvent &) {
 
 void ToggleBitmap::OnPaint(wxPaintEvent &) {
 	wxAutoBufferedPaintDC dc(this);
+
+	if (theme::IsModern()) {
+		auto const& palette = theme::Get();
+		bool active = command.IsActive(context);
+		dc.SetBackground(palette.panel);
+		dc.Clear();
+		if (active)
+			theme::RoundRect(dc, GetClientSize(), FromDIP(4), palette.accent_soft, palette.accent, palette.panel);
+		wxBitmap img = imgs.GetBitmapFor(this);
+		if (!active) img = img.ConvertToDisabled(theme::IsDark() ? 90 : 220);
+		wxSize excess = (GetClientSize() - img.GetLogicalSize()) / 2;
+		dc.DrawBitmap(img, excess.GetX(), excess.GetY(), true);
+		return;
+	}
 
 	// Get background color
 	wxColour bgColor = command.IsActive(context) ? wxColour(0,255,0) : wxColour(255,0,0);

@@ -1,0 +1,191 @@
+-- Runs kara-templater for the effect studio.
+--
+-- The studio generates effects over and over while the user is choosing them,
+-- so this runs in a Lua state of its own on a background thread, works on text
+-- rather than on the open file, and draws the random numbers of every template
+-- row from a seed, which makes a result one likes repeatable.
+--
+-- Provided by the host: aegisub.text_extents, aegisub.parse_karaoke_data,
+-- fx_is_cancelled and include.
+
+local unicode = require "aegisub.unicode"
+
+local log = {}
+local fps, resx, resy, seed = 24000 / 1001, 1920, 1080, 0
+
+aegisub.gettext = function(s) return s end
+aegisub.video_size = function() return resx, resy, resx / resy, 0 end
+aegisub.ms_from_frame = function(f) return math.floor(f * 1000 / fps + .5) end
+aegisub.frame_from_ms = function(ms) return math.floor(ms * fps / 1000) end
+aegisub.set_undo_point = function() end
+aegisub.register_filter = function() end
+aegisub.register_macro = function() end
+aegisub.cancel = function() error("__cancel__", 0) end
+aegisub.progress = {
+	set = function() if fx_is_cancelled() then aegisub.cancel() end end,
+	task = function() end,
+	title = function() end,
+	is_cancelled = function() return fx_is_cancelled() end
+}
+aegisub.debug = {out = function(level, format, ...)
+	if type(level) == "number" and level <= 3 and #log < 20 then
+		log[#log + 1] = select("#", ...) > 0 and format:format(...) or format
+	end
+end}
+aegisub.log = aegisub.debug.out
+aegisub.dialog = {display = function(def)
+	-- Nothing should open windows during a preview, so go with the defaults
+	local result = {}
+	for _, control in pairs(def) do
+		if control.name then result[control.name] = control.value or control.text or (control.items and control.items[1]) end
+	end
+	return true, result
+end}
+
+-- The fake subtitles object has to work with ipairs
+local rawipairs = ipairs
+function ipairs(t)
+	if type(t) == "userdata" then
+		return function(_, i) i = i + 1; local v = t[i]; if v ~= nil then return i, v end end, t, 0
+	end
+	return rawipairs(t)
+end
+
+include "../autoload/kara-templater.lua"
+
+-- The nth random number of a row only depends on the seed and on what the row
+-- looks like without its numbers and colours. That way neither adding another
+-- effect nor adjusting one shuffles everything.
+local current, calls = "", {}
+local real_random = math.random
+local function hash(s)
+	local h = 5381
+	for i = 1, #s do h = (h * 33 + s:byte(i)) % 4294967296 end
+	return h
+end
+math.random = function(a, b)
+	calls[current] = (calls[current] or 0) + 1
+	local h = (hash(current .. ":" .. seed) + calls[current] * 2654435761) % 4294967296
+	h = (h * 1103515245 + 12345) % 4294967296
+	local r = math.floor(h / 65536) / 65536
+	if not a then return r end
+	if not b then a, b = 1, a end
+	if b < a then a, b = b, a end
+	return math.floor(a) + math.floor(r * (math.floor(b) - math.floor(a) + 1))
+end
+math.randomseed = function() end
+
+local count = 0
+local function enter(text)
+	local old = current
+	current = text:match("\1(.-)\1") or ""
+	count = count + 1
+	if count % 64 == 0 and fx_is_cancelled() then aegisub.cancel() end
+	return old, (text:gsub("\1.-\1", ""))
+end
+local run_code, run_text = run_code_template, run_text_template
+function run_code_template(template, env)
+	local old, code = enter(template.code)
+	run_code(setmetatable({code = code}, {__index = template}), env)
+	current = old
+end
+function run_text_template(template, env, varctx)
+	local old, text = enter(template)
+	local result = run_text(text, env, varctx)
+	current = old
+	return result
+end
+
+local function to_ms(time)
+	local h, m, s, c = time:match("(%d+):(%d+):(%d+)%.(%d+)")
+	return ((h * 60 + m) * 60 + s) * 1000 + c * 10
+end
+local function to_time(ms)
+	local cs = math.max(0, math.floor(ms / 10 + .5))
+	return ("%d:%02d:%02d.%02d"):format(cs / 360000, cs / 6000 % 60, cs / 100 % 60, cs % 100)
+end
+
+local function row_key(effect, text, seen)
+	local key = hash((effect .. text):gsub("&H%x+&?", "C"):gsub("%d+%.?%d*", "#"))
+	seen[key] = (seen[key] or 0) + 1
+	return key .. "." .. seen[key]
+end
+
+local function parse(text)
+	local lines = {
+		{class = "info", section = "[Script Info]", key = "PlayResX", value = tostring(resx)},
+		{class = "info", section = "[Script Info]", key = "PlayResY", value = tostring(resy)},
+	}
+	local seen = {}
+	for line in text:gmatch("[^\n]+") do
+		local key, value = line:match("^(%a+):%s?(.*)$")
+		if key == "Style" then
+			local f, n = {}, tonumber
+			for x in (value .. ","):gmatch("(.-),") do f[#f + 1] = x end
+			lines[#lines + 1] = {class = "style", section = "[V4+ Styles]", raw = line, name = f[1], fontname = f[2],
+				fontsize = n(f[3]), color1 = f[4], color2 = f[5], color3 = f[6], color4 = f[7], bold = f[8] ~= "0",
+				italic = f[9] ~= "0", underline = f[10] ~= "0", strikeout = f[11] ~= "0", scale_x = n(f[12]),
+				scale_y = n(f[13]), spacing = n(f[14]), angle = n(f[15]), borderstyle = n(f[16]), outline = n(f[17]),
+				shadow = n(f[18]), align = n(f[19]), margin_l = n(f[20]), margin_r = n(f[21]), margin_t = n(f[22]),
+				margin_b = n(f[22]), encoding = n(f[23])}
+		elseif key == "Dialogue" or key == "Comment" then
+			local f, rest = {}, value
+			for i = 1, 9 do f[i], rest = rest:match("^(.-),(.*)$") end
+			local kind = key == "Comment" and f[9]:lower():match("^%s*(%a+)")
+			if kind == "template" or kind == "code" then
+				-- Written into files by the studio
+				seed = tonumber(rest:match("^%s*fxseed%s*=%s*(%d+)%s*$")) or seed
+				rest = rest .. "\1" .. row_key(f[9], rest, seen) .. "\1"
+			end
+			lines[#lines + 1] = {class = "dialogue", section = "[Events]", raw = line, comment = key == "Comment",
+				layer = tonumber(f[1]) or 0, start_time = to_ms(f[2]), end_time = to_ms(f[3]), style = f[4], actor = f[5],
+				margin_l = tonumber(f[6]), margin_r = tonumber(f[7]), margin_t = tonumber(f[8]),
+				margin_b = tonumber(f[8]), effect = f[9], text = rest, extra = {}}
+		end
+	end
+	return lines
+end
+
+local function clone(t)
+	local r = {}
+	for k, v in pairs(t) do r[k] = v end
+	return r
+end
+
+-- Returns the generated lines as text, or nil and what went wrong
+function fx_run(text, new_seed, w, h, frame_rate)
+	log, calls, current = {}, {}, ""
+	seed, resx, resy, fps = new_seed, w, h, frame_rate
+
+	local list = parse(text)
+	local subs = newproxy(true)
+	local mt = getmetatable(subs)
+	mt.__len = function() return #list end
+	mt.__index = function(_, k)
+		if type(k) == "number" then return list[k] and clone(list[k]) end
+		if k == "n" then return #list end
+		if k == "script_resolution" then return function() return resx, resy end end
+		if k == "append" then return function(line) list[#list + 1] = clone(line) end end
+		if k == "insert" then return function(i, line) table.insert(list, i, clone(line)) end end
+		if k == "delete" then return function(i) table.remove(list, i) end end
+	end
+	mt.__newindex = function(_, k, v)
+		if k < 0 then table.insert(list, -k, clone(v)) else list[k] = clone(v) end
+	end
+
+	local ok, err = pcall(macro_apply_templates, subs, {})
+	if not ok then
+		if err == "__cancel__" then err = log[1] or "cancelled" end
+		return nil, tostring(err)
+	end
+
+	local out = {}
+	for _, line in rawipairs(list) do
+		if line.class == "dialogue" and line.effect == "fx" and line.end_time > line.start_time then
+			out[#out + 1] = ("Dialogue: %d,%s,%s,%s,%s,%d,%d,%d,fx,%s"):format(math.max(0, line.layer), to_time(line.start_time),
+				to_time(line.end_time), line.style, line.actor or "", line.margin_l or 0, line.margin_r or 0, line.margin_t or 0,
+				(line.text:gsub("[\r\n]", " ")))
+		end
+	end
+	return table.concat(out, "\n")
+end

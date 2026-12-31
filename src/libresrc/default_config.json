@@ -16,7 +16,9 @@
 		"Save Charset" : "UTF-8",
 		"Save UI State" : true,
 		"Show Toolbar" : true,
-		"Toolbar Icon Size" : 16
+		"Theme" : "dark",
+		"Toolbar Icon Size" : 20,
+		"Workspace" : "timing"
 	},
 
 
@@ -391,6 +393,7 @@
 				{"bool" : true}
 			],
 			"Focus Allow" : true,
+			"Fold FX" : true,
 			"Font Face" : "",
 			"Font Size" : 9,
 			"Hide Overrides" : 1,
@@ -458,6 +461,15 @@
 				{"color" : "&HFFFFFF&"}
 			],
 			"Last" : {
+				"X" : -1,
+				"Y" : -1
+			},
+			"Maximized" : false
+		},
+		"FX Studio" : {
+			"Last" : {
+				"Height" : -1,
+				"Width" : -1,
 				"X" : -1,
 				"Y" : -1
 			},
@@ -633,6 +645,10 @@
 		"Last LayoutRes Mismatch Choice" : 0,
 		"Open Audio" : true,
 		"Overscan Mask" : false,
+		"Prefetch" : {
+			"Enabled" : true,
+			"Size" : 768
+		},
 		"Provider" : "ffmpegsource",
 		"Slider" : {
 			"Fast Jump Step" : 10,

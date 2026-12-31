@@ -705,10 +705,11 @@ void AudioTimingControllerDialogue::SetMarkers(std::vector<AudioMarker*> const& 
 
 void AudioTimingControllerDialogue::RegenerateInactiveLines()
 {
+	// Generated effect lines are never timed by hand, but there can be thousands of them
 	using pred = bool(*)(AssDialogue const&);
 	auto predicate = inactive_line_comments->GetBool()
-		? static_cast<pred>([](AssDialogue const&) { return true; })
-		: static_cast<pred>([](AssDialogue const& d) { return !d.Comment; });
+		? static_cast<pred>([](AssDialogue const& d) { return d.Effect.get() != "fx"; })
+		: static_cast<pred>([](AssDialogue const& d) { return !d.Comment && d.Effect.get() != "fx"; });
 
 	bool was_empty = inactive_lines.empty();
 	inactive_lines.clear();

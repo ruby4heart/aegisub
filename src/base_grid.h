@@ -33,6 +33,7 @@
 
 #include <memory>
 #include <string>
+#include <set>
 #include <vector>
 #include <wx/brush.h>
 #include <wx/scrolbar.h>
@@ -87,7 +88,18 @@ class BaseGrid final : public wxWindow {
 		wxBrush LeftCol;
 	} row_colors;
 
-	std::vector<AssDialogue*> index_line_map;  ///< Row number -> dialogue line
+	std::vector<AssDialogue*> index_line_map;  ///< Line number -> dialogue line
+
+	/// A row of the grid: either a line or the heading of a run of generated lines
+	struct ViewRow {
+		int line;  ///< (First) line number
+		int count; ///< Number of lines in the run, 0 for normal rows
+		bool open; ///< Are the lines of the run shown below the heading?
+	};
+	std::vector<ViewRow> view; ///< Row number -> what to show there
+
+	/// Ids of the first lines of the runs which the user opened
+	std::set<int> open_runs;
 
 	/// Connection for video seek event. Stored explicitly so that it can be
 	/// blocked if the relevant option is disabled
@@ -120,20 +132,31 @@ class BaseGrid final : public wxWindow {
 
 	void SelectRow(int row, bool addToSelected = false, bool select=true);
 
-	int GetRows() const { return index_line_map.size(); }
+	int GetRows() const { return view.size(); }
 	void MakeRowVisible(int row);
+	void ScrollToRow(int row);
 
-	/// @brief Get dialogue by index
-	/// @param n Index to look up
-	/// @return Subtitle dialogue line for index, or 0 if invalid index
+	/// @brief Get dialogue by row
+	/// @param n Row to look up
+	/// @return Subtitle dialogue line in the row, or 0 if invalid index
 	AssDialogue *GetDialogue(int n) const;
+
+	/// Decide which lines are shown in which row
+	void UpdateView();
+	/// Get the row a line is in
+	int RowOf(int line) const;
+	/// Add everything in a row to a selection
+	void AddRow(std::set<AssDialogue *> &selection, int row) const;
+	void ToggleRun(int row);
+	void PaintRun(wxDC &dc, ViewRow const& row, int y, int w, bool selected);
 
 public:
 	BaseGrid(wxWindow* parent, agi::Context *context);
 	~BaseGrid();
 
 	void SetByFrame(bool state);
-	void ScrollTo(int y);
+	/// Scroll to a line number
+	void ScrollTo(int line);
 
 	DECLARE_EVENT_TABLE()
 };

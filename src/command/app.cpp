@@ -332,6 +332,82 @@ struct app_show_all final : public Command {
 };
 #endif
 
+
+/// Command which picks one value of a string option
+struct app_choice : public Command {
+	const char *option;
+	const char *value;
+	app_choice(const char *option, const char *value) : option(option), value(value) { }
+
+	CMD_TYPE(COMMAND_RADIO)
+	bool IsActive(const agi::Context *) override { return OPT_GET(option)->GetString() == value; }
+	void operator()(agi::Context *) override { OPT_SET(option)->SetString(value); }
+};
+
+struct app_theme : public app_choice {
+	app_theme(const char *value) : app_choice("App/Theme", value) { }
+
+	void operator()(agi::Context *c) override {
+		if (IsActive(c)) return;
+		OPT_SET(option)->SetString(value);
+		int result = wxMessageBox(_("The colours have been changed, but buttons and menus only follow after a restart. Restart now?"),
+			_("Restart Aegisub?"), wxYES_NO | wxICON_QUESTION | wxCENTER, c->parent);
+		if (result == wxYES && c->frame->Close())
+			RestartAegisub();
+	}
+};
+
+struct app_theme_dark final : public app_theme {
+	app_theme_dark() : app_theme("dark") { }
+	CMD_NAME("app/theme/dark")
+	CMD_ICON(fx_theme)
+	STR_MENU("&Dark theme")
+	STR_DISP("Dark theme")
+	STR_HELP("Dark colours and line icons")
+};
+
+struct app_theme_light final : public app_theme {
+	app_theme_light() : app_theme("light") { }
+	CMD_NAME("app/theme/light")
+	STR_MENU("&Light theme")
+	STR_DISP("Light theme")
+	STR_HELP("Light colours and line icons")
+};
+
+struct app_theme_classic final : public app_theme {
+	app_theme_classic() : app_theme("classic") { }
+	CMD_NAME("app/theme/classic")
+	STR_MENU("&Classic theme")
+	STR_DISP("Classic theme")
+	STR_HELP("The original look of Aegisub")
+};
+
+struct app_workspace_timing final : public app_choice {
+	app_workspace_timing() : app_choice("App/Workspace", "timing") { }
+	CMD_NAME("app/workspace/timing")
+	CMD_ICON(fx_karaoke)
+	STR_MENU("&Timing workspace")
+	STR_DISP("Timing workspace")
+	STR_HELP("Audio next to the video, as in the original Aegisub")
+};
+
+struct app_workspace_fx final : public app_choice {
+	app_workspace_fx() : app_choice("App/Workspace", "fx") { }
+	CMD_NAME("app/workspace/fx")
+	CMD_ICON(fx_workspace)
+	STR_MENU("&Effects workspace")
+	STR_DISP("Effects workspace")
+	STR_HELP("Video on the left, edit box and a tall list of lines on the right")
+};
+
+struct app_workspace_proof final : public app_choice {
+	app_workspace_proof() : app_choice("App/Workspace", "proof") { }
+	CMD_NAME("app/workspace/proof")
+	CMD_ICON(spellcheck_toolbutton)
+	STR_MENU("&Proofreading workspace")
+	STR_DISP("Proofreading workspace")
+	STR_HELP("Video and a large edit box, without the audio display")
+};
 }
 
 namespace cmd {
@@ -347,7 +423,13 @@ namespace cmd {
 		reg(std::make_unique<app_new_window>());
 		reg(std::make_unique<app_options>());
 		reg(std::make_unique<app_toggle_global_hotkeys>());
+		reg(std::make_unique<app_theme_classic>());
+		reg(std::make_unique<app_theme_dark>());
+		reg(std::make_unique<app_theme_light>());
 		reg(std::make_unique<app_toggle_toolbar>());
+		reg(std::make_unique<app_workspace_fx>());
+		reg(std::make_unique<app_workspace_proof>());
+		reg(std::make_unique<app_workspace_timing>());
 #ifdef __WXMAC__
 		reg(std::make_unique<app_minimize>());
 		reg(std::make_unique<app_maximize>());

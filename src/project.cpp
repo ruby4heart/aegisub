@@ -29,6 +29,7 @@
 #include "dialogs.h"
 #include "format.h"
 #include "include/aegisub/context.h"
+#include "include/aegisub/subtitles_provider.h"
 #include "include/aegisub/video_provider.h"
 #include "mkv_wrap.h"
 #include "options.h"
@@ -173,12 +174,14 @@ void Project::LoadSubtitles(agi::fs::path path, std::string encoding, bool load_
 
 void Project::SetSubtitlesFilename(agi::fs::path path) {
 	context->path->SetToken("?script", path.parent_path());
+	SubtitlesProvider::SetImageFolder(path.parent_path().string());
 	UpdateRelativePaths();
 }
 
 void Project::CloseSubtitles() {
 	context->subsController->Close();
 	context->path->SetToken("?script", "");
+	SubtitlesProvider::SetImageFolder("");
 	LoadUnloadFiles(context->ass->Properties);
 	auto line = &*context->ass->Events.begin();
 	context->selectionController->SetSelectionAndActive({line}, line);

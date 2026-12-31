@@ -128,6 +128,9 @@
         { "command" : "app/language" },
         { "command" : "app/options", "special" : "options" },
         {},
+        { "submenu" : "main/view/workspace", "text" : "&Workspace" },
+        { "submenu" : "main/view/theme", "text" : "&Theme" },
+        {},
         { "command" : "app/display/subs" },
         { "command" : "app/display/video_subs" },
         { "command" : "app/display/audio_subs" },
@@ -138,6 +141,39 @@
         { "command" : "grid/tags/hide" },
         {},
         { "command" : "app/toggle/toolbar" }
+    ],
+    "main/view/workspace" : [
+        { "command" : "app/workspace/timing" },
+        { "command" : "app/workspace/fx" },
+        { "command" : "app/workspace/proof" }
+    ],
+    "main/view/theme" : [
+        { "command" : "app/theme/dark" },
+        { "command" : "app/theme/light" },
+        { "command" : "app/theme/classic" }
+    ],
+    "main/effects" : [
+        { "command" : "fx/library" },
+        { "command" : "fx/variants" },
+        {},
+        { "command" : "fx/generate" },
+        { "command" : "fx/clear" },
+        { "command" : "fx/clear/all" },
+        { "command" : "fx/fold" },
+        {},
+        { "submenu" : "main/effects/karaoke", "text" : "Time &karaoke" },
+        {},
+        { "command" : "fx/mask" },
+        { "command" : "fx/images/pack" },
+        {},
+        { "command" : "fx/render" }
+    ],
+    "main/effects/karaoke" : [
+        { "command" : "fx/karaoke/auto" },
+        { "command" : "fx/karaoke/weighted" },
+        { "command" : "fx/karaoke/even" },
+        {},
+        { "command" : "fx/karaoke/remove" }
     ],
     "main/help" : [
         { "command" : "help/contents" },

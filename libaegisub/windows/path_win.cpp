@@ -22,8 +22,8 @@
 
 #include <libaegisub/exception.h>
 
-#include <Shlobj.h>
-#include <Shellapi.h>
+#include <shlobj.h>
+#include <shellapi.h>
 
 namespace {
 agi::fs::path PathFromWString(std::wstring_view path) {

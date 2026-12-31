@@ -48,7 +48,12 @@ std::string ErrorString(int error) {
 }
 
 void SetThreadName(LPCSTR szThreadName) {
-	SetThreadDescription(GetCurrentThread(), ConvertW(szThreadName).c_str());
+	// Only exists since Windows 10 and not every toolchain knows it
+	using SetDescription = HRESULT (WINAPI *)(HANDLE, PCWSTR);
+	static auto set_description = reinterpret_cast<SetDescription>(reinterpret_cast<void *>(
+		GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "SetThreadDescription")));
+	if (set_description)
+		set_description(GetCurrentThread(), ConvertW(szThreadName).c_str());
 }
 
 void sleep_for(int ms) {

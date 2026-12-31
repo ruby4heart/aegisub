@@ -7504,3 +7504,657 @@ msgstr "音视频"
 #: ../packages/desktop/aegisub.metainfo.xml.in.in:51
 msgid "Audio timing"
 msgstr "音频时轴"
+
+#, c-format
+msgid "%d generated fx lines"
+msgstr "%d 行生成的特效"
+
+msgid "(double click to fold)"
+msgstr "（双击折叠）"
+
+msgid "(double click to unfold)"
+msgstr "（双击展开）"
+
+msgid "The colours have been changed, but buttons and menus only follow after a restart. Restart now?"
+msgstr "颜色已切换，但按钮和菜单要重启后才会跟着变。现在重启吗？"
+
+msgid "&Dark theme"
+msgstr "深色(&D)"
+
+msgid "Dark theme"
+msgstr "深色主题"
+
+msgid "Dark colours and line icons"
+msgstr "深色界面，线条图标"
+
+msgid "&Light theme"
+msgstr "浅色(&L)"
+
+msgid "Light theme"
+msgstr "浅色主题"
+
+msgid "Light colours and line icons"
+msgstr "浅色界面，线条图标"
+
+msgid "&Classic theme"
+msgstr "经典(&C)"
+
+msgid "Classic theme"
+msgstr "经典主题"
+
+msgid "The original look of Aegisub"
+msgstr "Aegisub 原来的样子"
+
+msgid "&Timing workspace"
+msgstr "打轴布局(&T)"
+
+msgid "Timing workspace"
+msgstr "打轴布局"
+
+msgid "Audio next to the video, as in the original Aegisub"
+msgstr "音频在视频旁边，和原版 Aegisub 一样"
+
+msgid "&Effects workspace"
+msgstr "特效布局(&E)"
+
+msgid "Effects workspace"
+msgstr "特效布局"
+
+msgid "Video on the left, edit box and a tall list of lines on the right"
+msgstr "左边视频，右边编辑框和更高的字幕列表"
+
+msgid "&Proofreading workspace"
+msgstr "校对布局(&P)"
+
+msgid "Proofreading workspace"
+msgstr "校对布局"
+
+msgid "Video and a large edit box, without the audio display"
+msgstr "视频加大编辑框，不显示音频"
+
+#, c-format
+msgid "%d lines became %d"
+msgstr "%d 行生成了 %d 行"
+
+msgid "The effects could not be generated"
+msgstr "特效没有生成成功"
+
+#, c-format
+msgid "Deleted %d lines"
+msgstr "删除了 %d 行"
+
+msgid "&Delete generated lines"
+msgstr "删除生成的特效行(&D)"
+
+msgid "Delete generated lines"
+msgstr "删除生成的特效行"
+
+msgid "Delete all generated lines and show the original ones again. The templates stay."
+msgstr "删除所有生成的 fx 行，恢复显示原字幕，模板保留。"
+
+msgid "Delete generated lines and &templates"
+msgstr "删除特效行和模板(&T)"
+
+msgid "Delete generated lines and templates"
+msgstr "删除特效行和模板"
+
+msgid "Delete everything effects have added to the file and show the original lines again"
+msgstr "把特效加进文件的东西全部删掉，恢复显示原字幕"
+
+#, c-format
+msgid "Split %d lines into syllables. Use the karaoke mode of the audio display to adjust them."
+msgstr "已给 %d 行打好 K 值，可在音频区的卡拉OK模式里微调。"
+
+msgid "Time syllables by &sound"
+msgstr "按声音自动打K(&S)"
+
+msgid "Time syllables by sound"
+msgstr "按声音自动打K"
+
+msgid "Split the selected lines into syllables and find out from the audio when each of them is sung"
+msgstr "把选中行拆成单字，并根据声音判断每个字什么时候唱"
+
+msgid "Time syllables &evenly"
+msgstr "平均打K(&E)"
+
+msgid "Time syllables evenly"
+msgstr "平均打K"
+
+msgid "Split the selected lines into syllables with the same duration"
+msgstr "把选中行拆成单字，每个字时长相同"
+
+msgid "Time syllables by &length"
+msgstr "按字长打K(&L)"
+
+msgid "Time syllables by length"
+msgstr "按字长打K"
+
+msgid "Split the selected lines into syllables, long ones get more time than short ones"
+msgstr "把选中行拆成单字，长的单词分到更多时间"
+
+msgid "remove karaoke tags"
+msgstr "去掉K值"
+
+msgid "FX &Studio..."
+msgstr "特效工作台(&S)..."
+
+msgid "FX Studio"
+msgstr "特效工作台"
+
+msgid "Browse, combine, adjust and use effects"
+msgstr "浏览、组合、调节并套用特效"
+
+msgid "&Variant wall..."
+msgstr "变体墙(&V)..."
+
+msgid "Variant wall"
+msgstr "变体墙"
+
+msgid "Compare nine versions of the templates used for the selected line"
+msgstr "对比选中行所用模板的九种变体"
+
+msgid "&Generate effects again"
+msgstr "重新生成特效(&G)"
+
+msgid "Generate effects again"
+msgstr "重新生成特效"
+
+msgid "Run all templates of the file and replace the lines they made before"
+msgstr "运行文件里的所有模板，替换掉以前生成的行"
+
+msgid "&Fold generated lines"
+msgstr "折叠特效行(&F)"
+
+msgid "Fold generated lines"
+msgstr "折叠特效行"
+
+msgid "Show long runs of generated lines as a single row"
+msgstr "把连续的大量特效行折叠成一行显示"
+
+msgid "&Remove karaoke tags"
+msgstr "去掉K值(&R)"
+
+msgid "Remove karaoke tags"
+msgstr "去掉K值"
+
+msgid "Remove the karaoke tags of the selected lines and keep all others"
+msgstr "去掉选中行的 K 标签，保留其他标签"
+
+msgid "Cover burned-in &subtitles..."
+msgstr "遮挡原字幕(&C)..."
+
+msgid "Cover burned-in subtitles"
+msgstr "遮挡原字幕"
+
+msgid "Cut a clean piece out of a frame and put it over the subtitles of the video"
+msgstr "从干净的画面里截一块，盖住视频里的硬字幕"
+
+msgid "&Pack subtitles and images..."
+msgstr "打包字幕和贴图(&P)..."
+
+msgid "Pack subtitles and images"
+msgstr "打包字幕和贴图"
+
+msgid "Put the subtitles and all images they use into one zip file to pass them on"
+msgstr "把字幕和用到的所有图片放进一个 zip，发给别人不丢图"
+
+msgid "&Encode video..."
+msgstr "一键压制(&E)..."
+
+msgid "Encode video"
+msgstr "一键压制"
+
+msgid "Make a video with the subtitles burned in"
+msgstr "生成带内嵌字幕的视频"
+
+msgid "Draw a rectangle around the subtitles you want to cover"
+msgstr "拖出一个方框，框住要遮掉的原字幕"
+
+#, c-format
+msgid "Clean picture: frame %d (%+d)"
+msgstr "干净画面：第 %d 帧（%+d）"
+
+msgid "The image could not be saved."
+msgstr "图片保存失败。"
+
+msgid "cover burned-in subtitles"
+msgstr "遮挡原字幕"
+
+msgid "Use another frame as clean picture"
+msgstr "换一帧作为干净画面"
+
+msgid "Find automatically"
+msgstr "自动寻找"
+
+msgid "Look for a frame without the line but with the same background"
+msgstr "在这句字幕前后寻找背景相同但没有字的画面"
+
+msgid "Soft edge"
+msgstr "边缘羽化"
+
+#, c-format
+msgid "The picture is shown during the %d selected lines and stored in the folder \"images\" next to the subtitles."
+msgstr "图片会在选中的 %d 行期间显示，并存放在字幕旁边的 images 文件夹。"
+
+msgid "Cover it"
+msgstr "盖上"
+
+msgid "Select the lines which are shown at the same time as the burned-in subtitles first."
+msgstr "请先选中和原字幕同时出现的字幕行。"
+
+#, c-format
+msgid "Frame %d of %d, %.1f frames per second, %d:%02d left"
+msgstr "第 %d / %d 帧，每秒 %.1f 帧，剩余 %d:%02d"
+
+msgid "Finishing the file..."
+msgstr "正在收尾..."
+
+msgid "Loading the subtitles..."
+msgstr "正在载入字幕..."
+
+msgid "The video could not be encoded:"
+msgstr "视频压制失败："
+
+msgid "Save video"
+msgstr "保存视频"
+
+msgid "The video can't replace the file it's made from. Choose another name."
+msgstr "不能覆盖正在使用的源文件，请换个文件名。"
+
+msgid "The video is ready."
+msgstr "视频压制完成。"
+
+msgid "Open its folder?"
+msgstr "打开所在文件夹吗？"
+
+msgid "Everything"
+msgstr "全部"
+
+#, c-format
+msgid "Around the %d selected lines"
+msgstr "只压选中的 %d 行前后"
+
+msgid "Part"
+msgstr "范围"
+
+msgid "Frame rate"
+msgstr "帧率"
+
+msgid "Constant 59.94"
+msgstr "固定 59.94"
+
+#, c-format
+msgid "Like the video (%.3f)"
+msgstr "和原视频一样 (%.3f)"
+
+msgid "60 (smoother effects)"
+msgstr "60 帧（特效更顺滑）"
+
+msgid "Small file"
+msgstr "小体积"
+
+msgid "Good"
+msgstr "清晰"
+
+msgid "Very good"
+msgstr "很清晰"
+
+msgid "Nearly lossless"
+msgstr "接近无损"
+
+msgid "Speed"
+msgstr "速度"
+
+msgid "Fast"
+msgstr "快"
+
+msgid "Thorough"
+msgstr "慢（体积更小）"
+
+msgid "Sound"
+msgstr "声音"
+
+msgid "With sound"
+msgstr "保留声音"
+
+msgid "Without sound"
+msgstr "不要声音"
+
+#, c-format
+msgid "%d × %d, subtitles drawn by %s. It looks exactly like the preview."
+msgstr "%d × %d，由 %s 绘制字幕，效果和预览完全一致。"
+
+msgid "This is an HDR video. The result only has 8 bits per colour and will look different."
+msgstr "这是 HDR 视频，压出来只有 8 位色深，颜色会和原片不同。"
+
+msgid "The video has a variable frame rate. The result gets a constant one with the same timing."
+msgstr "这是可变帧率视频，压出来会变成固定帧率，时间轴不变。"
+
+msgid "Choose file and start"
+msgstr "选择位置并开始"
+
+msgid "Text colour"
+msgstr "文字颜色"
+
+msgid "Text colour (changes to)"
+msgstr "文字颜色（变为）"
+
+msgid "Border colour"
+msgstr "描边颜色"
+
+msgid "Border colour (changes to)"
+msgstr "描边颜色（变为）"
+
+msgid "Shadow colour"
+msgstr "阴影颜色"
+
+msgid "Second colour"
+msgstr "第二颜色"
+
+msgid "Gradient colour"
+msgstr "渐变颜色"
+
+msgid "Colour"
+msgstr "颜色"
+
+msgid "Fade time"
+msgstr "淡入淡出"
+
+msgid "Amount"
+msgstr "数量"
+
+msgid "Movement"
+msgstr "移动幅度"
+
+msgid "Randomness"
+msgstr "随机幅度"
+
+msgid "Rotation"
+msgstr "旋转"
+
+msgid "Blur"
+msgstr "模糊"
+
+msgid "Border width"
+msgstr "描边粗细"
+
+msgid "Shadow distance"
+msgstr "阴影距离"
+
+msgid "Generating..."
+msgstr "正在生成..."
+
+msgid "Every picture uses different random numbers. Also change:"
+msgstr "每格的随机数都不同，还可以一起变："
+
+msgid "Colours"
+msgstr "颜色"
+
+msgid "Strength"
+msgstr "强度"
+
+msgid "Timing"
+msgstr "时间"
+
+msgid "Nine others"
+msgstr "换九个"
+
+msgid "As it was"
+msgstr "原来的样子"
+
+msgid "Click on the one you like. It stays exactly like that, also when the effect is generated again."
+msgstr "点你喜欢的那一格就会锁定，以后重新生成也保持一模一样。"
+
+msgid "Double-click effects on the left to combine them"
+msgstr "双击左边的特效，把它们叠加起来"
+
+msgid "Dot: show or hide, cross: remove"
+msgstr "圆点：显示或隐藏；叉：移除"
+
+#, c-format
+msgid "%d effects"
+msgstr "%d 个特效"
+
+msgid "Trying: "
+msgstr "试看："
+
+msgid "Combination"
+msgstr "组合"
+
+msgid "Click on an effect to try it on your line"
+msgstr "点一个特效，就在你的字幕上试看"
+
+msgid "This effect needs gigabytes of memory.\nClick here to preview it anyway."
+msgstr "这个特效会占用好几 GB 内存。\n点这里仍然预览。"
+
+msgid "This doesn't work with your line:"
+msgstr "这个特效用在你这行上会出错："
+
+#, c-format
+msgid "%d generated lines"
+msgstr "生成 %d 行"
+
+#, c-format
+msgid "%d ms per frame"
+msgstr "每帧 %d 毫秒"
+
+msgid "Too slow to play in real time. Use the smooth preview of the video or a lower amount."
+msgstr "太慢，无法实时播放。请用视频区的流畅预览，或调低数量。"
+
+#, c-format
+msgid "Use for %d selected lines"
+msgstr "应用到选中的 %d 行"
+
+msgid "Select some lines first"
+msgstr "请先选中字幕行"
+
+msgid "This effect has nothing to adjust"
+msgstr "这个特效没有可调的参数"
+
+#, c-format
+msgid "Note: %s"
+msgstr "说明：%s"
+
+msgid "Add an effect to adjust its colours, times and amounts"
+msgstr "加入特效后，可在这里调颜色、时间和数量"
+
+#, c-format
+msgid "Random numbers: %d"
+msgstr "随机编号：%d"
+
+#, c-format
+msgid "Done: %d lines became %d. Ctrl+Z takes it back."
+msgstr "完成：%d 行生成 %d 行，Ctrl+Z 可撤销"
+
+msgid "The effect could not be generated"
+msgstr "特效没有生成成功"
+
+msgid "Name of your effect:"
+msgstr "特效名称："
+
+msgid "Save effect"
+msgstr "保存特效"
+
+msgid "Add to the combination"
+msgstr "加入组合"
+
+msgid "Copy the template lines"
+msgstr "复制模板行"
+
+msgid "Copied. Paste it into the list of lines."
+msgstr "已复制，可直接粘贴到字幕列表。"
+
+#, c-format
+msgid "Delete \"%s\" from your effects?"
+msgstr "从“我的”里删除“%s”吗？"
+
+msgid "Delete effect"
+msgstr "删除特效"
+
+msgid "Templates of this file"
+msgstr "当前文件里的模板"
+
+msgid "New ones"
+msgstr "原创"
+
+msgid "Mine"
+msgstr "我的"
+
+msgid "Hide similar"
+msgstr "隐藏相似"
+
+msgid "Hide effects which only differ in their numbers from another one"
+msgstr "隐藏只有数值不同的特效"
+
+msgid "All"
+msgstr "全部"
+
+msgid "Complete"
+msgstr "整套模板"
+
+msgid "Entrance"
+msgstr "入场"
+
+msgid "While sung"
+msgstr "唱到"
+
+msgid "Disappearing"
+msgstr "退场"
+
+msgid "Whole line"
+msgstr "整行"
+
+msgid "Characters"
+msgstr "文字"
+
+msgid "Shapes"
+msgstr "形状"
+
+msgid "Particles"
+msgstr "粒子"
+
+msgid "Images"
+msgstr "贴图"
+
+msgid "Needs MOD"
+msgstr "需要MOD"
+
+msgid "Phase"
+msgstr "阶段"
+
+msgid "Kind"
+msgstr "类型"
+
+msgid "Contains"
+msgstr "包含"
+
+msgid "Add"
+msgstr "加入"
+
+msgid "Add the effect to the combination. Double-clicking on it does the same."
+msgstr "把特效加入组合，双击特效也可以。"
+
+msgid "Pause"
+msgstr "暂停"
+
+msgid "Fill gaps with text"
+msgstr "自动补全文字"
+
+msgid "Show the plain text in those phases of the line for which there is no text effect"
+msgstr "某个阶段没有文字特效时，自动显示普通文字"
+
+msgid "Zoom in"
+msgstr "放大"
+
+msgid "Show the text as large as possible"
+msgstr "把文字放到最大来看"
+
+msgid "Roll again"
+msgstr "换一组"
+
+msgid "Use other random numbers"
+msgstr "换一组随机数"
+
+msgid "Nine variants"
+msgstr "九宫格变体"
+
+msgid "Compare nine versions and lock the one you like"
+msgstr "对比九种变体，锁定喜欢的那个"
+
+msgid "Save as mine"
+msgstr "存为我的"
+
+msgid "Settings of the selected effect"
+msgstr "选中特效的参数"
+
+msgid "Generating effects"
+msgstr "正在生成特效"
+
+msgid "apply effect"
+msgstr "套用特效"
+
+msgid "There are no templates in this file."
+msgstr "这个文件里没有模板。"
+
+msgid "generate effects"
+msgstr "生成特效"
+
+msgid "remove effects"
+msgstr "删除特效"
+
+#, c-format
+msgid "Used by %d templates"
+msgstr "有 %d 个模板用到"
+
+msgid "No effect matches the filters"
+msgstr "没有符合条件的特效"
+
+msgid "No picture"
+msgstr "没有图片"
+
+msgid "Images are kept next to the subtitles, so the file has to be saved first."
+msgstr "图片要放在字幕旁边，请先保存字幕文件。"
+
+msgid "Save file"
+msgstr "保存文件"
+
+msgid "These images don't exist:"
+msgstr "找不到这些图片："
+
+msgid "Continue without them?"
+msgstr "不管它们，继续吗？"
+
+msgid "Missing images"
+msgstr "缺少图片"
+
+#, c-format
+msgid "Packed the subtitles and %d images."
+msgstr "已打包字幕和 %d 张图片。"
+
+msgid "Drag to change, double-click to type a value, right-click to reset"
+msgstr "拖动调节，双击输入数值，右键还原"
+
+msgid "Value"
+msgstr "数值"
+
+msgid "Click to change the colour"
+msgstr "点击更换颜色"
+
+msgid "&Workspace"
+msgstr "布局(&W)"
+
+msgid "&Theme"
+msgstr "主题(&T)"
+
+msgid "Time &karaoke"
+msgstr "智能打K(&K)"
+
+msgctxt "Menu bar"
+msgid "Ef&fects"
+msgstr "特效(&F)"
+
+msgid "split into syllables"
+msgstr "智能打K"
+
+msgid "Preparing the sound..."
+msgstr "正在准备声音..."

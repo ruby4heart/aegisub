@@ -28,10 +28,24 @@
 #include <mutex>
 #include <thread>
 
-#include <Windows.h>
-#include <DbgHelp.h>
+#include <windows.h>
+#include <dbghelp.h>
 
+#ifdef _MSC_VER
 extern EXCEPTION_POINTERS *wxGlobalSEInformation;
+#else
+// wxWidgets only handles SEH exceptions when built with MSVC
+#include <wx/app.h>
+EXCEPTION_POINTERS *wxGlobalSEInformation = nullptr;
+
+namespace {
+LONG WINAPI OnUnhandledException(EXCEPTION_POINTERS *info) {
+	wxGlobalSEInformation = info;
+	if (wxTheApp) wxTheApp->OnFatalException();
+	return EXCEPTION_EXECUTE_HANDLER;
+}
+}
+#endif
 
 namespace {
 wchar_t crash_dump_path[MAX_PATH];
@@ -118,6 +132,10 @@ void Initialize(agi::fs::path const& path) {
 	len += wcsftime(crash_dump_path + len, MAX_PATH - len, L"-%Y-%m-%d-%H-%M-%S-", &tm);
 	len += swprintf_s(crash_dump_path + len, MAX_PATH - len, L"%d", GetCurrentProcessId());
 	wcscpy_s(crash_dump_path + len, MAX_PATH - len, L".dmp");
+
+#ifndef _MSC_VER
+	SetUnhandledExceptionFilter(OnUnhandledException);
+#endif
 
 	if (!dump_thread)
 		dump_thread = std::make_unique<dump_thread_state>();

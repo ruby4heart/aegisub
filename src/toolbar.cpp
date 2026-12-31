@@ -23,6 +23,7 @@
 #include "include/aegisub/hotkey.h"
 #include "libresrc/libresrc.h"
 #include "options.h"
+#include "theme.h"
 
 #include <libaegisub/hotkey.h>
 #include <libaegisub/json.h>
@@ -64,6 +65,9 @@ namespace {
 
 		/// Listener for icon size change signal
 		agi::signal::Connection icon_size_slot;
+
+		/// Listener for theme change signal
+		agi::signal::Connection theme_slot = OPT_SUB("App/Theme", [this](agi::OptionValue const&) { RegenerateToolbar(); });
 
 		/// Listener for hotkey change signal
 		agi::signal::Connection hotkeys_changed_slot;
@@ -150,6 +154,14 @@ namespace {
 			Realize();
 		}
 
+		/// Give the background the colour of the theme
+		void SetThemeColour() {
+#ifdef __WXMSW__
+			if (theme::IsModern())
+				SetBackgroundColour(theme::Get().panel);
+#endif
+		}
+
 	public:
 		Toolbar(wxWindow *parent, std::string name, agi::Context *c, std::string ht_context, bool vertical)
 		: wxToolBar(parent, -1, wxDefaultPosition, wxDefaultSize, wxTB_NODIVIDER | wxTB_FLAT | (vertical ? wxTB_VERTICAL : wxTB_HORIZONTAL))
@@ -162,6 +174,7 @@ namespace {
 		{
 			Populate();
 			Bind(wxEVT_TOOL, &Toolbar::OnClick, this);
+			SetThemeColour();
 			Bind(wxEVT_DPI_CHANGED, [this] (wxDPIChangedEvent &e) { RegenerateToolbar(); e.Skip(); });
 		}
 
@@ -181,6 +194,7 @@ namespace {
 			parent->SetToolBar(this);
 			Populate();
 			Bind(wxEVT_TOOL, &Toolbar::OnClick, this);
+			SetThemeColour();
 			Bind(wxEVT_DPI_CHANGED, [this] (wxDPIChangedEvent &e) { RegenerateToolbar(); e.Skip(); });
 		}
 	};

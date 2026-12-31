@@ -28,7 +28,7 @@ using agi::charset::ConvertW;
 using agi::charset::ConvertLocal;
 
 #define WIN32_LEAN_AND_MEAN
-#include <Windows.h>
+#include <windows.h>
 
 #undef CreateDirectory
 

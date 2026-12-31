@@ -66,7 +66,7 @@ else
     add_global_arguments(cc.get_supported_arguments(['-fexceptions']), language: ['c'])
 endif
 
-if host_machine.system() == 'windows'
+if build_machine.system() == 'windows'
     powershell_exe = find_program('powershell')
     version_sh = [powershell_exe,
                   '-ExecutionPolicy', 'Bypass',
@@ -574,7 +574,8 @@ aegisub_c_pch = ['src/include/agi_pre_c.h']
 
 link_args = []
 link_depends = []
-if host_machine.system() == 'windows'
+# res.rc includes the manifest itself when it's compiled with windres
+if host_machine.system() == 'windows' and cc.get_argument_syntax() == 'msvc'
     manifest_file = configure_file(copy: true, input: 'src/res/aegisub.exe.manifest', output: 'aegisub.exe.manifest')
     link_args += ['/MANIFEST:EMBED', '/MANIFESTINPUT:@0@'.format(manifest_file)]
     link_depends += manifest_file

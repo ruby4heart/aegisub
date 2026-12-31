@@ -1,0 +1,5 @@
+	.section .rdata,"dr"
+	.balign 16
+	.globl icudt67_dat
+icudt67_dat:
+	.incbin "@DATA@"

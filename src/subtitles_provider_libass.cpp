@@ -92,6 +92,13 @@ class LibassSubtitlesProvider final : public SubtitlesProvider {
 		if (shared->ready)
 			return shared->renderer;
 
+		// Rendering in the background, so just wait
+		if (!br) {
+			while (!shared->ready)
+				agi::util::sleep_for(50);
+			return shared->renderer;
+		}
+
 		auto block = [&] {
 			if (shared->ready)
 				return;

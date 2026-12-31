@@ -23,17 +23,27 @@ struct LibresrcBlob {
 	int scale;
 };
 
+/// A line icon and the coloured icon it can stand in for
+struct LibresrcModernIcon {
+	const unsigned char *classic;
+	const unsigned char *data;
+	size_t size;
+};
+
 #include "bitmap.h"
 #include "default_config.h"
 
 #include <wx/version.h>
 
 class wxBitmap;
+class wxColour;
 class wxBitmapBundle;
 class wxIcon;
 class wxIconBundle;
 
 wxBitmap libresrc_getimage(const unsigned char *image, size_t size, int dir=0);
+/// Choose between the coloured icons and the line icons, which are drawn in the given colours
+void libresrc_set_icon_style(bool modern, wxColour const& line, wxColour const& accent, wxColour const& background);
 wxIcon libresrc_geticon(const unsigned char *image, size_t size);
 #define GETIMAGE(a) libresrc_getimage(a, sizeof(a))
 

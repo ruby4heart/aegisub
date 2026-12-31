@@ -42,6 +42,7 @@ aegisub_src = files(
     'command/automation.cpp',
     'command/command.cpp',
     'command/edit.cpp',
+    'command/fx.cpp',
     'command/grid.cpp',
     'command/help.cpp',
     'command/keyframe.cpp',
@@ -64,6 +65,9 @@ aegisub_src = files(
     'dialog_export.cpp',
     'dialog_export_ebu3264.cpp',
     'dialog_fonts_collector.cpp',
+    'dialog_fx_mask.cpp',
+    'dialog_fx_render.cpp',
+    'dialog_fx_studio.cpp',
     'dialog_jumpto.cpp',
     'dialog_kara_timing_copy.cpp',
     'dialog_log.cpp',
@@ -90,6 +94,15 @@ aegisub_src = files(
     'fft.cpp',
     'font_file_lister.cpp',
     'frame_main.cpp',
+    'fx_apply.cpp',
+    'fx_engine.cpp',
+    'fx_gallery.cpp',
+    'fx_images.cpp',
+    'fx_library.cpp',
+    'fx_params.cpp',
+    'fx_preview.cpp',
+    'fx_strips.cpp',
+    'fx_widgets.cpp',
     'gl_text.cpp',
     'gl_wrap.cpp',
     'grid_column.cpp',
@@ -99,9 +112,11 @@ aegisub_src = files(
     'initial_line_state.cpp',
     'main.cpp',
     'menu.cpp',
+    'karaoke_split.cpp',
     'mkv_wrap.cpp',
     'pen.cpp',
     'persist_location.cpp',
+    'overlay_cache.cpp',
     'preferences.cpp',
     'preferences_base.cpp',
     'project.cpp',
@@ -133,6 +148,7 @@ aegisub_src = files(
     'text_selection_controller.cpp',
     'thesaurus.cpp',
     'timeedit_ctrl.cpp',
+    'theme.cpp',
     'toggle_bitmap.cpp',
     'toolbar.cpp',
     'tooltip_binding.cpp',
@@ -201,7 +217,7 @@ elif host_machine.system() == 'windows'
         raw_wx_windres_args = wx_dep.get_variable(configtool: 'rescomp').split()
         wx_windres_args = []
         foreach arg: raw_wx_windres_args
-            if arg != 'windres'
+            if not arg.endswith('windres')
                 wx_windres_args += arg
             endif
         endforeach

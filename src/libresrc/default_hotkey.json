@@ -107,6 +107,27 @@
 		]
 	},
 	"Default" : {
+		"app/workspace/timing" : [
+			"Ctrl-F1"
+		],
+		"app/workspace/fx" : [
+			"Ctrl-F2"
+		],
+		"app/workspace/proof" : [
+			"Ctrl-F3"
+		],
+		"fx/library" : [
+			"Ctrl-E"
+		],
+		"fx/variants" : [
+			"Ctrl-Shift-E"
+		],
+		"fx/generate" : [
+			"Ctrl-Shift-G"
+		],
+		"fx/karaoke/auto" : [
+			"Ctrl-K"
+		],
 		"app/exit" : [
 			"Ctrl-Q"
 		],

@@ -300,6 +300,23 @@ function apply_templates(meta, styles, subs, templates)
 	}
 	tenv.tenv = tenv
 
+	-- Templates commonly ask for the video's size or frame times and fail when
+	-- there is no video. Give them those of the script instead.
+	local function resolution_or_script()
+		local w, h, ar, artype = _G.aegisub.video_size()
+		if w then return w, h, ar, artype end
+		return meta.res_x, meta.res_y, meta.res_x / meta.res_y, 0
+	end
+	if not _G.aegisub.video_size() then
+		local fallback = setmetatable({
+			video_size = resolution_or_script,
+			frame_from_ms = function(ms) return _G.aegisub.frame_from_ms(ms) or math.floor(ms * 24 / 1001) end,
+			ms_from_frame = function(frame) return _G.aegisub.ms_from_frame(frame) or math.ceil(frame * 1001 / 24) end,
+		}, {__index = _G.aegisub})
+		tenv._G = setmetatable({aegisub = fallback}, {__index = _G, __newindex = _G})
+		tenv.aegisub = fallback
+	end
+
 	-- Define helper functions in tenv
 
 	tenv.retime = function(mode, addstart, addend)
@@ -649,6 +666,26 @@ function run_code_template(template, tenv)
 	end
 end
 
+-- The same expressions are run over and over, usually with the same values
+local compiled, compiled_count = {}, 0
+local function compile_expression(expression)
+	local f = compiled[expression]
+	if f then return f end
+	local err
+	f, err = loadstring(string.format("return (%s)", expression))
+	if not f and err:find("invalid escape sequence", 1, true) then
+		-- Lua 5.1 silently accepted override tags in strings, LuaJIT doesn't
+		f = loadstring(string.format("return (%s)", expression:gsub("\\(.)", function(c)
+			if not c:find("[abfnrtvxz\\\"'\n%d]") then return "\\\\" .. c end
+		end)))
+	end
+	if f then
+		if compiled_count > 20000 then compiled, compiled_count = {}, 0 end
+		compiled[expression], compiled_count = f, compiled_count + 1
+	end
+	return f, err
+end
+
 function run_text_template(template, tenv, varctx)
 	local res = template
 	aegisub.debug.out(5, "Running text template '%s'\n", res)
@@ -674,8 +711,8 @@ function run_text_template(template, tenv, varctx)
 
 	-- Function for evaluating expressions
 	local function expression_evaluator(expression)
-		f, err = loadstring(string.format("return (%s)", expression))
-		if (err) ~= nil then
+		local f, err = compile_expression(expression)
+		if not f then
 			aegisub.debug.out(2, "Error parsing expression: %s\nExpression producing error: %s\nTemplate with expression: %s\n\n", err, expression, template)
 			aegisub.cancel()
 		else
@@ -839,19 +876,11 @@ end
 
 function macro_can_template(subs)
 	-- check if this file has templates in it, don't allow running the macro if it hasn't
-	local num_dia = 0
+	-- templates may come after any number of other lines
 	for i = 1, #subs do
 		local l = subs[i]
-		if l.class == "dialogue" then
-			num_dia = num_dia + 1
-			-- test if the line is a template
-			if (string.headtail(l.effect)):lower() == "template" then
-				return true
-			end
-			-- don't try forever, this has to be fast
-			if num_dia > 50 then
-				return false
-			end
+		if l.class == "dialogue" and l.effect ~= "" and (string.headtail(l.effect)):lower() == "template" then
+			return true
 		end
 	end
 	return false

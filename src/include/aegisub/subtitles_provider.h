@@ -48,8 +48,16 @@ class SubtitlesProvider {
 public:
 	virtual ~SubtitlesProvider() = default;
 	void LoadSubtitles(AssFile *subs, int time = -1);
+	/// Load a complete file in ASS format
+	void LoadText(std::string const& ass);
 	virtual void DrawSubtitles(VideoFrame &dst, double time)=0;
 	virtual void Reinitialize() { }
+
+	/// Set the folder in which relative paths of images are looked up. The
+	/// renderers would use the working directory, which can be anything.
+	static void SetImageFolder(std::string const& folder);
+	/// Make the paths of all \\1img, \\2img, ... tags in a line absolute
+	static std::string AbsoluteImagePaths(std::string const& line);
 };
 
 namespace agi { class BackgroundRunner; }

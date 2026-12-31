@@ -38,7 +38,9 @@
 class AegisubApp;
 class AsyncVideoProvider;
 class AudioBox;
+class SubsEditBox;
 class VideoBox;
+class wxPanel;
 namespace agi { class AudioProvider; }
 namespace agi { struct Context; class OptionValue; }
 
@@ -58,6 +60,8 @@ class FrameMain : public wxFrame, private agi::signal::ConnectionScope {
 	wxTimer StatusClear;   ///< Status bar timeout timer
 
 	void InitContents();
+	/// Put the video, audio, edit box and grid where the current workspace wants them
+	void ArrangeContents();
 
 	void UpdateTitle();
 
@@ -77,9 +81,8 @@ class FrameMain : public wxFrame, private agi::signal::ConnectionScope {
 	AudioBox *audioBox;      ///< The audio area
 	VideoBox *videoBox;      ///< The video area
 
-	wxSizer *MainSizer;  ///< Arranges things from top to bottom in the window
-	wxSizer *TopSizer;   ///< Arranges video box and tool box from left to right
-	wxSizer *ToolsSizer; ///< Arranges audio and editing areas top to bottom
+	wxPanel *contents;       ///< Parent of everything below the toolbar
+	SubsEditBox *editBox;    ///< The edit box
 
 public:
 	FrameMain();

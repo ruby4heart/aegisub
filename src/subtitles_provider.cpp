@@ -24,6 +24,8 @@
 #include "factory_manager.h"
 #include "options.h"
 #include "subtitles_provider_csri.h"
+
+#include <mutex>
 #include "subtitles_provider_libass.h"
 
 namespace {
@@ -101,8 +103,53 @@ void SubtitlesProvider::LoadSubtitles(AssFile *subs, int time) {
 	push_header("[Events]\n");
 	for (auto const& line : subs->Events) {
 		if (!line.Comment && (time < 0 || !(line.Start > time || line.End <= time)))
-			push_line(line.GetEntryData());
+			push_line(AbsoluteImagePaths(line.GetEntryData()));
 	}
 
 	LoadSubtitles(&buffer[0], buffer.size());
+}
+
+void SubtitlesProvider::LoadText(std::string const& ass) {
+	buffer.clear();
+	std::string text = "\xEF\xBB\xBF" + AbsoluteImagePaths(ass);
+	buffer.assign(text.begin(), text.end());
+	LoadSubtitles(&buffer[0], buffer.size());
+}
+
+namespace {
+std::mutex image_folder_mutex;
+std::string image_folder;
+}
+
+void SubtitlesProvider::SetImageFolder(std::string const& folder) {
+	std::lock_guard<std::mutex> lock(image_folder_mutex);
+	image_folder = folder;
+}
+
+std::string SubtitlesProvider::AbsoluteImagePaths(std::string const& line) {
+	size_t tag = line.find("img(");
+	if (tag == line.npos) return line;
+
+	std::string folder;
+	{
+		std::lock_guard<std::mutex> lock(image_folder_mutex);
+		folder = image_folder;
+	}
+	if (folder.empty()) return line;
+
+	std::string ret;
+	size_t copied = 0;
+	for (; tag != line.npos; tag = line.find("img(", tag + 1)) {
+		if (tag < 2 || line[tag - 2] != '\\' || line[tag - 1] < '1' || line[tag - 1] > '4') continue;
+		size_t path = tag + 4;
+		while (path < line.size() && line[path] == ' ') ++path;
+		size_t end = line.find_first_of(",)", path);
+		if (end == line.npos || end == path) continue;
+		// Already absolute
+		if (line[path] == '/' || line[path] == '\\' || line[path + 1] == ':') continue;
+		ret.append(line, copied, path - copied);
+		ret += folder + "/";
+		copied = path;
+	}
+	return ret.append(line, copied, line.npos);
 }

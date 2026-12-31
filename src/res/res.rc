@@ -21,10 +21,13 @@ eyedropper_cursor CURSOR "../bitmaps/windows/eyedropper.cur"
 
 // We supply the manifest ourselves
 #define wxUSE_NO_MANIFEST 1
+#ifdef __MINGW32__
+1 24 "aegisub.exe.manifest"
+#endif
 #include "wx/msw/wx.rc"
 
 #include "git_version.h"
-#include <Winver.h>
+#include <winver.h>
 
 #ifdef _DEBUG
     #define AGI_RC_FLAG_DEBUG VS_FF_DEBUG

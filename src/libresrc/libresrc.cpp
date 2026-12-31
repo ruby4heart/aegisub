@@ -14,15 +14,66 @@
 
 #include "libresrc.h"
 
+#include <algorithm>
 #include <map>
+#include <vector>
 
 #include <wx/bitmap.h>
 #include <wx/bmpbndl.h>
+#include <wx/colour.h>
 #include <wx/icon.h>
 #include <wx/iconbndl.h>
 #include <wx/image.h>
 #include <wx/intl.h>
 #include <wx/mstream.h>
+
+namespace {
+bool modern = false;
+wxColour line_colour, accent_colour, background_colour;
+
+// These should only ever be used on the GUI thread but declaring them thread_local is the safe way
+thread_local std::map<std::tuple<const LibresrcBlob *, int, int>, wxBitmapBundle> bundle_cache;
+thread_local std::map<const LibresrcBlob *, wxIconBundle> icon_cache;
+
+/// The line icons use pure red, green and blue as placeholders for the actual colours
+wxImage Recolour(wxImage img) {
+	auto data = img.GetData();
+	for (int i = 0, n = img.GetWidth() * img.GetHeight(); i < n; ++i, data += 3) {
+		int r = data[0], g = data[1], b = data[2], sum = std::max(1, r + g + b);
+		auto mix = [=](int line, int accent, int bg) { return static_cast<unsigned char>((line * r + accent * g + bg * b) / sum); };
+		data[0] = mix(line_colour.Red(), accent_colour.Red(), background_colour.Red());
+		data[1] = mix(line_colour.Green(), accent_colour.Green(), background_colour.Green());
+		data[2] = mix(line_colour.Blue(), accent_colour.Blue(), background_colour.Blue());
+	}
+	return img;
+}
+
+wxImage LoadIcon(LibresrcBlob const& blob, int dir) {
+	static const auto lookup = [] {
+		std::map<const unsigned char *, LibresrcModernIcon const *> map;
+		for (auto const& icon : modern_icons)
+			map[icon.classic] = &icon;
+		return map;
+	}();
+	auto it = lookup.find(blob.data);
+	// Icons without a classic version only exist as line icons
+	bool use_modern = it != lookup.end() && (modern || it->second->classic == it->second->data);
+	wxMemoryInputStream mem(use_modern ? it->second->data : blob.data, use_modern ? it->second->size : blob.size);
+	wxImage img(mem);
+	if (use_modern)
+		img = Recolour(img);
+	return dir == wxLayout_RightToLeft ? img.Mirror() : img;
+}
+}
+
+void libresrc_set_icon_style(bool use_modern, wxColour const& line, wxColour const& accent, wxColour const& background) {
+	modern = use_modern;
+	line_colour = line;
+	accent_colour = accent;
+	background_colour = background;
+	bundle_cache.clear();
+	icon_cache.clear();
+}
 
 wxBitmap libresrc_getimage(const unsigned char *buff, size_t size, int dir) {
 	wxMemoryInputStream mem(buff, size);
@@ -39,40 +90,38 @@ wxIcon libresrc_geticon(const unsigned char *buff, size_t size) {
 }
 
 wxBitmapBundle libresrc_getbitmapbundle(const LibresrcBlob *images, size_t count, int height, int dir) {
-	// This function should only ever be called on the GUI thread but declaring this thread_local is the safe way
-	thread_local std::map<std::tuple<const LibresrcBlob *, int, int>, wxBitmapBundle> cache;
 	auto key = std::make_tuple(images, height, dir);
 
-	if (auto cached = cache.find(key); cached != cache.end()) {
+	if (auto cached = bundle_cache.find(key); cached != bundle_cache.end()) {
 		return cached->second;
 	}
 
 	wxVector<wxBitmap> bitmaps;
 	bitmaps.reserve(count);
 	for (size_t i = 0; i < count; i++) {
-		bitmaps.push_back(libresrc_getimage(images[i].data, images[i].size, dir));
+		bitmaps.push_back(wxBitmap(LoadIcon(images[i], dir)));
 		bitmaps.back().SetScaleFactor(double(images[i].scale) / height);
 	}
 
 	auto bundle = wxBitmapBundle::FromBitmaps(bitmaps);
-	cache[key] = bundle;
+	bundle_cache[key] = bundle;
 
 	return bundle;
 }
 
 wxIconBundle libresrc_geticonbundle(const LibresrcBlob *images, size_t count) {
-	thread_local std::map<const LibresrcBlob *, wxIconBundle> cache;
-
-	if (auto cached = cache.find(images); cached != cache.end()) {
+	if (auto cached = icon_cache.find(images); cached != icon_cache.end()) {
 		return cached->second;
 	}
 
 	wxIconBundle bundle;
 	for (size_t i = 0; i < count; i++) {
-		bundle.AddIcon(libresrc_geticon(images[i].data, images[i].size));
+		wxIcon icon;
+		icon.CopyFromBitmap(wxBitmap(LoadIcon(images[i], wxLayout_LeftToRight)));
+		bundle.AddIcon(icon);
 	}
 
-	cache[images] = bundle;
+	icon_cache[images] = bundle;
 
 	return bundle;
 }

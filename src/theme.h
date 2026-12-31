@@ -1,0 +1,67 @@
+// Copyright (c) 2026, the Aegisub FX contributors
+//
+// Permission to use, copy, modify, and distribute this software for any
+// purpose with or without fee is hereby granted, provided that the above
+// copyright notice and this permission notice appear in all copies.
+//
+// THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+// WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+// MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+// ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+// WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+// ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+// OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+/// @file theme.h
+/// @brief Colours of the user interface
+
+#pragma once
+
+#include <string_view>
+#include <wx/colour.h>
+
+class wxDC;
+class wxRect;
+class wxString;
+class wxWindow;
+
+namespace theme {
+	struct Palette {
+		wxColour window;      ///< Background of lists and text fields
+		wxColour panel;       ///< Background of everything else
+		wxColour raised;      ///< Cards and headers
+		wxColour hover;       ///< Card below the mouse
+		wxColour border;
+		wxColour text;
+		wxColour dim;         ///< Less important text
+		wxColour accent;
+		wxColour accent_text; ///< Text on top of accent
+		wxColour accent_soft; ///< Background of selected things
+		wxColour ok;
+		wxColour warn;
+		wxColour bad;
+	};
+
+	/// Set everything up. Has to be called before the first window is created.
+	void Init();
+
+	/// False for the classic look
+	bool IsModern();
+	bool IsDark();
+	Palette const& Get();
+
+	/// a at t = 0, b at t = 1
+	wxColour Blend(wxColour const& a, wxColour const& b, double t);
+
+	/// Kinds of override tags which the edit box tells apart
+	enum TagKind { TAG_POSITION, TAG_SHAPE, TAG_COLOUR, TAG_EDGE, TAG_TIME, TAG_KIND_COUNT, TAG_OTHER = TAG_KIND_COUNT };
+	/// @param name Tag name without the backslash
+	TagKind GetTagKind(std::string_view name);
+	wxColour GetTagColour(TagKind kind);
+
+	/// Draw a filled rectangle with smooth round corners
+	void RoundRect(wxDC &dc, wxRect const& rect, int radius, wxColour const& fill, wxColour const& border, wxColour const& outside);
+
+	/// Give a window without native look (plain panels, scrolled windows, ...) the colours of the theme
+	void Apply(wxWindow *window);
+}

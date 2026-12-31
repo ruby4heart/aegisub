@@ -42,6 +42,7 @@
 #include "options.h"
 #include "project.h"
 #include "utils.h"
+#include "theme.h"
 #include "video_controller.h"
 
 #include <wx/dcbuffer.h>
@@ -55,6 +56,7 @@ VideoSlider::VideoSlider (wxWindow* parent, agi::Context *c)
 	c->videoController->AddSeekListener(&VideoSlider::SetValue, this),
 	c->project->AddVideoProviderListener(&VideoSlider::VideoOpened, this),
 	c->project->AddKeyframesListener(&VideoSlider::KeyframesChanged, this),
+	OPT_SUB("App/Theme", [this] { Refresh(false); }),
 }))
 {
 	SetClientSize(20,25);
@@ -62,6 +64,7 @@ VideoSlider::VideoSlider (wxWindow* parent, agi::Context *c)
 	SetBackgroundStyle(wxBG_STYLE_PAINT);
 
 	c->videoSlider = this;
+	c->videoController->Bind(EVT_PREFETCHED, &VideoSlider::OnPrefetched, this);
 	VideoOpened(c->project->VideoProvider());
 }
 
@@ -183,6 +186,11 @@ void VideoSlider::OnPaint(wxPaintEvent &) {
 	int w,h;
 	GetClientSize(&w, &h);
 
+	if (theme::IsModern()) {
+		PaintModern(dc, w, h);
+		return;
+	}
+
 	// Colors
 	wxColour shad = wxSystemSettings::GetColour(wxSYS_COLOUR_3DDKSHADOW);
 	wxColour high = wxSystemSettings::GetColour(wxSYS_COLOUR_3DLIGHT);
@@ -259,6 +267,47 @@ void VideoSlider::OnPaint(wxPaintEvent &) {
 	dc.SetPen(*wxTRANSPARENT_PEN);
 	dc.SetBrush(HasFocus() ? wxBrush(sel) : wxBrush(notSel));
 	dc.DrawRectangle(curX-3,y2+1,7,4);
+}
+
+void VideoSlider::OnPrefetched(wxThreadEvent &evt) {
+	if (theme::IsModern()) Refresh(false);
+	evt.Skip();
+}
+
+void VideoSlider::PaintModern(wxDC &dc, int w, int h) {
+	auto const& palette = theme::Get();
+	dc.SetBackground(palette.panel);
+	dc.Clear();
+	dc.SetPen(*wxTRANSPARENT_PEN);
+
+	const int x1 = 5, x2 = w - 5, mid = h / 2, thick = FromDIP(4);
+	const int cur = GetXAtValue(val);
+	dc.SetBrush(palette.border);
+	dc.DrawRectangle(x1, mid - thick / 2, x2 - x1, thick);
+
+	// Frames which have already been rendered for playback
+	dc.SetBrush(theme::Blend(palette.panel, palette.ok, .6));
+	if (auto provider = c->project->VideoProvider()) {
+		for (auto [first, last] : provider->GetPrefetched()) {
+			int a = GetXAtValue(first), b = GetXAtValue(last);
+			dc.DrawRectangle(a, mid + thick / 2 + FromDIP(2), std::max(1, b - a), FromDIP(2));
+		}
+	}
+
+	dc.SetBrush(palette.accent);
+	dc.DrawRectangle(x1, mid - thick / 2, cur - x1, thick);
+
+	if (OPT_GET("Video/Slider/Show Keyframes")->GetBool()) {
+		dc.SetPen(theme::Blend(palette.panel, palette.dim, .7));
+		for (int frame : keyframes) {
+			int x = GetXAtValue(frame);
+			dc.DrawLine(x, 1, x, std::max(3, mid - thick));
+		}
+	}
+
+	const int kw = FromDIP(4), kh = std::min(h / 2 - 1, FromDIP(9));
+	theme::RoundRect(dc, wxRect(cur - kw, mid - kh, 2 * kw + 1, 2 * kh), FromDIP(3),
+		HasFocus() ? palette.accent : palette.raised, palette.accent, palette.panel);
 }
 
 void VideoSlider::OnFocus(wxFocusEvent &) {

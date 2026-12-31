@@ -1,0 +1,68 @@
+{
+ "Baby (Fx2)": {
+  "add": [
+   "temp = {}",
+   "function set_temp(ref,val) temp[ref] = val; return val; end",
+   "heart = \"m 30 23 b 24 23 24 33 30 38 b 36 33 36 23 30 23\""
+  ],
+  "note": "原模板漏了 set_temp 和爱心图形"
+ },
+ "Getsuga tenshiau particles": {
+  "add": [
+   "logic = {100, 230, 310, 50}"
+  ],
+  "note": "原模板漏了闪烁间隔表"
+ },
+ "firework - FX2": {
+  "add": [
+   "fly = {}",
+   "function savefly(a,b,c,d,e,f,g,h,stt) if stt==1 then fly[1]=a; fly[2]=b; fly[3]=c; fly[4]=d; fly[5]=e; fly[6]=f; fly[7]=g; fly[8]=h; end return \"\"; end",
+   "temp = {}",
+   "function set_temp(ref,val) temp[ref] = val; return val; end"
+  ],
+  "note": "原模板漏了 savefly / set_temp"
+ },
+ "firework - FX3": {
+  "add": [
+   "fly = {}",
+   "function savefly(a,b,c,d,e,f,g,h,stt) if stt==1 then fly[1]=a; fly[2]=b; fly[3]=c; fly[4]=d; fly[5]=e; fly[6]=f; fly[7]=g; fly[8]=h; end return \"\"; end",
+   "temp = {}",
+   "function set_temp(ref,val) temp[ref] = val; return val; end"
+  ],
+  "note": "原模板漏了 savefly / set_temp"
+ },
+ "Aegisub Effet karaoké (Colors+blur+lead in) your-fansub - FX2": {
+  "add": [
+   "romaji_start = -1"
+  ],
+  "note": "原模板漏了起始行的初值"
+ },
+ "Aegisub Effect - HandWriting": {
+  "replace": {
+   "cfg_res,config=_G.aegisub.dialog.display(handwritting_conf)": "cfg_res,config=true,{font_size=500,fq=3,thickness=5,border=0,border_color=\"#000000\",text_color=\"#FFFFFF\"}"
+  },
+  "note": "用固定参数代替每次弹出的设置窗口"
+ },
+ "Avanzado charkleons 文字单向拉伸+频闪": {
+  "add": [
+   "colores = {\"F6C8A5&\",\"C3BF79&\",\"26E5F1&\",\"CD4B3C&\",\"3CCD66&\"}"
+  ],
+  "note": "原模板漏了颜色表"
+ },
+ "粉紫色横向电弧柱 - Lampglass Electric": {
+  "hoist": [
+   "function thunder(",
+   "function AutoTags("
+  ],
+  "note": "函数定义得太晚，提到最前面"
+ },
+ "淋雨的伞（静止） - PARAPLUI (1) - FX2": {
+  "sub": [
+   [
+    "\\iclip(0,!j<math.floor($dur/b) and \")\\move(0,0,0,0)}",
+    "}"
+   ]
+  ],
+  "note": "去掉一段写了一半的 \\iclip"
+ }
+}

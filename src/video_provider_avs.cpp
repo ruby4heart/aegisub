@@ -47,6 +47,9 @@
 #endif
 
 #define VideoFrame AVSVideoFrame
+#ifndef _ASSERT
+#define _ASSERT(x) ((void)0)
+#endif
 #include "avisynth.h"
 #undef VideoFrame
 #include "avisynth_wrap.h"

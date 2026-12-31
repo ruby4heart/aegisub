@@ -59,7 +59,7 @@ tests_inc = include_directories('support')
 tests_args = []
 
 # force UTF8 for MSVC
-if host_machine.system() == 'windows'
+if cc.get_argument_syntax() == 'msvc'
     tests_args += ['/utf-8']
 elif host_machine.system() == 'darwin'
     tests_args += ['-DGTEST_HAS_POSIX_RE=0']
@@ -75,7 +75,7 @@ runner = executable(
 )
 
 # setup test env
-if host_machine.system() == 'windows'
+if build_machine.system() == 'windows'
     setup_sh = find_program('setup.bat')
 else
     setup_sh = find_program('setup.sh')

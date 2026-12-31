@@ -76,6 +76,9 @@ class VideoController final : public wxEvtHandler {
 	/// frame while playing video
 	wxTimer playback;
 
+	/// Started when nothing is happening to render the following frames ahead of time
+	wxTimer prefetch;
+
 	/// Time when playback was last started
 	std::chrono::steady_clock::time_point playback_start_time;
 
@@ -103,6 +106,10 @@ class VideoController final : public wxEvtHandler {
 	std::vector<agi::signal::Connection> connections;
 
 	void OnPlayTimer(wxTimerEvent &event);
+
+	void OnPrefetchTimer(wxTimerEvent &event);
+	void SchedulePrefetch();
+	void UpdatePrefetchLimit();
 
 	void OnVideoError(VideoProviderErrorEvent const& err);
 	void OnSubtitlesError(SubtitlesProviderErrorEvent const& err);

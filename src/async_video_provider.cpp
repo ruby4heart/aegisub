@@ -47,12 +47,26 @@ std::shared_ptr<VideoFrame> AsyncVideoProvider::ProcFrame(int frame_number, doub
 		buffers.push_back(frame);
 	}
 
-	try {
-		source_provider->GetFrame(frame_number, *frame);
+	if (bare_frame && bare_frame_number == frame_number)
+		*frame = *bare_frame;
+	else {
+		try {
+			source_provider->GetFrame(frame_number, *frame);
+		}
+		catch (VideoProviderError const& err) { throw VideoProviderErrorEvent(err); }
 	}
-	catch (VideoProviderError const& err) { throw VideoProviderErrorEvent(err); }
 
 	if (raw || !subs_provider || !subs) return frame;
+
+	if (overlay.Enabled()) {
+		if (overlay.Draw(frame_number, *frame)) return frame;
+
+		if (bare_frame_number != frame_number) {
+			if (!bare_frame) bare_frame = std::make_unique<VideoFrame>();
+			*bare_frame = *frame;
+			bare_frame_number = frame_number;
+		}
+	}
 
 	try {
 		if (single_frame != frame_number && single_frame != SUBS_FILE_ALREADY_LOADED) {
@@ -77,6 +91,8 @@ std::shared_ptr<VideoFrame> AsyncVideoProvider::ProcFrame(int frame_number, doub
 
 	try {
 		subs_provider->DrawSubtitles(*frame, time / 1000.);
+		if (overlay.Enabled())
+			overlay.Store(frame_number, this->frame_number, *bare_frame, *frame);
 	}
 	catch (agi::UserCancelException const&) { }
 
@@ -176,6 +192,7 @@ void AsyncVideoProvider::LoadSubtitles(const AssFile *new_subs) throw() {
 	auto copy = new AssFile(*new_subs);
 	worker->Async([=, this]{
 		subs.reset(copy);
+		overlay.Clear();
 		single_frame = NEW_SUBS_FILE;
 		ProcAsync(req_version, false);
 	});
@@ -192,6 +209,8 @@ void AsyncVideoProvider::UpdateSubtitles(const AssDialogue *changed) throw() {
 		auto it = subs->Events.begin();
 		std::advance(it, copy->Row - i);
 		i = copy->Row;
+		ForgetLine(*it);
+		ForgetLine(*copy);
 		subs->Events.insert(it, *copy);
 		delete &*it--;
 
@@ -277,10 +296,64 @@ std::shared_ptr<VideoFrame> AsyncVideoProvider::GetFrame(int frame, double time,
 void AsyncVideoProvider::SetColorSpace(agi::ycbcr::Header matrix) {
 	worker->Async([this, matrix]() {
 		source_provider->SetColorSpace(matrix);
+		overlay.Clear();
+		bare_frame_number = -1;
 	});
 }
 
+void AsyncVideoProvider::SetPrefetchLimit(size_t bytes) {
+	worker->Async([this, bytes] { overlay.SetLimit(bytes); });
+}
+
+void AsyncVideoProvider::SetTimecodes(agi::vfr::Framerate const& new_timecodes) {
+	worker->Async([this, new_timecodes] {
+		timecodes = new_timecodes;
+		overlay.Clear();
+	});
+}
+
+void AsyncVideoProvider::ForgetLine(AssDialogue const& line) {
+	if (line.Comment) return;
+	if (timecodes.IsLoaded())
+		overlay.Clear(timecodes.FrameAtTime(line.Start, agi::vfr::START) - 1, timecodes.FrameAtTime(line.End, agi::vfr::END) + 1);
+	else
+		overlay.Clear();
+}
+
+void AsyncVideoProvider::Prefetch(int current, int first, int last) {
+	uint_fast32_t req_version = version;
+	worker->Async([=, this] {
+		if (overlay.Enabled() && timecodes.IsLoaded() && subs_provider && subs)
+			PrefetchStep(req_version, current, std::max(first, 0), std::min(last, GetFrameCount() - 1), 0);
+	});
+}
+
+void AsyncVideoProvider::PrefetchStep(uint_fast32_t req_version, int current, int next, int last, int reported) {
+	// Anything the user does is more important than this
+	if (req_version < version) return;
+
+	while (next <= last && overlay.Contains(next)) ++next;
+	bool done = next > last;
+	if (!done) {
+		try {
+			ProcFrame(next, timecodes.TimeAtFrame(next));
+			done = !overlay.Contains(next); // Out of space
+			++next;
+		}
+		catch (wxEvent const&) {
+			// It'll be reported if the user actually goes there
+			done = true;
+		}
+	}
+
+	if (done || ++reported % 8 == 0)
+		parent->QueueEvent(new wxThreadEvent(EVT_PREFETCHED));
+	if (!done)
+		worker->Async([=, this] { PrefetchStep(req_version, current, next, last, reported); });
+}
+
 wxDEFINE_EVENT(EVT_FRAME_READY, FrameReadyEvent);
+wxDEFINE_EVENT(EVT_PREFETCHED, wxThreadEvent);
 wxDEFINE_EVENT(EVT_VIDEO_ERROR, VideoProviderErrorEvent);
 wxDEFINE_EVENT(EVT_SUBTITLES_ERROR, SubtitlesProviderErrorEvent);
 

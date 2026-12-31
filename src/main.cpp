@@ -46,6 +46,7 @@
 #include "export_framerate.h"
 #include "format.h"
 #include "frame_main.h"
+#include "fx_strips.h"
 #include "include/aegisub/context.h"
 #include "libresrc/libresrc.h"
 #include "options.h"
@@ -53,6 +54,7 @@
 #include "subs_controller.h"
 #include "subtitles_provider_libass.h"
 #include "utils.h"
+#include "theme.h"
 #include "value_event.h"
 #include "version.h"
 #include "xdg_desktop_portal_utils.h"
@@ -318,6 +320,17 @@ bool AegisubApp::OnInit() {
 
 		StartupLog("Install PNG handler");
 		wxImage::AddHandler(new wxPNGHandler);
+		wxImage::AddHandler(new wxJPEGHandler);
+
+		// Used to make the pictures of the effect library
+		wxString strips;
+		if (wxGetEnv("AEGISUB_FX_STRIPS", &strips)) {
+			fx_strip::BuildLibrary(from_wx(strips));
+			return false;
+		}
+
+		StartupLog("Load theme");
+		theme::Init();
 
 		// Open main frame
 		StartupLog("Create main window");

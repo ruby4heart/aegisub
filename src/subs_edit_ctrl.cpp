@@ -38,6 +38,7 @@
 #include "include/aegisub/spellchecker.h"
 #include "selection_controller.h"
 #include "text_selection_controller.h"
+#include "theme.h"
 #include "thesaurus.h"
 #include "utils.h"
 
@@ -58,6 +59,9 @@
 // Maximum number of languages (locales)
 // It should be above 100 (at least 242) and probably not more than 1000
 #define LANGS_MAX 1000
+
+/// First style for the kinds of tags. 32 to 39 are used by Scintilla itself.
+static const int STYLE_TAG_KIND = 40;
 
 /// Event ids
 // Check menu.h for id range allocation before editing this enum
@@ -137,6 +141,7 @@ SubsTextEditCtrl::SubsTextEditCtrl(wxWindow* parent, wxSize wsize, long style, a
 	});
 
 	BindConnection(OPT_SUB("Subtitle/Edit Box/Font Face", &SubsTextEditCtrl::SetStyles, this));
+	BindConnection(OPT_SUB("App/Theme", [this](agi::OptionValue const&) { SetStyles(); UpdateStyle(); }));
 	BindConnection(OPT_SUB("Subtitle/Edit Box/Font Size", &SubsTextEditCtrl::SetStyles, this));
 	Subscribe("Normal");
 	Subscribe("Comment");
@@ -263,7 +268,19 @@ void SubsTextEditCtrl::SetStyles() {
 	SetSyntaxStyle(ss::KARAOKE_TEMPLATE, font, "Karaoke Template", default_background);
 	SetSyntaxStyle(ss::KARAOKE_VARIABLE, font, "Karaoke Variable", default_background);
 
+	// Tags are shown in one colour per kind in the modern themes
+	for (int i = 0; i < theme::TAG_KIND_COUNT; ++i) {
+		SetSyntaxStyle(STYLE_TAG_KIND + i, font, "Tags", default_background);
+		if (theme::IsModern())
+			StyleSetForeground(STYLE_TAG_KIND + i, theme::GetTagColour(static_cast<theme::TagKind>(i)));
+	}
+
 	SetCaretForeground(StyleGetForeground(ss::NORMAL));
+	if (theme::IsModern()) {
+		SetSelBackground(true, theme::Get().accent_soft);
+		CallTipSetBackground(theme::Get().raised);
+		CallTipSetForeground(theme::Get().text);
+	}
 	StyleSetBackground(wxSTC_STYLE_DEFAULT, default_background);
 
 	// Misspelling indicator
@@ -302,7 +319,13 @@ void SubsTextEditCtrl::UpdateStyle() {
 			IndicatorFillRange(pos, style_range.length);
 		}
 		else {
-			SetStyling(style_range.length, style_range.type);
+			int style = style_range.type;
+			if (style == agi::ass::SyntaxStyle::TAG && theme::IsModern()) {
+				auto kind = theme::GetTagKind(std::string_view(line_text).substr(pos, style_range.length));
+				if (kind != theme::TAG_OTHER)
+					style = STYLE_TAG_KIND + kind;
+			}
+			SetStyling(style_range.length, style);
 			IndicatorClearRange(pos, style_range.length);
 		}
 		pos += style_range.length;

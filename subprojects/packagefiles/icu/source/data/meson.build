@@ -7,7 +7,12 @@ icudata_lst = custom_target('icudata.lst',
 
 is_static = get_option('default_library') == 'static'
 
-if host_machine.system() == 'windows' # only msvc supported
+if host_machine.system() == 'windows' and meson.get_compiler('c').get_argument_syntax() != 'msvc'
+    # pkgdata would have to call the compiler, so embed the data with the assembler instead
+    data_lib_static = static_library('icudata_static', configure_file(
+        input: 'icudata.S.in', output: 'icudata.S',
+        configuration: {'DATA': meson.current_source_dir() / 'in/icudt67l.dat'}))
+elif host_machine.system() == 'windows'
     data_lib_static = custom_target(
         'icudata_static', command: [pkgdata, '-q', '-c', '-e', 'icudt67', '-L', 'icudata_static',
                                     '-d', '@OUTDIR@', '-s', '@OUTDIR@', '-p', 'icudt67l',
