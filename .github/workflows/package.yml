@@ -5,7 +5,7 @@ name: Finished package
 on:
   push:
     branches: [ master, fx-studio ]
-    paths: [ 'src/main.cpp', 'tools/build-*.sh', 'tools/package-windows.sh', '.github/workflows/package.yml' ]
+    paths: [ 'src/main.cpp', 'src/simple_widgets.cpp', 'tools/build-*.sh', 'tools/package-windows.sh', '.github/workflows/package.yml' ]
   workflow_dispatch:
 
 permissions:

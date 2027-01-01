@@ -186,6 +186,7 @@ private:
 	wxString pending_text;
 	std::vector<unsigned char> peaks; ///< One per 10 ms, 0 if it isn't known yet
 	unsigned char loudest = 30;
+	wxTimer decoding; ///< Draws again while the sound is being decoded
 
 	int hover = -1, dragged = -1;
 	Part hover_part = NOTHING, drag_part = NOTHING;

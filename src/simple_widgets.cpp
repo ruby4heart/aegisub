@@ -526,6 +526,7 @@ TimeStrip::TimeStrip(wxWindow *parent, agi::Context *c, SimpleModel& model)
 , model(model)
 {
 	SetMinSize(DoGetBestSize());
+	decoding.Bind(wxEVT_TIMER, [this](wxTimerEvent&) { Refresh(); });
 	Bind(wxEVT_MOUSEWHEEL, [this](wxMouseEvent& evt) {
 		double steps = static_cast<double>(evt.GetWheelRotation()) / std::max(1, evt.GetWheelDelta());
 		if (evt.ControlDown()) Zoom(std::pow(1.25, steps), evt.GetX());
@@ -770,7 +771,7 @@ void TimeStrip::Paint(wxDC& dc) {
 		int most = 0, first = static_cast<int>(ms / 10), last = std::max(first + 1, static_cast<int>((ms + per_bar) / 10));
 		// A few samples are enough to see the shape when a lot of time is visible
 		for (int n = first; n < last; n += std::max(1, (last - first) / 8)) most = std::max(most, Peak(n));
-		if (!most) { missing = missing || (c->project->AudioProvider() && ms < Length() - 50); continue; }
+		if (!most) { missing = true; continue; }
 		loudest = std::max<int>(loudest, most);
 		int size = std::max(1, static_cast<int>(half * std::pow(static_cast<double>(most) / loudest, .8)));
 		dc.DrawRectangle(X(ms), middle - size, bar, 2 * size);
@@ -779,8 +780,12 @@ void TimeStrip::Paint(wxDC& dc) {
 		dc.SetBrush(wxBrush(p.border));
 		dc.DrawRectangle(0, middle, width, 1);
 	}
-	// Still being decoded
-	if (missing) CallAfter([this] { if (IsShownOnScreen()) { wxMilliSleep(5); Refresh(); } });
+	// Look again later while the sound is still being decoded. Only then, as the
+	// sentences may go on after its end, and not at once, as other windows
+	// wouldn't get the time to be drawn.
+	auto audio = c->project->AudioProvider();
+	if (missing && audio && audio->GetDecodedSampleFrames() < audio->GetNumSampleFrames() && !decoding.IsRunning())
+		decoding.StartOnce(60);
 
 	// The sentences
 	auto area = Blocks();

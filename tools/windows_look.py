@@ -115,6 +115,18 @@ class Program:
         print(self.name, name, 'running' if alive else f'ended with {self.process.returncode}', [(t, r) for _, t, r in windows(self.process.pid)][:4])
         ImageGrab.grab().save(os.path.join(self.out, f'{self.name}-{name}.png'))
 
+    def calm(self, name):
+        """Nothing happens, so that nothing should be calculated or drawn over and over again"""
+        def used():
+            times = [wintypes.FILETIME() for _ in range(4)]
+            ctypes.windll.kernel32.GetProcessTimes(wintypes.HANDLE(int(self.process._handle)), *map(ctypes.byref, times))
+            return sum((t.dwHighDateTime << 32) + t.dwLowDateTime for t in times[2:]) / 1e7
+        before = used()
+        time.sleep(3)
+        busy = (used() - before) / 3
+        print(self.name, name, f'busy {busy:.0%}')
+        return self.process.poll() is None and busy < .25
+
     def save(self, target, name):
         """Answer the question for the name of a file and wait until it is there"""
         self.key(0x11, ord('A'))
@@ -174,6 +186,29 @@ def starts(folder, out, count):
         codes[code] = codes.get(code, 0) + 1
     print('starts', codes)
     return not set(codes) - {0, 'asks'}
+
+
+def quiet(folder, out, sound):
+    """Words which go on after the end of the song, and how busy the program is while nobody does anything"""
+    words = os.path.join(out, 'longer.lrc')
+    with open(words, 'w', encoding='utf-8') as f:
+        f.write(''.join(f'[00:{n * 3 + 1:02d}.00]\u661f\u661f\u6302\u5728\u591c\u7a7a\u4e0a\n' for n in range(5)))
+    good = True
+    p = Program(folder, out, 'longer', {'Theme': 'light'}, [sound, words])
+    p.picture('open')
+    for name, x in (('text', 525), ('time', 640), ('look', 785), ('finish', 885)):
+        p.click(x, 57, 5)
+        good = p.calm(name) and good
+    p.picture('finish')
+    good = p.close() and good
+    p = Program(folder, out, 'longer-pro', {'Theme': 'light', 'Simple': False}, [os.path.join(out, 'demo.ass')])
+    time.sleep(3)
+    good = p.calm('pro') and good
+    good = p.close() and good
+    p = Program(folder, out, 'longer-start', {'Theme': 'light'})
+    time.sleep(3)
+    good = p.calm('start') and good
+    return p.close() and good
 
 
 def everything(folder, out, sound, effect):
@@ -284,6 +319,7 @@ def main():
         good = p.save(os.path.join(out, 'result.mp4'), 'made') and good
         good = p.close() and good
         good = everything(folder, out, sound, 'yinghua' if os.path.exists(os.path.join(folder, 'fxlib')) else 'daziji') and good
+        good = quiet(folder, out, sound) and good
         good = starts(folder, out, 100) and good
     sys.exit(0 if good else 1)
 
