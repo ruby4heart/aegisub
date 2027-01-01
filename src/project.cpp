@@ -185,7 +185,7 @@ bool Project::LoadUnfinished(agi::fs::path const& marker, agi::fs::path const& c
 		auto properties = context->subsController->LoadUnfinished({marker, copy, original});
 		auto line = &*context->ass->Events.begin();
 		context->selectionController->SetSelectionAndActive({line}, line);
-		LoadUnloadFiles(properties);
+		LoadUnloadFiles(properties, false);
 		return true;
 	}
 	catch (agi::Exception const& e) { ShowError(e.GetMessage()); }
@@ -208,7 +208,7 @@ void Project::CloseSubtitles() {
 	context->selectionController->SetSelectionAndActive({line}, line);
 }
 
-void Project::LoadUnloadFiles(ProjectProperties properties) {
+void Project::LoadUnloadFiles(ProjectProperties properties, bool ask) {
 	auto load_linked = OPT_GET("App/Auto/Load Linked Files")->GetInt();
 	if (!load_linked) return;
 
@@ -220,7 +220,8 @@ void Project::LoadUnloadFiles(ProjectProperties properties) {
 	if (video == video_file && audio == audio_file && keyframes == keyframes_file && timecodes == timecodes_file)
 		return;
 
-	bool simple = OPT_GET("App/Simple")->GetBool();
+	// Everybody who opens subtitles in the simple mode wants to see them
+	bool simple = !ask || OPT_GET("App/Simple")->GetBool();
 	if (load_linked == 2 || simple) {
 		// There are TOCTOU races here but they should not cause any actual harm.
 		if (!agi::fs::Exists(audio) && !context->path->IsDummyPath(audio))
@@ -238,7 +239,6 @@ void Project::LoadUnloadFiles(ProjectProperties properties) {
 		if (video == video_file && audio == audio_file && keyframes == keyframes_file && timecodes == timecodes_file)
 			return;
 
-		// Everybody who opens subtitles wants to see them
 		wxString str = simple ? wxString() : _("Do you want to load/unload the associated files?");
 		str += "\n";
 

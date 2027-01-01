@@ -265,6 +265,9 @@ std::string keypress_to_str(int key_code, int modifier) {
 }
 
 static bool check(std::string_view context, agi::Context *c, int key_code, int modifier) {
+	// Something hidden may have the focus, but the simple mode has its own few keys
+	if (OPT_GET("App/Simple")->GetBool()) return false;
+
 	std::string combo = keypress_to_str(key_code, modifier);
 	if (combo.empty()) return false;
 

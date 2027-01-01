@@ -31,7 +31,14 @@
 #include <wx/sizer.h>
 #include <wx/textctrl.h>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 namespace {
+/// Colour behind everything, different from the window below it
+wxColour Ground() { return theme::IsDark() ? theme::Get().panel : theme::Get().window; }
+
 /// Results of a group which are shown at first
 constexpr size_t few = 6;
 
@@ -122,7 +129,7 @@ class Results final : public flat::Control {
 				auto const& picture = Picture(item.effect);
 				wxRect place(wxPoint(x, rect.y + (rect.height - picture.GetHeight()) / 2), picture.GetSize());
 				dc.DrawBitmap(picture, place.x, place.y);
-				flat::Corners(dc, place, FromDIP(5), active ? p.accent_soft : p.panel);
+				flat::Corners(dc, place, FromDIP(5), active ? p.accent_soft : Ground());
 				x += picture.GetWidth() + FromDIP(10);
 			}
 			else {
@@ -333,7 +340,7 @@ public:
 		SetBackgroundColour(p.border);
 		auto inside = new wxPanel(this, -1, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL | wxCLIP_CHILDREN);
 		theme::Apply(inside);
-		inside->SetBackgroundColour(p.panel);
+		inside->SetBackgroundColour(Ground());
 
 		struct Icon final : flat::Control {
 			Icon(wxWindow *parent) : Control(parent) { SetMinSize(FromDIP(wxSize(22, 22))); }
@@ -343,7 +350,7 @@ public:
 		auto head = new wxBoxSizer(wxHORIZONTAL);
 		text = new wxTextCtrl(inside, -1, "", wxDefaultPosition, wxDefaultSize, wxBORDER_NONE | wxTE_PROCESS_ENTER);
 		text->SetFont(GetFont().Scaled(1.25f));
-		text->SetBackgroundColour(p.panel);
+		text->SetBackgroundColour(Ground());
 		text->SetForegroundColour(p.text);
 		text->SetHint(_("What are you looking for?"));
 		head->Add(new Icon(inside), wxSizerFlags().Center().Border(wxLEFT, FromDIP(18)));
@@ -377,6 +384,10 @@ public:
 		SetSize(wxRect(wxPoint(area.x + (area.width - size.x) / 2, area.y + std::min((area.height - size.y) / 2, FromDIP(110))), size));
 		SetShape(flat::RoundRegion(size, FromDIP(14)));
 		Layout();
+#ifdef _WIN32
+		// The line around it follows the corners
+		SetWindowRgn(static_cast<HWND>(inside->GetHWND()), CreateRoundRectRgn(0, 0, size.x - 1, size.y - 1, FromDIP(14) * 2 - 1, FromDIP(14) * 2 - 1), TRUE);
+#endif
 
 		text->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { results->Search(text->GetValue()); });
 		text->Bind(wxEVT_MOUSEWHEEL, [this](wxMouseEvent& evt) { results->GetEventHandler()->ProcessEvent(evt); });

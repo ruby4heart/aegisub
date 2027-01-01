@@ -143,7 +143,7 @@ std::vector<FinderItem> MakeFinderItems(SimpleView& view) {
 }
 
 std::vector<FinderItem> MakeFinderItems(agi::Context *c) {
-	static const std::vector<std::string_view> first{"fx/library", "fx/generate", "fx/karaoke/auto", "fx/listen", "fx/render", "time/shift", "tool/style/manager", "subtitle/history"};
+	static const std::vector<std::string_view> first{"fx/library", "fx/generate", "fx/karaoke/auto", "fx/listen/time", "fx/listen/write", "fx/render", "time/shift", "tool/style/manager", "subtitle/history"};
 	std::vector<FinderItem> items;
 	auto add = [&](std::string_view name, bool early) {
 		auto command = cmd::get(name);
