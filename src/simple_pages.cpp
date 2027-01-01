@@ -1745,8 +1745,10 @@ class ExportPage final : public SimplePage {
 		view.Stop();
 		if (!view.Settle() && !model.GetError().empty()) return;
 		if (flat::Ask(&view, GETBUNDLE(easy_photo, 24), _("Save this picture"), _("The picture which you see on the left is saved in its full size, with the subtitles. Click the strip below the video to choose another moment."), {_("Save it"), _("Cancel")}) != 0) return;
-		auto target = SaveFileSelector(c, _("Save picture"), "Path/Last/Video", GetName(_("My video")) + from_wx(_(" cover")) + ".png", "png", from_wx(_("Pictures")) + " (*.png;*.jpg)|*.png;*.jpg", &view);
+		auto target = SaveFileSelector(c, _("Save picture"), "Path/Last/Video", GetName(_("My video")) + from_wx(_(" cover")) + ".png", "png", "PNG (*.png)|*.png|JPG (*.jpg)|*.jpg", &view);
 		if (target.empty()) return;
+		// Windows puts the chosen type behind the one which was typed
+		if (auto typed = target.parent_path() / target.stem(); agi::fs::HasExtension(typed, "jpg") || agi::fs::HasExtension(typed, "jpeg") || agi::fs::HasExtension(typed, "png")) target = typed;
 		bool jpeg = agi::fs::HasExtension(target, "jpg") || agi::fs::HasExtension(target, "jpeg");
 		if (!jpeg && !agi::fs::HasExtension(target, "png")) target += ".png";
 		bool good = false;
