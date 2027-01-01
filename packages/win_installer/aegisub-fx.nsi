@@ -29,8 +29,27 @@ BrandingText "Aegisub FX ${VERSION}"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "SimpChinese"
 
+; A program which is running can't be replaced or deleted, which would otherwise
+; leave a mix of two versions behind
+!macro WaitUntilClosed what
+	!define ID ${__LINE__}
+	again_${ID}:
+	IfFileExists "$INSTDIR\aegisub.exe" 0 closed_${ID}
+	ClearErrors
+	FileOpen $0 "$INSTDIR\aegisub.exe" a
+	IfErrors 0 free_${ID}
+	MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Aegisub FX 还开着。$\n$\n请先保存字幕，把它关掉，再点“重试”。" /SD IDCANCEL IDRETRY again_${ID}
+	SetErrorLevel 2
+	Abort "Aegisub FX 还开着，没有${what}。"
+	free_${ID}:
+	FileClose $0
+	closed_${ID}:
+	!undef ID
+!macroend
+
 Section "Aegisub FX（必需）" SecMain
 	SectionIn RO
+	!insertmacro WaitUntilClosed "安装"
 	SetOutPath "$INSTDIR"
 	File /r /x config.json "${SOURCE}/*"
 	WriteUninstaller "$INSTDIR\uninstall.exe"
@@ -74,6 +93,7 @@ SectionEnd
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 Section "Uninstall"
+	!insertmacro WaitUntilClosed "卸载"
 	!include "${FILES}"
 	Delete "$INSTDIR\uninstall.exe"
 	RMDir "$INSTDIR"

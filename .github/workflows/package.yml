@@ -5,7 +5,7 @@ name: Finished package
 on:
   push:
     branches: [ master, fx-studio ]
-    paths: [ 'src/main.cpp', 'src/simple_widgets.cpp', 'tools/build-*.sh', 'tools/package-windows.sh', '.github/workflows/package.yml' ]
+    paths: [ 'src/main.cpp', 'src/simple_widgets.cpp', 'tools/build-*.sh', 'tools/package-windows.sh', 'tools/make-installer.sh', 'packages/win_installer/**', '.github/workflows/package.yml' ]
   workflow_dispatch:
 
 permissions:
@@ -25,7 +25,7 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update -q
-          sudo apt-get install -qy g++-mingw-w64-x86-64-posix nasm cmake ninja-build ccache wine64 gettext pkg-config
+          sudo apt-get install -qy g++-mingw-w64-x86-64-posix nasm cmake ninja-build ccache wine64 gettext pkg-config nsis
           pipx install meson
 
       - uses: actions/cache/restore@v4
@@ -64,8 +64,54 @@ jobs:
           name: package
           path: package
 
+      - name: Make the installer
+        run: mkdir installer && bash tools/make-installer.sh package installer/setup.exe 1.3.1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: installer
+
   look:
     needs: build
     uses: ./.github/workflows/look.yml
     with:
       artifact: package
+
+  install:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: parts
+
+      - name: Install, start, update and remove
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\Aegisub FX"
+          function Install { (Start-Process parts/installer/setup.exe /S -Wait -PassThru).ExitCode }
+          function Same {
+            $all = Get-ChildItem parts/package -Recurse -File | Where-Object Name -ne config.json
+            $root = (Resolve-Path parts/package).Path
+            foreach ($file in $all) {
+              $other = $dir + $file.FullName.Substring($root.Length)
+              if ((Get-FileHash $file.FullName).Hash -ne (Get-FileHash -LiteralPath $other).Hash) { throw "$other is different" }
+            }
+            "$($all.Count) files are the same"
+          }
+          $code = Install; "new: $code"; if ($code) { throw 'not installed' }
+          Same
+          $program = Start-Process "$dir\aegisub.exe" -PassThru
+          Start-Sleep 10
+          if ($program.HasExited) { throw 'the program does not start' }
+          "window: $((Get-Process -Id $program.Id).MainWindowTitle)"
+          $code = Install; "while it runs: $code"; if ($code -ne 2) { throw 'installed while the program was running' }
+          $null = (Get-Process -Id $program.Id).CloseMainWindow()
+          if (-not $program.WaitForExit(15000)) { throw 'the program does not close' }
+          "closed: $($program.ExitCode)"
+          $code = Install; "again: $code"; if ($code) { throw 'not updated' }
+          Same
+          Start-Process "$dir\uninstall.exe" /S -Wait
+          for ($i = 0; $i -lt 30 -and (Test-Path $dir); ++$i) { Start-Sleep 1 }
+          if (Test-Path $dir) { Get-ChildItem $dir -Recurse; throw 'something is left' }
+          'removed'
