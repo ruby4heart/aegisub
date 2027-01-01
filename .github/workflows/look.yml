@@ -16,6 +16,8 @@ jobs:
     runs-on: windows-latest
     env:
       GH_TOKEN: ${{ github.token }}
+      PYTHONIOENCODING: utf-8
+      PYTHONUNBUFFERED: 1
     steps:
       - uses: actions/checkout@v7
 
