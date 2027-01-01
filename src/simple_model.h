@@ -141,6 +141,8 @@ public:
 	/// @return Was anything different?
 	bool SetTexts(std::vector<std::pair<wxString, wxString>> const& texts, bool bilingual, int *merge = nullptr);
 	void Import(Lyrics const& lyrics);
+	/// What other programs can understand as well
+	Lyrics ToLyrics() const;
 
 	SimpleEffect GetEffect(int n) const;
 	/// @param n Sentence or -1 for all of them

@@ -33,26 +33,31 @@
 #include "fx_params.h"
 #include "fx_recipe.h"
 #include "fx_strips.h"
+#include "fx_title.h"
 #include "include/aegisub/context.h"
 #include "libresrc/libresrc.h"
 #include "listen/listen.h"
+#include "lyrics_export.h"
 #include "lyrics_import.h"
 #include "options.h"
 #include "project.h"
 #include "simple_title.h"
 #include "simple_widgets.h"
 #include "subs_controller.h"
+#include "text_file_writer.h"
 #include "theme.h"
 #include "utils.h"
 #include "video_controller.h"
 #include "video_frame.h"
 
+#include <libaegisub/format_path.h>
 #include <libaegisub/fs.h>
 
 #include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <random>
+#include <sstream>
 #include <wx/menu.h>
 #include <wx/sizer.h>
 #include <wx/stc/stc.h>
@@ -1576,7 +1581,7 @@ struct Problem {
 class ExportPage final : public SimplePage {
 	wxPanel *checks = nullptr;
 	flat::Chips *quality, *sound;
-	flat::Card *video, *transparent, *clip;
+	flat::Card *video, *transparent, *clip, *lyrics;
 
 	std::vector<Problem> FindProblems() {
 		std::vector<Problem> ret;
@@ -1691,15 +1696,83 @@ class ExportPage final : public SimplePage {
 		Refresh();
 	}
 
-	/// Ask for a file, make it and show it
-	void Make(FxExport what, wxString const& addition) {
-		view.Stop();
-		if (!view.Settle() && !model.GetError().empty()) return;
+	/// Name of the song or video without what it ends with
+	std::string GetName(wxString const& otherwise) const {
 		auto source = c->project->VideoName();
 		if (source.string().compare(0, 1, "?") == 0) source = c->project->AudioName();
 		auto name = source.stem().string();
 		// "practice" is the song of the tutorial
-		if (name.empty() || name == "practice") name = from_wx(_("My video"));
+		return name.empty() || name == "practice" ? from_wx(otherwise) : name;
+	}
+
+	/// Write the sentences for players and websites
+	void MakeLyrics() {
+		auto lyrics = model.ToLyrics();
+		bool words = std::any_of(lyrics.lines.begin(), lyrics.lines.end(), [](LyricLine const& line) { return !line.words.empty(); });
+		std::vector<std::pair<LyricsFormat, flat::Choice>> all;
+		if (lyrics.timed) {
+			all.push_back({LyricsFormat::SRT, {GETBUNDLE(easy_video, 24), _("Subtitles (SRT)"), _("For websites, video players and cutting programs")}});
+			all.push_back({LyricsFormat::LRC, {GETBUNDLE(easy_music, 24), _("Lyrics (LRC)"), _("For music players, sentence by sentence")}});
+			if (words) all.push_back({LyricsFormat::LRC_WORDS, {GETBUNDLE(easy_beat, 24), _("Lyrics word by word (LRC)"), _("For music players which highlight every word")}});
+		}
+		all.push_back({LyricsFormat::TEXT, {GETBUNDLE(easy_text, 24), _("Only the text (TXT)"), _("Without any times, for reading or printing")}});
+		std::vector<flat::Choice> choices;
+		for (auto const& one : all) choices.push_back(one.second);
+		int answer = flat::Choose(&view, GETBUNDLE(easy_export, 24), _("For players and websites"), _("These files only have the text and the times. Nobody else knows effects, so they aren't in there."), choices);
+		if (answer < 0) return;
+
+		auto format = all[answer].first;
+		std::string type = format == LyricsFormat::SRT ? "srt" : format == LyricsFormat::TEXT ? "txt" : "lrc";
+		auto target = SaveFileSelector(c, _("Save subtitles"), "Path/Last/Subtitles", GetName(_("My subtitles")) + "." + type, type, from_wx(all[answer].second.title) + "|*." + type, &view);
+		if (target.empty()) return;
+		if (!agi::fs::HasExtension(target, type)) target += "." + type;
+		auto title = model.GetTitle();
+		try {
+			TextFileWriter file(target, "utf-8");
+			std::istringstream text(WriteLyrics(lyrics, format, {title.title, title.artist}));
+			for (std::string line; std::getline(text, line);) file.WriteLineToFile(line);
+		}
+		catch (agi::Exception const& e) {
+			flat::Ask(&view, GETBUNDLE(easy_warning, 24), _("The file could not be saved"), to_wx(e.GetMessage()), {_("OK")});
+			return;
+		}
+		int missing = format == LyricsFormat::TEXT ? 0 : model.CountUntimed();
+		view.Say(missing ? fmt_tl("Saved as %s. %d sentences without a time aren't in it.", target.filename(), missing) : fmt_tl("Saved as %s", target.filename()), 5000);
+	}
+
+	/// Save what is shown at the moment
+	void MakePicture() {
+		view.Stop();
+		if (!view.Settle() && !model.GetError().empty()) return;
+		if (flat::Ask(&view, GETBUNDLE(easy_photo, 24), _("Save this picture"), _("The picture which you see on the left is saved in its full size, with the subtitles. Click the strip below the video to choose another moment."), {_("Save it"), _("Cancel")}) != 0) return;
+		auto target = SaveFileSelector(c, _("Save picture"), "Path/Last/Video", GetName(_("My video")) + from_wx(_(" cover")) + ".png", "png", from_wx(_("Pictures")) + " (*.png;*.jpg)|*.png;*.jpg", &view);
+		if (target.empty()) return;
+		bool jpeg = agi::fs::HasExtension(target, "jpg") || agi::fs::HasExtension(target, "jpeg");
+		if (!jpeg && !agi::fs::HasExtension(target, "png")) target += ".png";
+		bool good = false;
+		try {
+			wxBusyCursor wait;
+			int frame = c->videoController->GetFrameN();
+			auto image = GetImage(*c->project->VideoProvider()->GetFrame(frame, c->project->Timecodes().TimeAtFrame(frame), false));
+			image.SetOption(wxIMAGE_OPTION_QUALITY, 95);
+			wxLogNull quiet;
+			good = image.SaveFile(target.wstring(), jpeg ? wxBITMAP_TYPE_JPEG : wxBITMAP_TYPE_PNG);
+		}
+		catch (agi::Exception const&) { }
+		if (!good) {
+			flat::Ask(&view, GETBUNDLE(easy_warning, 24), _("The file could not be saved"), target.wstring(), {_("OK")});
+			return;
+		}
+		int answer = flat::Ask(&view, GETBUNDLE(easy_done, 24), _("The picture is saved"), target.wstring(), {_("Look at it"), _("Open its folder"), _("Close")});
+		if (answer == 0) wxLaunchDefaultApplication(target.wstring());
+		if (answer == 1) wxLaunchDefaultApplication(target.parent_path().wstring());
+	}
+
+	/// Ask for a file, make it and show it
+	void Make(FxExport what, wxString const& addition) {
+		view.Stop();
+		if (!view.Settle() && !model.GetError().empty()) return;
+		auto name = GetName(_("My video"));
 		std::string type = what.output == FxOutput::VIDEO ? "mp4" : what.output == FxOutput::GIF ? "gif" : "mov";
 		auto target = SaveFileSelector(c, _("Save video"), "Path/Last/Video", name + from_wx(addition) + "." + type, type,
 			from_wx(what.output == FxOutput::GIF ? _("Animated pictures") : _("Videos")) + " (*." + type + ")|*." + type, &view);
@@ -1796,6 +1869,8 @@ public:
 		};
 		transparent = card(GETBUNDLE(easy_alpha, 24), _("For other programs"), _("Only the subtitles on a transparent video"), [this] { MakeTransparent(); });
 		clip = card(GETBUNDLE(easy_gif, 24), _("Only one sentence"), _("As GIF or as a short video"), [this] { MakeClip(); });
+		card(GETBUNDLE(easy_photo, 24), _("Save a picture"), _("This moment, as a cover"), [this] { MakePicture(); });
+		lyrics = card(GETBUNDLE(easy_music, 24), _("For players and websites"), _("SRT, LRC or only text"), [this] { MakeLyrics(); });
 		card(GETBUNDLE(easy_text, 24), _("Save the subtitles"), _("To open and change them again later"), [this] { this->view.Save(true); });
 		card(GETBUNDLE(easy_package, 24), _("Pack everything"), _("Subtitles and their pictures in one file"), [this] { if (this->view.Save(false)) PackImages(c); });
 		rows->Add(more, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, pad));
@@ -1804,12 +1879,14 @@ public:
 
 	void Enter() override { MakeChecks(); }
 	void OnChange() override { MakeChecks(); }
-	wxWindow *Find(std::string const& name) override { return name == "video" ? static_cast<wxWindow *>(video) : name == "checks" ? static_cast<wxWindow *>(checks) : name == "transparent" ? transparent : name == "clip" ? clip : nullptr; }
+	wxWindow *Find(std::string const& name) override { return name == "video" ? static_cast<wxWindow *>(video) : name == "checks" ? static_cast<wxWindow *>(checks) : name == "transparent" ? transparent : name == "clip" ? clip : name == "lyrics" ? lyrics : nullptr; }
 	void Do(std::string const& what) override {
 		if (what == "video") MakeVideo();
 		if (what == "karaoke") sound->SetSelection(1), MakeVideo();
 		if (what == "transparent") MakeTransparent();
 		if (what == "clip") MakeClip();
+		if (what == "picture") MakePicture();
+		if (what == "lyrics") MakeLyrics();
 		if (what == "pack" && view.Save(false)) PackImages(c);
 	}
 };

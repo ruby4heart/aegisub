@@ -60,6 +60,11 @@ if ($gitVersionString -eq $version['BUILD_GIT_VERSION_STRING']) {
   exit 0
 }
 
+# Copies without any tags need something as well
+$version['TAGGED_RELEASE'] = $false
+$version['RESOURCE_BASE_VERSION'] = @(0, 0, 0)
+$version['INSTALLER_VERSION'] = '0.0.0'
+
 if ($exactGitTag -match $semVerMatch) {
   $version['TAGGED_RELEASE'] = $true
   $version['RESOURCE_BASE_VERSION'] = $Matches[1..3]

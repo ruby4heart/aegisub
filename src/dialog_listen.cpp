@@ -198,13 +198,33 @@ bool ChooseModel(wxWindow *parent) {
 	return !FindModel().empty();
 }
 
+/// How much of the file is here already
+int64_t Loaded() {
+	auto part = ModelTarget();
+	part += ".part";
+	return agi::fs::FileExists(part) ? static_cast<int64_t>(agi::fs::Size(part)) : 0;
+}
+
 bool GetModel(wxWindow *parent) {
-	wxString title = _("The computer has to learn to listen first"),
-		text = fmt_tl("This needs a file with %d MB, which is loaded only once. After that everything works without internet, and your songs never leave this computer.", model.size / 1000000);
-	wxString yes = _("Download it");
+	wxString title = _("The computer has to learn to listen first"), text;
+	bool failed = false;
 	while (true) {
-		int answer = flat::Ask(parent, GETBUNDLE(easy_listen, 24), title, text, {yes, _("I have the file"), _("Not now")});
-		if (answer == 1) {
+		int64_t loaded = Loaded();
+		std::vector<wxString> buttons;
+		if (failed)
+			buttons = {_("Try again"), _("Use the browser"), _("I have the file"), _("Not now")};
+		else {
+			text = loaded > 1000000 ?
+				fmt_tl("%d of %d MB are here already, it goes on from there. After that everything works without internet, and your songs never leave this computer.", loaded / 1000000, model.size / 1000000) :
+				fmt_tl("This needs a file with %d MB, which is loaded only once. After that everything works without internet, and your songs never leave this computer.", model.size / 1000000);
+			buttons = {loaded > 1000000 ? _("Go on with the download") : _("Download it"), _("I have the file"), _("Not now")};
+		}
+		int answer = flat::Ask(parent, GETBUNDLE(easy_listen, 24), title, text, buttons);
+		if (failed && answer == 1) {
+			wxLaunchDefaultBrowser(model_page);
+			continue;
+		}
+		if (answer == (failed ? 2 : 1)) {
 			if (ChooseModel(parent)) return true;
 			continue;
 		}
@@ -222,9 +242,11 @@ bool GetModel(wxWindow *parent) {
 		catch (agi::UserCancelException const&) { }
 		if (!FindModel().empty()) return true;
 		if (error.empty()) return false; // Cancelled. What is there stays for the next time.
+		failed = true;
 		title = _("The download didn't work");
-		text = to_wx(error) + "\n" + _("What is already here stays. You can also get the file model.int8.onnx with a browser from this address and choose it here:") + "\n" + model_page;
-		yes = _("Try again");
+		text = to_wx(error) + "\n";
+		if (Loaded() > 1000000) text += _("What is already here stays, it goes on from there the next time.") + "\n";
+		text += _("You can also get the file model.int8.onnx with a browser, and then choose it with \"I have the file\".");
 	}
 }
 }

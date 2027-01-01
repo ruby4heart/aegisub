@@ -263,4 +263,13 @@ private:
 /// @param buttons The first one is the one which is usually right
 /// @return Number of the button, or -1 if it was closed
 int Ask(wxWindow *parent, wxBitmapBundle const& icon, wxString const& title, wxString const& text, std::vector<wxString> const& buttons);
+
+struct Choice {
+	wxBitmapBundle icon;
+	wxString title, text;
+};
+
+/// A question whose answers need some words
+/// @return Number of the choice, or -1 if it was closed
+int Choose(wxWindow *parent, wxBitmapBundle const& icon, wxString const& title, wxString const& text, std::vector<Choice> const& choices);
 }

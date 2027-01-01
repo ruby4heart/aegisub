@@ -1037,10 +1037,10 @@ void Toast::Say(wxString const& message, int ms) {
 
 // ------------------------------------------------------------------- Ask
 
-int Ask(wxWindow *parent, wxBitmapBundle const& icon, wxString const& title, wxString const& text, std::vector<wxString> const& buttons) {
-	wxDialog d(parent, -1, title, wxDefaultPosition, wxDefaultSize, wxCAPTION | wxCLOSE_BOX);
-	theme::Apply(&d);
-	auto sizer = new wxBoxSizer(wxVERTICAL);
+namespace {
+/// A dialog which begins with an icon and a question
+struct Question final : wxDialog {
+	wxBoxSizer *sizer = new wxBoxSizer(wxVERTICAL);
 
 	struct Head final : Control {
 		wxBitmapBundle icon;
@@ -1057,16 +1057,39 @@ int Ask(wxWindow *parent, wxBitmapBundle const& icon, wxString const& title, wxS
 			dc.DrawLabel(title, wxRect(size + FromDIP(14), 0, GetClientSize().x, size), wxALIGN_CENTER_VERTICAL);
 		}
 	};
-	sizer->Add(new Head(&d, icon, title), wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT | wxTOP, d.FromDIP(22)));
-	if (!text.empty()) {
-		auto label = new Text(&d, text);
+
+	Question(wxWindow *parent, wxBitmapBundle const& icon, wxString const& title, wxString const& text)
+	: wxDialog(parent, -1, title, wxDefaultPosition, wxDefaultSize, wxCAPTION | wxCLOSE_BOX)
+	{
+		theme::Apply(this);
+		sizer->Add(new Head(this, icon, title), wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT | wxTOP, FromDIP(22)));
+		if (text.empty()) return;
+		auto label = new Text(this, text);
 		// Dialogs are measured before anything has its size
 		wxClientDC dc(label);
 		dc.SetFont(label->GetFont());
-		int rows = WrapText(dc, text, d.FromDIP(420)).size();
-		label->SetMinSize(wxSize(d.FromDIP(420), rows * (dc.GetCharHeight() + d.FromDIP(4))));
-		sizer->Add(label, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT | wxTOP, d.FromDIP(22)));
+		int rows = WrapText(dc, text, FromDIP(420)).size();
+		label->SetMinSize(wxSize(FromDIP(420), rows * (dc.GetCharHeight() + FromDIP(4))));
+		sizer->Add(label, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT | wxTOP, FromDIP(22)));
 	}
+
+	/// @return Number of the answer, or -1 if it was closed
+	int Answer() {
+		SetSizerAndFit(sizer);
+		CentreOnParent();
+		Bind(wxEVT_CHAR_HOOK, [this](wxKeyEvent& evt) {
+			if (evt.GetKeyCode() == WXK_ESCAPE) EndModal(-1);
+			else if (evt.GetKeyCode() == WXK_RETURN || evt.GetKeyCode() == WXK_NUMPAD_ENTER) EndModal(1000);
+			else evt.Skip();
+		});
+		int ret = ShowModal();
+		return ret >= 1000 ? ret - 1000 : -1;
+	}
+};
+}
+
+int Ask(wxWindow *parent, wxBitmapBundle const& icon, wxString const& title, wxString const& text, std::vector<wxString> const& buttons) {
+	Question d(parent, icon, title, text);
 	auto row = new wxBoxSizer(wxHORIZONTAL);
 	row->AddStretchSpacer();
 	for (size_t i = buttons.size(); i-- > 0;) {
@@ -1074,15 +1097,21 @@ int Ask(wxWindow *parent, wxBitmapBundle const& icon, wxString const& title, wxS
 		button->Bind(wxEVT_BUTTON, [&d, i](wxCommandEvent&) { d.EndModal(1000 + static_cast<int>(i)); });
 		row->Add(button, wxSizerFlags().Border(wxLEFT, d.FromDIP(8)));
 	}
-	sizer->Add(row, wxSizerFlags().Expand().Border(wxALL, d.FromDIP(22)));
-	d.SetSizerAndFit(sizer);
-	d.CentreOnParent();
-	d.Bind(wxEVT_CHAR_HOOK, [&](wxKeyEvent& evt) {
-		if (evt.GetKeyCode() == WXK_ESCAPE) d.EndModal(-1);
-		else if (evt.GetKeyCode() == WXK_RETURN || evt.GetKeyCode() == WXK_NUMPAD_ENTER) d.EndModal(1000);
-		else evt.Skip();
-	});
-	int ret = d.ShowModal();
-	return ret >= 1000 ? ret - 1000 : -1;
+	d.sizer->Add(row, wxSizerFlags().Expand().Border(wxALL, d.FromDIP(22)));
+	return d.Answer();
+}
+
+int Choose(wxWindow *parent, wxBitmapBundle const& icon, wxString const& title, wxString const& text, std::vector<Choice> const& choices) {
+	Question d(parent, icon, title, text);
+	d.sizer->AddSpacer(d.FromDIP(14));
+	for (size_t i = 0; i < choices.size(); ++i) {
+		// The card is still busy with the click when this is called
+		auto card = new Card(&d, choices[i].icon, choices[i].title, choices[i].text, true, [&d, i] { d.CallAfter([&d, i] { d.EndModal(1000 + static_cast<int>(i)); }); });
+		if (!i) card->SetStrong(true);
+		d.sizer->Add(card, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, d.FromDIP(22)));
+		if (i + 1 < choices.size()) d.sizer->AddSpacer(d.FromDIP(8));
+	}
+	d.sizer->AddSpacer(d.FromDIP(22));
+	return d.Answer();
 }
 }

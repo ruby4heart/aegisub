@@ -102,6 +102,8 @@ std::vector<FinderItem> MakeFinderItems(SimpleView& view) {
 		add(_("Make a video"), "导出 压制 渲染 输出 合成 保存视频 mp4 export render", "MP4", GETBUNDLE(easy_export, 18), step >= 2, page(3, "video"));
 		add(_("Transparent video for other programs"), "透明 剪映 pr ae 达芬奇 通道 素材 mov alpha capcut premiere", "MOV", GETBUNDLE(easy_alpha, 18), step == 3, page(3, "transparent"));
 		add(_("Only one sentence"), "动图 gif 表情包 短视频 一句 clip", "GIF / MP4", GETBUNDLE(easy_gif, 18), step == 3, page(3, "clip"));
+		add(_("Save a picture"), "截图 存图 封面 图片 当前画面 cover screenshot snapshot", "PNG / JPG", GETBUNDLE(easy_photo, 18), step == 3, page(3, "picture"));
+		add(_("For players and websites"), "导出字幕 srt lrc txt 歌词文件 纯文字 音乐播放器 网站 上传字幕 lyrics", "SRT / LRC / TXT", GETBUNDLE(easy_text, 18), step >= 2, page(3, "lyrics"));
 		add(_("Video without the voice"), "伴奏 卡拉ok 去人声 消音 k歌 karaoke", _("for karaoke"), GETBUNDLE(easy_music, 18), false, page(3, "karaoke"));
 		add(_("Pack everything"), "打包 发给别人 zip", "", GETBUNDLE(easy_package, 18), false, page(3, "pack"));
 	}

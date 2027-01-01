@@ -126,6 +126,7 @@ aegisub_src = files(
     'listen/listen.cpp',
     'listen/sound.cpp',
     'lyrics_import.cpp',
+    'lyrics_export.cpp',
     'mkv_wrap.cpp',
     'pen.cpp',
     'persist_location.cpp',

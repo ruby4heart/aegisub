@@ -9782,3 +9782,89 @@ msgstr "找不到东西，就搜一下"
 
 msgid "Functions, effects and sentences are all in here, and the first letters of the pinyin are enough. The program also keeps a copy every minute, you find them under \"Earlier versions\". That's everything, you can do it now!"
 msgstr "功能、特效、歌词都能在这里搜到，打拼音首字母也行。软件每分钟还会自动留一份，搜“历史版本”就能找回来。恭喜，你已经会做特效字幕了！"
+
+#, c-format
+msgid "%d of %d MB are here already, it goes on from there. After that everything works without internet, and your songs never leave this computer."
+msgstr "上次已经下载了 %d MB（一共 %d MB），会接着下。之后不联网也能用，你的歌也不会上传到任何地方。"
+
+msgid "Go on with the download"
+msgstr "接着下载"
+
+msgid "Use the browser"
+msgstr "用浏览器下载"
+
+msgid "What is already here stays, it goes on from there the next time."
+msgstr "已经下载的部分会保留，下次接着下。"
+
+msgid "You can also get the file model.int8.onnx with a browser, and then choose it with \"I have the file\"."
+msgstr "也可以用浏览器下载 model.int8.onnx，下好以后点“我已经有文件了”选它。"
+
+msgid "Subtitles (SRT)"
+msgstr "字幕 SRT"
+
+msgid "For websites, video players and cutting programs"
+msgstr "视频网站、播放器、剪辑软件都能用"
+
+msgid "Lyrics (LRC)"
+msgstr "歌词 LRC"
+
+msgid "For music players, sentence by sentence"
+msgstr "放进音乐播放器，一句一句显示"
+
+msgid "Lyrics word by word (LRC)"
+msgstr "逐字歌词 LRC"
+
+msgid "For music players which highlight every word"
+msgstr "唱到哪个字就亮哪个字，要播放器支持"
+
+msgid "Only the text (TXT)"
+msgstr "纯文字 TXT"
+
+msgid "Without any times, for reading or printing"
+msgstr "只有歌词，没有时间"
+
+msgid "For players and websites"
+msgstr "给播放器和网站"
+
+msgid "These files only have the text and the times. Nobody else knows effects, so they aren't in there."
+msgstr "这些文件里只有文字和时间，没有特效。想要特效，请导出视频。"
+
+#, c-format
+msgid "Saved as %s. %d sentences without a time aren't in it."
+msgstr "已保存为 %s。有 %d 句没对时间，没有放进去。"
+
+msgid "Save this picture"
+msgstr "把这个画面存成图片"
+
+msgid "The picture which you see on the left is saved in its full size, with the subtitles. Click the strip below the video to choose another moment."
+msgstr "左边现在的画面会按视频原本的大小存下来，字幕也在上面。想换一个画面，点一下视频下面的时间条。"
+
+msgid "Save it"
+msgstr "存图片"
+
+msgid "Save picture"
+msgstr "保存图片"
+
+msgid " cover"
+msgstr "_封面"
+
+msgid "Look at it"
+msgstr "看一看"
+
+msgid "Save a picture"
+msgstr "存成图片"
+
+msgid "This moment, for example as the cover"
+msgstr "现在这个画面，可以当封面"
+
+msgid "SRT, LRC lyrics or only the text"
+msgstr "SRT、LRC 歌词、纯文字"
+
+msgid "The picture is saved"
+msgstr "图片存好了"
+
+msgid "This moment, as a cover"
+msgstr "用来做封面"
+
+msgid "SRT, LRC or only text"
+msgstr "SRT、LRC、纯文字"

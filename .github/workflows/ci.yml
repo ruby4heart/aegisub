@@ -60,7 +60,8 @@ jobs:
         run: |
           Import-Module "$env:VS\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
           Enter-VsDevShell -VsInstallPath $env:VS -SkipAutomaticLocation -DevCmdArguments "-arch=x64 -host_arch=x64"
-          meson compile -C build
+          # Show all errors at once
+          meson compile -C build --ninja-args=-k0
 
       - name: Upload executable
         uses: actions/upload-artifact@v7

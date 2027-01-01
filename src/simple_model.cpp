@@ -18,6 +18,7 @@
 
 #include "ass_dialogue.h"
 #include "ass_file.h"
+#include "ass_karaoke.h"
 #include "ass_style.h"
 #include "async_video_provider.h"
 #include "compat.h"
@@ -38,6 +39,7 @@
 #include "song_beats.h"
 #include "video_controller.h"
 
+#include <libaegisub/ass/karaoke.h>
 #include <libaegisub/format.h>
 #include <libaegisub/split.h>
 
@@ -727,6 +729,14 @@ void SimpleModel::Import(Lyrics const& lyrics) {
 		SetTexts(texts, lyrics.bilingual);
 		return;
 	}
+	// The sentences before were maybe the same with a mistake in them, so the new ones look like most of them did
+	std::map<std::string, int> effects;
+	std::string effect;
+	for (int n = 0; n < static_cast<int>(sentences.size()); ++n) {
+		auto one = GetEffect(n);
+		auto key = one.id.empty() ? "" : one.Write();
+		if (++effects[key] > effects[effect]) effect = key;
+	}
 	// These have their own times, so the old ones don't matter
 	int id = -1;
 	if (!sentences.empty()) SetTexts({}, false, &id);
@@ -735,6 +745,7 @@ void SimpleModel::Import(Lyrics const& lyrics) {
 		for (size_t i = 0; i < lyrics.lines.size() && i < sentences.size(); ++i) {
 			auto const& line = lyrics.lines[i];
 			SetTime(i, line.start, line.end);
+			if (!effect.empty()) SetExtra(*sentences[i].main, simple_effect_key, effect);
 			if (line.words.empty()) continue;
 			std::vector<std::string> syllables;
 			std::vector<int> durations;
@@ -745,6 +756,41 @@ void SimpleModel::Import(Lyrics const& lyrics) {
 			SetExtra(*sentences[i].main, known_karaoke_key, MakeKaraoke(syllables, durations, std::max(0, line.words.front().first - line.start)));
 		}
 	}, nullptr, id);
+}
+
+Lyrics SimpleModel::ToLyrics() const {
+	Lyrics ret;
+	ret.bilingual = IsBilingual();
+	ret.timed = CountUntimed() < static_cast<int>(sentences.size());
+	auto text = [](wxString str) {
+		str.Replace(wxString::FromUTF8(" ⏎ "), "\n");
+		str.Replace(wxString::FromUTF8("⏎"), "\n");
+		return from_wx(str.Strip(wxString::both));
+	};
+	for (auto const& s : sentences) {
+		LyricLine line;
+		line.start = s.start;
+		line.end = s.end;
+		line.text = text(s.text);
+		line.second = text(s.second_text);
+		if (line.text.empty()) std::swap(line.text, line.second);
+		if (line.text.empty()) continue;
+		AssDialogue timed(*s.main);
+		// Effects are made with the same times
+		if (auto known = GetKnownKaraoke(c, *s.main); !known.empty()) timed.Text = known;
+		if (s.IsTimed() && HasKaraoke(timed.Text)) {
+			for (auto const& syllable : ParseKaraokeSyllables(&timed)) {
+				auto word = to_wx(syllable.text);
+				word.Replace("\\N", " ");
+				word.Replace("\\n", " ");
+				word.Replace("\\h", " ");
+				if (!word.empty()) line.words.emplace_back(syllable.start_time, from_wx(word));
+			}
+			if (line.words.size() < 2) line.words.clear();
+		}
+		ret.lines.push_back(std::move(line));
+	}
+	return ret;
 }
 
 SimpleEffect SimpleModel::GetEffect(int n) const {
