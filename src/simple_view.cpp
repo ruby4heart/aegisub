@@ -944,7 +944,9 @@ void SimpleView::Do(int page, std::string const& what) {
 }
 
 void SimpleView::Search() {
-	if (tour) return;
+	// The last step of the tutorial points here
+	if (tour && !tour->AtEnd()) return;
+	tour.reset();
 	Stop();
 	ShowFinder(this, MakeFinderItems(*this));
 }

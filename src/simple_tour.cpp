@@ -209,19 +209,23 @@ void SimpleTour::MakeSteps() {
 		"", [&] { return model.CountUntimed() == 0; }, {}, [&, this] { TimeTheRest(); Go(current + 1); }, _("Do the rest for me")});
 	add({"strip", _("Every sentence is a block"), _("Grab a block with the mouse to move it, or its edges to make it longer or shorter. A double-click plays it. This is how you repair small mistakes."),
 		_("Got it"), {}, [this] { view.Stop(); }, {}, ""});
+	add({"listen", _("Or let the computer listen"), _("With a real song you can click here instead. The computer listens to the song and finds the time of every sentence and every word. It has to download something once for this, so skip it for now."),
+		_("Got it"), {}, {}, {}, ""});
 	add({"next", _("Now the fun part"), _("Go to the next step to choose an effect."), "", [this] { return view.Step() == 2; }, {}, {}, ""});
 	page = 2;
-	add({"gallery", _("Click on any effect"), _("It's used for all sentences and played right away. Try a few of them. Move the mouse over a picture to see it move."),
+	add({"gallery", _("Click on any effect"), _("It's used for all sentences and played right away. Try a few of them. Move the mouse over a picture to see it move. The ones under \"Beat\" dance to the music."),
 		"", [&] { return model.HasEffects(); }, {}, {}, ""});
 	add({"tabs", _("Every effect is a puzzle"), _("Click on \"Build your own\" up here. The effect you have just chosen is taken apart into its pieces there."),
 		"", [this] { return view.Find("board") != nullptr; }, {}, [this] { view.Find("tab puzzle"); Go(current + 1); }, _("Show me")});
 	add({"board", _("Make your own effect"), _("Click on a place of the board, then on one of the pieces below. Whatever you put together fits. \"Surprise me\" puts one together for you, and \"Keep it\" saves it for other songs."),
 		_("Go on"), [&] { return model.Sentences().size() > 0 && model.GetEffect(0).id.starts_with("="); }, {}, {}, ""});
-	add({"tabs", _("Looks good, doesn't it?"), _("Under \"Font and colours\" you find ready-made looks, all your fonts, the size and the position. Try it if you like."),
+	add({"tabs", _("Looks good, doesn't it?"), _("Under \"Font and colours\" you find ready-made looks, all your fonts, the size and the position. \"Title\" puts the name of the song at the beginning. Try it if you like."),
 		_("Go on"), {}, {}, {}, ""});
 	add({"next", _("Nearly there"), _("The last step makes a video out of it."), "", [this] { return view.Step() == 3; }, {}, {}, ""});
 	page = 3;
-	add({"video", _("And this makes the video"), _("The program has already checked if anything is wrong. Click here to save the video, or keep the subtitles as a file to go on later. That's everything, you can do it now!"),
+	add({"video", _("And this makes the video"), _("The program has already checked if anything is wrong. Click here to save the video, or keep the subtitles as a file to go on later. Below it you find videos with a transparent background, short clips and more."),
+		_("Go on"), {}, {}, {}, ""});
+	add({"search", _("If you can't find something, search for it"), _("Functions, effects and sentences are all in here, and the first letters of the pinyin are enough. The program also keeps a copy every minute, you find them under \"Earlier versions\". That's everything, you can do it now!"),
 		_("Finish the tutorial"), {}, {}, {}, ""});
 }
 

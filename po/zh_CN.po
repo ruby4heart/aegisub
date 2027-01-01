@@ -9761,3 +9761,24 @@ msgstr "看看软件自动留下的每一份，想回到哪一份都行"
 
 msgid "Somebody was writing at that moment. The effects come back by themselves."
 msgstr "当时正在改字，特效会自动加回来"
+
+msgid "Or let the computer listen"
+msgstr "也可以让电脑来对"
+
+msgid "With a real song you can click here instead. The computer listens to the song and finds the time of every sentence and every word. It has to download something once for this, so skip it for now."
+msgstr "做真正的歌时，点这里就行：电脑听一遍，每句、每个字的时间都自己找好。第一次用要先下载识别文件，所以这次先跳过。"
+
+msgid "It's used for all sentences and played right away. Try a few of them. Move the mouse over a picture to see it move. The ones under \"Beat\" dance to the music."
+msgstr "点一下就会用在每一句上，并且马上放给你看。多点几个试试，鼠标停在图上，图也会动。“节拍”里的特效会跟着音乐动。"
+
+msgid "Under \"Font and colours\" you find ready-made looks, all your fonts, the size and the position. \"Title\" puts the name of the song at the beginning. Try it if you like."
+msgstr "点“字体和颜色”，里面有配好的颜色，也能换字体、大小和位置。点“片头”，能在开头放上歌名。想试就试试。"
+
+msgid "The program has already checked if anything is wrong. Click here to save the video, or keep the subtitles as a file to go on later. Below it you find videos with a transparent background, short clips and more."
+msgstr "上面已经自动帮你检查过有没有问题。点这里导出视频；想以后接着改，就保存字幕文件。下面还能导出透明背景的视频、动图和伴奏版。"
+
+msgid "If you can't find something, search for it"
+msgstr "找不到东西，就搜一下"
+
+msgid "Functions, effects and sentences are all in here, and the first letters of the pinyin are enough. The program also keeps a copy every minute, you find them under \"Earlier versions\". That's everything, you can do it now!"
+msgstr "功能、特效、歌词都能在这里搜到，打拼音首字母也行。软件每分钟还会自动留一份，搜“历史版本”就能找回来。恭喜，你已经会做特效字幕了！"

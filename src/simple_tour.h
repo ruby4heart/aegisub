@@ -57,4 +57,5 @@ class SimpleTour {
 public:
 	SimpleTour(SimpleView& view, std::function<void ()> on_end);
 	~SimpleTour();
+	bool AtEnd() const { return current + 1 == static_cast<int>(steps.size()); }
 };
