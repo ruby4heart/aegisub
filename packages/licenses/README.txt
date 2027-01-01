@@ -20,6 +20,10 @@ uchardet 0.0.8      MPL / GPL / LGPL    https://www.freedesktop.org/wiki/Softwar
 libiconv            LGPL 2.1            https://www.gnu.org/software/libiconv
 zlib, dav1d, luabins, CSRI              see their licences
 Tabler Icons        MIT                 https://tabler.io/icons
+ONNX Runtime 1.17.1 MIT                 https://github.com/microsoft/onnxruntime
+Spleeter            MIT                 https://github.com/deezer/spleeter  (voice.onnx and music.onnx)
+SenseVoice Small    FunASR licence      https://github.com/FunAudioLLM/SenseVoice  (tokens.txt; the model is downloaded when somebody wants it)
+pinyin-data         MIT                 https://github.com/mozillazg/pinyin-data
 
 The versions and addresses of the exact sources are in the *.wrap files in
 subprojects/ of the Aegisub repository, the changes made to Aegisub are in its
