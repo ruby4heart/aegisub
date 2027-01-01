@@ -36,6 +36,7 @@
 #include "persist_location.h"
 #include "project.h"
 #include "selection_controller.h"
+#include "song_beats.h"
 #include "theme.h"
 #include "utils.h"
 #include "video_controller.h"
@@ -250,6 +251,7 @@ class VariantsDialog final : public wxDialog {
 			film->SetText(_("Generating..."));
 			auto job = scene;
 			job.rows = variants[i].Rows();
+			song::FillBeats(c, job.rows, nullptr);
 			job.options.seed = variants[i].seed;
 			worker.Add(std::move(job), shot, [=](FxEngine::Result const& result, double start, double end) {
 				film->SetText(result.ok ? wxString() : _("Error"));
@@ -417,6 +419,7 @@ class FxStudioDialog final : public wxDialog {
 
 		auto scene = MakePreviewScene(c, trying ? trying : &recipe.layers.front().item);
 		scene.rows = std::move(rows);
+		song::FillBeats(c, scene.rows, scene.lines.empty() ? nullptr : this);
 		scene.options.seed = r.seed;
 		FxShot shot;
 		SetPicture(c, scene, shot, film->GetClientSize(), zoom->IsActive());

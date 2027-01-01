@@ -250,6 +250,20 @@ Beats FindBeats(std::vector<float> const& sound, int rate, std::function<bool (d
 	for (; at >= 0; at = from[at]) found.push_back(at);
 	std::reverse(found.begin(), found.end());
 
+	// Nobody likes pictures which are in such a hurry, so only every second one
+	// counts then. The drums tell which ones they are.
+	if (60 * fps / exact > 150 && found.size() > 3) {
+		double sides[2] = {};
+		for (size_t i = 0; i < found.size(); ++i)
+			for (int d = -4; d <= 4; ++d)
+				if (found[i] + d >= 0 && found[i] + d < n) sides[i % 2] += low[found[i] + d];
+		size_t first = sides[1] * (found.size() - found.size() / 2) > sides[0] * (found.size() / 2);
+		std::vector<int> half;
+		for (size_t i = first; i < found.size(); i += 2) half.push_back(found[i]);
+		found = std::move(half);
+		exact *= 2;
+	}
+
 	// Nothing can be heard before the first and after the last loud one
 	auto loud = [&](int i) {
 		double most = 0;

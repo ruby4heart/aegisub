@@ -143,6 +143,7 @@ aegisub_src = files(
     'simple_tour.cpp',
     'simple_view.cpp',
     'simple_widgets.cpp',
+    'song_beats.cpp',
     'spellchecker.cpp',
     'spline.cpp',
     'spline_curve.cpp',

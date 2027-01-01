@@ -27,6 +27,7 @@
 #include "options.h"
 #include "project.h"
 #include "simple_widgets.h"
+#include "song_beats.h"
 
 #include <libaegisub/audio/provider.h>
 #include <libaegisub/background_runner.h>
@@ -108,34 +109,6 @@ std::u32string Simplify(std::u32string const& text) {
 #endif
 }
 
-hearing::Source MakeSource(agi::AudioProvider *audio) {
-	return {audio->GetSampleRate(), audio->GetNumSampleFrames(), [audio](int64_t start, int64_t count, float *left, float *right) {
-		int channels = audio->GetChannels(), bytes = audio->GetBytesPerSample();
-		std::vector<char> raw(count * channels * bytes);
-		audio->GetAudio(raw.data(), start, count);
-		auto value = [&](int64_t at) -> float {
-			if (bytes == 2) return reinterpret_cast<int16_t *>(raw.data())[at] / 32768.f;
-			if (bytes == 1) return (static_cast<unsigned char>(raw[at]) - 128) / 128.f;
-			return audio->AreSamplesFloat() && bytes == 4 ? reinterpret_cast<float *>(raw.data())[at] : 0.f;
-		};
-		for (int64_t i = 0; i < count; ++i) {
-			left[i] = value(i * channels);
-			right[i] = channels > 1 ? value(i * channels + 1) : left[i];
-		}
-	}};
-}
-
-/// The sound may still be loading in the background
-void WaitForSound(agi::AudioProvider *audio, int64_t until, agi::ProgressSink *ps) {
-	until = std::min(until, audio->GetNumSampleFrames());
-	for (bool first = true; audio->GetDecodedSampleFrames() < until; first = false) {
-		if (first) ps->SetMessage(from_wx(_("Loading the sound...")));
-		if (ps->IsCancelled()) throw hearing::Cancelled();
-		ps->SetProgress(audio->GetDecodedSampleFrames(), std::max<int64_t>(1, until));
-		std::this_thread::sleep_for(std::chrono::milliseconds(50));
-	}
-}
-
 /// What was heard the last time, because taking out the voice takes a while
 struct Memory {
 	agi::fs::path name;
@@ -166,13 +139,13 @@ bool Listen(wxWindow *parent, agi::Context *c, wxString const& title, wxString c
 						return !ps->IsCancelled();
 					};
 				};
-				WaitForSound(audio, static_cast<int64_t>(end) * audio->GetSampleRate() / 1000, ps);
+				song::Wait(audio, static_cast<int64_t>(end) * audio->GetSampleRate() / 1000, ps);
 				hearing::Listener listener(GetFiles());
 				double first = known ? 0 : .35;
 				if (!known) {
 					ps->SetMessage(from_wx(_("Taking the voice out of the music...")));
 					memory.heard = {};
-					memory.heard = listener.Hear(MakeSource(audio), start / 1000., end / 1000., step(0, first));
+					memory.heard = listener.Hear(song::Sound(audio), start / 1000., end / 1000., step(0, first));
 					memory.name = c->project->AudioName();
 					memory.length = audio->GetNumSampleFrames();
 					memory.start = start;
@@ -303,7 +276,7 @@ bool IsDoubtful(hearing::Line const& line) { return line.end > line.start && lin
 void SaveMusicOnly(agi::Context *c, agi::fs::path const& target, int start, int end, agi::ProgressSink *ps) {
 	auto audio = c->project->AudioProvider();
 	if (!audio) throw hearing::Error("no sound");
-	WaitForSound(audio, static_cast<int64_t>(end) * audio->GetSampleRate() / 1000, ps);
+	song::Wait(audio, static_cast<int64_t>(end) * audio->GetSampleRate() / 1000, ps);
 	std::ofstream out(target, std::ios::binary);
 	auto number = [&](uint32_t value, int bytes) { for (int i = 0; i < bytes; ++i) out.put(static_cast<char>(value >> 8 * i & 255)); };
 	uint32_t frames = 0;
@@ -320,7 +293,7 @@ void SaveMusicOnly(agi::Context *c, agi::fs::path const& target, int start, int 
 	auto files = GetFiles();
 	hearing::Listener listener(files);
 	std::vector<int16_t> samples;
-	listener.Separate(MakeSource(audio), start / 1000., end / 1000., {}, [&](const float *left, const float *right, size_t count) {
+	listener.Separate(song::Sound(audio), start / 1000., end / 1000., {}, [&](const float *left, const float *right, size_t count) {
 		samples.resize(count * 2);
 		for (size_t i = 0; i < count; ++i) {
 			samples[2 * i] = static_cast<int16_t>(std::clamp<long>(std::lround(left[i] * 32767), -32768, 32767));

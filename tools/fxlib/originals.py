@@ -314,6 +314,55 @@ preset('梦幻', '化成灰烬', '移动,模糊', '烟雾凝聚', '辉光脉冲'
 preset('梦幻', '流光底线', '裁剪,变色', '卷帘升起', '扫光填色', '流光底线', '溶解')
 preset('梦幻', '星尘坠落', '移动,缩放', '弹出', '亮起回落', '星尘坠落', '缩小消失')
 
+# ------------------------------------------------------------ pieces which follow the music
+# The program writes the times of the beats (milliseconds) into the first row when
+# the piece is used. Without them there is one every half a second.
+BEATS = ('code once', 0, 'fxbeats = {}')
+# beats(): beats while the line is shown, as {time since its start, number}
+# pulse(f, up, down): codes for every beat, f(number) gives the look on the beat and the one after it
+# onbeat(n, ms): show the line from the nth beat on
+ONBEAT = ('code once', 0,
+    'function beats() local a, b, t = line.start_time, line.end_time, {} '
+    'if #fxbeats > 1 then for k = 1, #fxbeats do if fxbeats[k] >= a and fxbeats[k] < b then t[#t + 1] = {fxbeats[k] - a, k} end end '
+    'else for k = 0, math.floor((b - orgline.start_time) / 500) do if orgline.start_time + k * 500 >= a then t[#t + 1] = {orgline.start_time + k * 500 - a, k + 1} end end end return t end; '
+    'function pulse(f, up, down) local s, t = "", beats() for i = 1, #t do local x, on, off = t[i][1], f(t[i][2]) '
+    'local d = math.min(down, (t[i + 1] and t[i + 1][1] - x or 9999) - up) '
+    's = s .. string.format("\\\\t(%d,%d,%s)", math.max(0, x - up), math.max(1, x), on) '
+    'if off and d > 0 then s = s .. string.format("\\\\t(%d,%d,%s)", math.max(1, x), x + d, off) end end return s end; '
+    'function onbeat(n, ms) local t = beats()[n] if t then retime("set", line.start_time + t[1], line.start_time + t[1] + ms) else retime("set", line.start_time, line.start_time) end return "" end')
+LINE0 = '!retime("line",0,0)!'
+BIG = r'pulse(function() return "\\fscx112\\fscy112", "\\fscx100\\fscy100" end,60,280)'
+add('跟拍放大', 'line', 'text', '节拍,缩放',
+    ('template pre-line', 1, LINE0 + LP + r'\fad(250,250)!' + BIG + '!}'))
+add('跟拍跳动', 'line', 'text', '节拍,移动',
+    (SYL, 1, LINE0 + P + r'\fad(250,250)\org(!$center-10000!,$middle)!pulse(function(k) return (k+$si)%2==0 and "\\frz"..u(15)*.00573 or "\\frz0", "\\frz0" end,80,240)!}'))
+add('跟拍换色', 'line', 'text', '节拍,变色',
+    (SYL, 1, LINE0 + P + r'\fad(250,250)!pulse(function(k) return "\\1c"..({"&H7A8CFF&","&H6ADCFF&","&H96E88C&","&HFFC46E&","&HF08CDC&"})[(k+$si)%5+1] end,40,0)!}'))
+add('跟拍摇摆', 'line', 'text', '节拍,旋转',
+    ('template pre-line', 1, LINE0 + LP + r'\fad(250,250)!pulse(function(k) return k%2==0 and "\\frz2.4" or "\\frz-2.4" end,220,0)!}'))
+add('跟拍 KTV', 'line', 'text', '节拍,变色,缩放',
+    ('template line', 0, r'!retime("set",$lstart-250,$lend+250)!{\1c&HFF9E3C&!$si>1 and "" or "\\an5\\pos($lcenter,$lmiddle)\\fad(250,250)\\2c"..line.styleref.color1.."\\k25"..' + BIG.replace('112', '109') + r'!\kf$kdur}'))
+add('跟拍闪光', 'line', 'text', '节拍,发光',
+    ('template pre-line', 0, LINE0 + LP + r'\1a&HFF&\4a&HFF&\3c&HFFB45A&\3a&HFF&\bord!u(4)!\blur9!pulse(function() return "\\3a&H18&\\bord"..u(8), "\\3a&HFF&\\bord"..u(4) end,50,330)!}'))
+add('跟拍重影', 'line', 'text', '节拍,移动',
+    ('template pre-line loop 2', 0, LINE0 + r'{\an5\pos(!$lcenter+(j*2-3)*u(9)!,$lmiddle)\bord0\shad0\1c!j==1 and "&H5A46FF&" or "&HFFE646&"!\1a&HFF&!pulse(function() return "\\1a&H60&", "\\1a&HFF&" end,30,260)!}'))
+add('跟拍光圈', 'line', 'shape', '节拍,缩放',
+    ('template pre-line notext loop 60', 0, LINE0 + r'!maxloop(math.max(1,#beats()))!!onbeat(j,620)!'
+     r'{\an7\pos($lcenter,$lmiddle)\1a&HFF&\3c&HFFC864&\bord!u(2.6)!\shad0\blur2\fscx!$lwidth/40*70!\fscy!u(90)!\fad(20,380)\t(0,620,.5,\fscx!($lwidth+u(170))/40*100!\fscy!u(330)!\bord!u(.6)!)\p1}' + DOT))
+add('跟拍星星', 'line', 'particle', '节拍,移动',
+    ('template pre-line notext loop 240', 0, LINE0 + r'!maxloop(math.max(1,#beats())*5)!!onbeat(math.ceil(j/5),math.random(450,800))!!set_x(r(-.02,1.02))!'
+     r'{\an7\move(!$lleft+snow_x*$lwidth!,!$lmiddle+u(r(-16,10))!,!$lleft+snow_x*$lwidth+u(r(-34,34))!,!$lmiddle-u(r(36,78))!)\bord0\shad0\blur.8\1c&H7FD8FF&\fscx!u(r(40,85))!\fscy!u(r(40,85))!\frz!r(0,90)!\fad(0,260)\t(.7,\fscx0\fscy0\frz!r(-160,160)!)\p1}' + STAR), rnd=True)
+add('节奏条', 'line', 'shape', '节拍,缩放',
+    ('template pre-line notext loop 32', 0, LINE0 + r'{\an7\pos(!$lleft+(j-.5)/32*$lwidth!,!$ltop+u(4)!)\bord0\shad0\1c&HFFC878&\1a&H28&\blur.5\fad(250,250)\fscx!$lwidth/32*6.2!\fscy!u(6)!'
+     r'!pulse(function() return "\\fscy"..u(r(18,64)*(.45+.55*math.sin(math.pi*(j-.5)/32))), "\\fscy"..u(6) end,70,380)!\p1}m -5 0 l 5 0 l 5 -100 l -5 -100'), rnd=True)
+preset('节拍', '跟着节拍唱', '节拍,变色,缩放', rows=[E[-6][6][0]])
+RECIPES['跟着节拍唱'] = ('跟拍 KTV',)
+preset('节拍', '星星点点', '节拍,移动', '跟拍跳动', '跟拍星星')
+preset('节拍', '音乐节奏条', '节拍,变色', '淡入', '亮起回落', '淡出', '节奏条')
+preset('节拍', '舞台灯光', '节拍,发光', '淡入', '变大', '淡出', '跟拍闪光', '跟拍光圈')
+preset('节拍', '迪斯科', '节拍,变色', '跟拍换色', '跟拍重影', '跟拍闪光')
+preset('节拍', '左右摇摆', '节拍,旋转', '跟拍摇摆', '跟拍光圈')
+
 X = ('code once', 0, 'function set_x(x) snow_x = x return "" end')
 target = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../automation/fxstudio/originals.txt')
 with open(target, 'w', encoding='utf-8', newline='\n') as f:
@@ -325,6 +374,7 @@ with open(target, 'w', encoding='utf-8', newline='\n') as f:
         if any('u(' in r[2] for r in rows if not r[0].startswith('code')) or any('!r(' in r[2] for r in rows):
             rows = [U] + [r for r in rows if r != U]
         if any('set_x' in r[2] for r in rows): rows.insert(0, X)
+        if any('beat' in r[2] or 'pulse(' in r[2] for r in rows): rows = [BEATS, ONBEAT] + rows
         f.write('T\t%s\t%s\t\t\n' % (title, group or '原创'))
         for n, (effect, layer, text) in enumerate(rows, 1):
             word, _, rest = effect.partition(' ')

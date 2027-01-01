@@ -34,6 +34,7 @@
 #include "lyrics_import.h"
 #include "project.h"
 #include "selection_controller.h"
+#include "song_beats.h"
 #include "video_controller.h"
 
 #include <libaegisub/format.h>
@@ -510,6 +511,7 @@ int SimpleModel::Change(wxString const& name, std::function<void ()> const& work
 		return -1;
 	};
 	auto line = current >= 0 && current < static_cast<int>(sentences.size()) ? sentences[current].main : nullptr;
+	song::KeepBeats(c);
 	Plain();
 	Collect();
 	current = keep < static_cast<int>(sentences.size()) ? keep : -1;

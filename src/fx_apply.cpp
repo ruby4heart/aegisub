@@ -25,6 +25,7 @@
 #include "karaoke_split.h"
 #include "project.h"
 #include "selection_controller.h"
+#include "song_beats.h"
 
 #include <libaegisub/format.h>
 #include <libaegisub/vfr.h>
@@ -190,8 +191,14 @@ std::string FxSourceLine(AssDialogue const& line, std::string const& style) {
 	return copy.GetEntryData();
 }
 
-FxApplyResult ApplyFx(agi::Context *c, std::vector<AssDialogue *> const& lines, std::vector<FxRow> const& rows, int seed, wxWindow *parent, bool commit) {
+FxApplyResult ApplyFx(agi::Context *c, std::vector<AssDialogue *> const& lines, std::vector<FxRow> const& given, int seed, wxWindow *parent, bool commit) {
 	FxApplyResult ret;
+	// Effects which follow the music need to know it
+	auto rows = given;
+	if (!song::FillBeats(c, rows, parent)) {
+		ret.cancelled = true;
+		return ret;
+	}
 	std::set<AssDialogue const*> chosen(lines.begin(), lines.end());
 
 	auto options = FileOptions(c);

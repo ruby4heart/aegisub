@@ -866,6 +866,10 @@ class LookPage final : public SimplePage {
 			if (kind.empty() ? item->origin != FxItem::Original : !item->like.empty() || (kind != "*" && std::find(item->tags.begin(), item->tags.end(), kind) == item->tags.end())) continue;
 			items.push_back(item.get());
 		}
+		if (items.empty() && !kind.empty()) {
+			kinds->SetSelection(0);
+			return ShowPieces();
+		}
 		gallery->SetItems(std::move(items));
 		SelectPiece();
 	}
@@ -1121,10 +1125,20 @@ class LookPage final : public SimplePage {
 		board->on_select = [this](FxPlace new_place, int id) { CallAfter([=, this] { ChoosePlace(new_place, id); }); };
 		board->on_remove = [this](int id) { CallAfter([=, this] { RemovePiece(id); }); };
 		board_hint = new flat::Text(effects, PlaceHint(), flat::Text::LABEL);
-		kind_names = {"", "*", "移动", "缩放", "旋转", "变色", "发光"};
+		kind_names = {"", "*", "节拍", "缩放", "旋转", "变色", "发光"};
 		std::vector<wxString> kind_labels{_("Recommended"), _("All")};
 		for (size_t i = 2; i < kind_names.size(); ++i) kind_labels.push_back(wxGetTranslation(to_wx(kind_names[i])));
-		kinds = new flat::Chips(effects, kind_labels, false, [this] { ShowPieces(); });
+		kinds = new flat::Chips(effects, kind_labels, false, [this] {
+			// Following the music is something for the whole sentence
+			if (kind_names[std::max(0, kinds->GetSelection())] == "节拍" && place != FxPlace::Line && place != FxPlace::Extra) {
+				auto recipe = Chosen().Recipe();
+				int there = -1;
+				for (size_t i = 0; i < recipe.pieces.size(); ++i)
+					if (auto item = recipe.pieces[i].Item(); item && GetFxPlace(*item) == FxPlace::Line) there = static_cast<int>(i);
+				return ChoosePlace(FxPlace::Line, there);
+			}
+			ShowPieces();
+		});
 		kinds->SetMinSize(wxSize(-1, kinds->Layout(FromDIP(394))));
 		kinds->SetSelection(0);
 		all->Add(groups, wxSizerFlags().Expand());
