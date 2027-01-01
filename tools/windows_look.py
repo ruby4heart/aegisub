@@ -141,15 +141,15 @@ class Program:
         return alive
 
 
-def finished(folder, out, sound):
-    """What is only in the finished package: the library of effects, VSFilterMod, other kinds of videos"""
+def everything(folder, out, sound, effect):
+    """Search for an effect, play it, and make all kinds of videos"""
     words = os.path.join(out, 'speech.lrc')
     with open(words, 'w', encoding='utf-8') as f:
         f.write('[00:00.70]\u5f00\u653e\u65f6\u95f4\n[00:01.90]\u65e9\u4e0a\u4e5d\u70b9\u81f3\u4e0b\u5348\u4e94\u70b9\n[00:05.00]\n')
     p = Program(folder, out, 'full', {'Theme': 'light'}, [sound, words])
     p.picture('open')
     p.key(0x11, ord('F'), wait=1)
-    p.type('yinghua')
+    p.type(effect)
     p.picture('search')
     p.key(0x0D, wait=10)
     p.picture('effect')
@@ -158,7 +158,7 @@ def finished(folder, out, sound):
     p.click(45, 833, 1)
     p.click(885, 57, 2)
     p.click(1340, 332, 3)
-    good = p.save(os.path.join(out, 'library.mp4'), 'video')
+    good = p.save(os.path.join(out, 'effect.mp4'), 'video')
     p.key(0x1B, wait=2)
     p.click(1240, 500, 3)
     p.picture('transparent-question')
@@ -248,8 +248,7 @@ def main():
         p.picture('save')
         good = p.save(os.path.join(out, 'result.mp4'), 'made') and good
         good = p.close() and good
-    if os.path.exists(os.path.join(folder, 'fxlib')):
-        good = finished(folder, out, sound) and good
+        good = everything(folder, out, sound, 'yinghua' if os.path.exists(os.path.join(folder, 'fxlib')) else 'daziji') and good
     sys.exit(0 if good else 1)
 
 

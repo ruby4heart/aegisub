@@ -3,7 +3,7 @@ name: Windows build
 on:
   push:
     branches: [ master, fx-studio ]
-    paths-ignore: [ '**.md', 'docs/**', 'tools/windows_look.py', '.github/workflows/look.yml' ]
+    paths-ignore: [ '**.md', 'docs/**', 'packages/manual/**', 'tools/windows_look.py', 'tools/build-*.sh', 'tools/package-windows.sh', '.github/workflows/look.yml', '.github/workflows/package.yml' ]
   workflow_dispatch:
 
 permissions:

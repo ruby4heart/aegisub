@@ -6,6 +6,11 @@ on:
     branches: [ master, fx-studio ]
     paths: [ 'tools/windows_look.py', '.github/workflows/look.yml' ]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      artifact:
+        description: Complete package of the same run, instead of the newest program
+        type: string
 
 permissions:
   contents: read
@@ -21,9 +26,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Install tools
+        run: python -m pip install pillow polib
+
+      - name: Get the package
+        if: inputs.artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: ${{ inputs.artifact }}
+          path: program
+
       - name: Get the newest program
+        if: "!inputs.artifact"
         run: |
-          python -m pip install pillow polib
           $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts?name=aegisub-exe&per_page=1" --jq '.artifacts[0].workflow_run.id'
           gh run download $run --name aegisub-exe --dir program
           Copy-Item automation program -Recurse
@@ -47,8 +62,10 @@ jobs:
           curl.exe -sSfL -o "$listen/tokens.txt" "$words/tokens.txt"
           curl.exe -sSfL -o pictures/speech.wav "$words/test_wavs/zh.wav"
           python -c "open('pictures/speech.txt', 'w', encoding='utf-8').write('\u5f00\u653e\u65f6\u95f4\n\u65e9\u4e0a\u4e5d\u70b9\u81f3\u4e0b\u5348\u4e94\u70b9\n')"
-          choco install ffmpeg --no-progress -y | Select-Object -Last 2
-          Copy-Item (Get-ChildItem C:/ProgramData/chocolatey/lib/ffmpeg -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName $exe.DirectoryName
+          if (-not (Test-Path (Join-Path $exe.DirectoryName ffmpeg.exe))) {
+            choco install ffmpeg --no-progress -y | Select-Object -Last 2
+            Copy-Item (Get-ChildItem C:/ProgramData/chocolatey/lib/ffmpeg -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName $exe.DirectoryName
+          }
 
       - name: Take pictures
         run: |
@@ -59,7 +76,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: pictures
+          name: pictures${{ inputs.artifact && '-package' || '' }}
           path: |
             pictures/*.png
             pictures/*.json

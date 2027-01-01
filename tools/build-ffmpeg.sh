@@ -23,9 +23,9 @@ PKG_CONFIG_LIBDIR=$prefix/lib/pkgconfig ./configure --arch=x86_64 --target-os=mi
 	--prefix="$prefix" --pkg-config=pkg-config --pkg-config-flags=--static \
 	--enable-gpl --enable-version3 --enable-libx264 --disable-autodetect --disable-doc --disable-debug --disable-ffplay --disable-ffprobe \
 	--disable-network --disable-devices --disable-hwaccels \
-	--disable-encoders --enable-encoder=libx264,aac,flac,pcm_s16le,png,mjpeg \
-	--disable-muxers --enable-muxer=mp4,matroska,mov,null,image2,rawvideo,wav,hash,framecrc \
-	--disable-filters --enable-filter=scale,format,fps,aresample,anull,null,trim,atrim,setpts,asetpts,aformat,copy,testsrc,sine,setparams,color,drawbox \
+	--disable-encoders --enable-encoder=libx264,aac,flac,pcm_s16le,pcm_f32le,png,mjpeg,prores_ks,qtrle,gif \
+	--disable-muxers --enable-muxer=mp4,matroska,mov,null,image2,rawvideo,wav,hash,framecrc,gif,pcm_f32le,pcm_s16le \
+	--disable-filters --enable-filter=scale,format,fps,aresample,anull,null,trim,atrim,setpts,asetpts,aformat,copy,testsrc,sine,setparams,color,drawbox,palettegen,paletteuse,split,crop,pad,overlay,alphaextract,alphamerge,volume \
 	--extra-ldflags=-static --enable-indev=lavfi --extra-cflags="-D_WIN32_WINNT=0x0601"
 make -j"$(nproc)"
 $host-strip -o "$work/ffmpeg.exe" ffmpeg.exe
