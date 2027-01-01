@@ -94,5 +94,18 @@
 			]
 		],
 		"note": "原模板引用了不存在的第 3 个爱心图形"
+	},
+	"Fahrenheit - Qingzai Wo Huihou Zhijian Likai Wo - FX3": {
+		"sub": [
+			[
+				"$scenter,330)",
+				"$scenter,$smiddle)"
+			],
+			[
+				"$scenter,330,800,330,",
+				"$scenter,$smiddle,800,$smiddle,"
+			]
+		],
+		"note": "原来固定在屏幕中间偏上，现在跟随字幕的位置"
 	}
 }

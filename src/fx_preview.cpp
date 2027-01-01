@@ -13,6 +13,9 @@
 // OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 #include "fx_preview.h"
 
+#include "ass_dialogue.h"
+#include "fx_apply.h"
+#include "fx_arrange.h"
 #include "include/aegisub/subtitles_provider.h"
 #include "video_frame.h"
 
@@ -33,6 +36,49 @@ double ParseTime(std::string const& line, int field) {
 	double s = 0;
 	if (pos == line.npos || sscanf(line.c_str() + pos, "%d:%d:%lf", &h, &m, &s) != 3) return 0;
 	return h * 3600 + m * 60 + s;
+}
+
+/// Generate the effect for all lines which are shown at the same time
+/// @param[in,out] scene Gets everything which has to be drawn besides the effect
+FxEngine::Result RunTogether(FxEngine& engine, FxScene& scene) {
+	double start = FxLineStart(scene.lines[0]), end = FxLineEnd(scene.lines[0]);
+	auto visible = [&](std::string const& line) { return FxLineStart(line) < end && FxLineEnd(line) > start; };
+	auto arrangement = ArrangeFx(engine, scene.styles, scene.events, scene.options);
+
+	for (size_t i = 0; i < scene.events.size(); ++i) {
+		AssDialogue line(scene.events[i]);
+		if (line.Effect.get() != "plain" || !visible(scene.events[i])) continue;
+		for (auto const& place : arrangement.plain)
+			if (place.line == i) line.Margin = {place.margin[0], place.margin[1], place.margin[2]};
+		line.Effect = "";
+		scene.others.push_back(line.GetEntryData());
+	}
+
+	std::vector<std::vector<FxPart>> groups;
+	for (auto& part : arrangement.parts) {
+		if (!visible(part.event)) continue;
+		auto it = std::find_if(groups.begin(), groups.end(), [&](std::vector<FxPart> const& g) { return g.front().SameStyle(part); });
+		if (it == groups.end()) it = groups.insert(it, std::vector<FxPart>());
+		it->push_back(std::move(part));
+	}
+
+	FxEngine::Result ret;
+	ret.ok = true;
+	scene.lines.clear();
+	for (size_t n = 0; n < groups.size(); ++n) {
+		auto style = groups[n].front().style;
+		if (auto const& look = groups[n].front().look; !look.empty()) {
+			style = "fx preview " + std::to_string(n);
+			scene.styles.push_back(RenameStyle(look, style));
+		}
+		std::vector<std::string> lines;
+		for (auto const& part : groups[n]) lines.push_back(FxSourceLine(AssDialogue(part.event), style));
+		auto result = engine.Run(scene.styles, scene.rows, style, lines, scene.options);
+		if (!result.ok || result.cancelled) return result;
+		ret.lines.insert(ret.lines.end(), result.lines.begin(), result.lines.end());
+		scene.lines.insert(scene.lines.end(), lines.begin(), lines.end());
+	}
+	return ret;
 }
 }
 
@@ -116,7 +162,9 @@ void FxWorker::Do(Job const& job, int gen) {
 		});
 	};
 
-	auto result = std::make_shared<FxEngine::Result>(engine->Run(job.scene.styles, job.scene.rows, job.scene.style, job.scene.lines, job.scene.options));
+	auto scene = job.scene;
+	auto result = std::make_shared<FxEngine::Result>(scene.events.empty() || scene.lines.empty()
+		? engine->Run(scene.styles, scene.rows, scene.style, scene.lines, scene.options) : RunTogether(*engine, scene));
 	if (!valid()) return;
 
 	double start = job.shot.start, end = job.shot.end;
@@ -128,7 +176,7 @@ void FxWorker::Do(Job const& job, int gen) {
 		}
 		// Some effects have a few particles which last much longer
 		double first = 1e9, last = 0;
-		for (auto const& line : job.scene.lines) {
+		for (auto const& line : scene.lines) {
 			first = std::min(first, FxLineStart(line));
 			last = std::max(last, FxLineEnd(line));
 		}
@@ -144,7 +192,7 @@ void FxWorker::Do(Job const& job, int gen) {
 	std::unique_ptr<SubtitlesProvider> provider;
 	try {
 		provider = SubtitlesProviderFactory::GetProvider(nullptr);
-		provider->LoadText(job.scene.ToAss(result->lines));
+		provider->LoadText(scene.ToAss(result->lines));
 	}
 	catch (...) { return; }
 

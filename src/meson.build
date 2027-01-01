@@ -96,6 +96,7 @@ aegisub_src = files(
     'font_file_lister.cpp',
     'frame_main.cpp',
     'fx_apply.cpp',
+    'fx_arrange.cpp',
     'fx_engine.cpp',
     'fx_gallery.cpp',
     'fx_images.cpp',

@@ -52,10 +52,12 @@ function ipairs(t)
 end
 
 include "../autoload/kara-templater.lua"
+include "../autoload/keep-positions.lua"
 
 -- The nth random number of a row only depends on the seed and on what the row
 -- looks like without its numbers and colours. That way neither adding another
 -- effect nor adjusting one shuffles everything.
+-- Every row carries the seed of its style: "key:seed".
 local current, calls = "", {}
 local bit = require "bit"
 local function hash(s)
@@ -76,7 +78,7 @@ local function mix(h)
 end
 math.random = function(a, b)
 	calls[current] = (calls[current] or 0) + 1
-	local h = mix((mix(hash(current .. ":" .. seed)) + calls[current]) % 4294967296)
+	local h = mix((mix(hash(current ~= "" and current or ":" .. seed)) + calls[current]) % 4294967296)
 	local r = h / 4294967296
 	if not a then return r end
 	if not b then a, b = 1, a end
@@ -126,7 +128,7 @@ local function parse(text)
 		{class = "info", section = "[Script Info]", key = "PlayResX", value = tostring(resx)},
 		{class = "info", section = "[Script Info]", key = "PlayResY", value = tostring(resy)},
 	}
-	local seen, source = {}, 0
+	local seen, seeds, source = {}, {}, 0
 	for line in text:gmatch("[^\n]+") do
 		local key, value = line:match("^(%a+):%s?(.*)$")
 		if key == "Style" then
@@ -137,15 +139,17 @@ local function parse(text)
 				italic = f[9] ~= "0", underline = f[10] ~= "0", strikeout = f[11] ~= "0", scale_x = n(f[12]),
 				scale_y = n(f[13]), spacing = n(f[14]), angle = n(f[15]), borderstyle = n(f[16]), outline = n(f[17]),
 				shadow = n(f[18]), align = n(f[19]), margin_l = n(f[20]), margin_r = n(f[21]), margin_t = n(f[22]),
-				margin_b = n(f[22]), encoding = n(f[23])}
+				margin_b = n(f[22]), encoding = n(f[23]), fields = f}
 		elseif key == "Dialogue" or key == "Comment" then
 			local f, rest = {}, value
 			for i = 1, 9 do f[i], rest = rest:match("^(.-),(.*)$") end
 			local kind = key == "Comment" and f[9]:lower():match("^%s*(%a+)")
 			if kind == "template" or kind == "code" then
 				-- Written into files by the studio
-				seed = tonumber(rest:match("^%s*fxseed%s*=%s*(%d+)%s*$")) or seed
-				rest = rest .. "\1" .. row_key(f[9], rest, seen) .. "\1"
+				local own = tonumber(rest:match("^%s*fxseed%s*=%s*(%d+)%s*$"))
+				if own then seeds[f[4]], seed = own, own end
+				seen[f[4]] = seen[f[4]] or {}
+				rest = rest .. "\1" .. row_key(f[9], rest, seen[f[4]]) .. ":" .. (seeds[f[4]] or seed) .. "\1"
 			else
 				source = source + 1
 			end
@@ -203,4 +207,39 @@ function fx_run(text, new_seed, w, h, frame_rate)
 		end
 	end
 	return table.concat(out, "\n"), table.concat(used, " ")
+end
+
+-- Find out where lines are shown, see keep-positions.lua. Their effect field
+-- is the role they have. Returns one line of text for every change.
+function fx_arrange(text, w, h)
+	log, resx, resy = {}, w, h
+	local lines, styles = {}, {}
+	for _, line in rawipairs(parse(text)) do
+		if line.class == "style" then
+			styles[line.name] = line
+			styles[1] = styles[1] or line
+		elseif line.class == "dialogue" then
+			line.role = line.effect
+			lines[#lines + 1] = line
+		end
+	end
+	if not styles[1] then return "" end
+
+	local function flag(x) return x and "-1" or "0" end
+	local out = {}
+	for _, change in rawipairs(arrange_lines(lines, styles, w, h)) do
+		local look, style = change.look, ""
+		if look then
+			local f = clone(look.fields)
+			f[1], f[2], f[3] = change.style, look.fontname, ("%g"):format(look.fontsize)
+			for i = 1, 4 do f[3 + i] = look["color" .. i]:gsub("&$", "") end
+			f[8], f[9], f[10], f[11] = flag(look.bold), flag(look.italic), flag(look.underline), flag(look.strikeout)
+			f[12], f[13], f[14] = ("%g"):format(look.scale_x), ("%g"):format(look.scale_y), ("%g"):format(look.spacing)
+			f[17], f[18], f[19] = ("%g"):format(look.outline), ("%g"):format(look.shadow), ("%d"):format(look.align)
+			style = "Style: " .. table.concat(f, ",", 1, 23)
+		end
+		out[#out + 1] = ("%d %d %d %d %d %d\t%s\t%s\t%s"):format(change.line, change.part, change.parts, change.margin_l,
+			change.margin_r, change.margin_v, change.style, style, change.text)
+	end
+	return table.concat(out, "\n")
 end

@@ -122,12 +122,14 @@ wxString ParamName(FxParam const& param) {
 FxScene MakePreviewScene(agi::Context *c, FxItem const *item) {
 	auto scene = MakeFxScene(c);
 	AssDialogue *line = nullptr;
-	for (auto candidate : GetFxLines(c))
+	auto chosen = GetFxLines(c);
+	for (auto candidate : chosen)
 		if (!candidate->GetStrippedText().empty() && candidate->End > candidate->Start) { line = candidate; break; }
 	if (line) {
 		scene.style = line->Style;
 		if (!c->ass->GetStyle(scene.style) && !c->ass->Styles.empty()) scene.style = c->ass->Styles.front().name;
 		scene.lines.push_back(FxSourceLine(*line, scene.style));
+		scene.events = GetFxEvents(c, chosen);
 		return scene;
 	}
 	auto sample = fx_strip::MakeScene(item ? *item : FxItem{});
@@ -167,9 +169,14 @@ void SetPicture(agi::Context *c, FxScene const& scene, FxShot& shot, wxSize size
 			AssStyle candidate(text);
 			if (candidate.name == scene.style) style = candidate;
 		}
-		double width = scene.options.width, height = scene.options.height, units = 0;
-		for (unsigned char ch : line.GetStrippedText())
-			units += ch < 0x80 ? .5 : ch >= 0xC0 ? 1 : 0;
+		double width = scene.options.width, height = scene.options.height, units = 0, row = 0;
+		auto stripped = line.GetStrippedText();
+		for (size_t i = 0; i < stripped.size(); ++i) {
+			unsigned char ch = stripped[i];
+			if (!stripped.compare(i, 2, "\\N")) { row = 0; ++i; continue; }
+			row += ch < 0x80 ? .5 : ch >= 0xC0 ? 1 : 0;
+			units = std::max(units, row);
+		}
 		double length = units * (style.fontsize * style.scalex / 100 + style.spacing);
 		zoom = std::clamp(std::min(width / (length + 3 * style.fontsize), height / (style.fontsize * 4)), 1., 3.);
 
@@ -178,6 +185,10 @@ void SetPicture(agi::Context *c, FxScene const& scene, FxShot& shot, wxSize size
 		x = align % 3 == 1 ? margin(0) + length / 2 : align % 3 == 0 ? width - margin(1) - length / 2 : width / 2 + (margin(0) - margin(1)) / 2.;
 		y = align <= 3 ? height - margin(2) - style.fontsize / 2 : align >= 7 ? margin(2) + style.fontsize / 2 : height / 2;
 		auto text = line.Text.get();
+		if (auto at = text.find("\\an"); at != text.npos && at + 3 < text.size() && text[at + 3] >= '1' && text[at + 3] <= '9') {
+			align = text[at + 3] - '0';
+			y = align <= 3 ? height - margin(2) - style.fontsize / 2 : align >= 7 ? margin(2) + style.fontsize / 2 : height / 2;
+		}
 		for (auto name : {"\\pos(", "\\move("}) {
 			double px, py;
 			auto at = text.find(name);

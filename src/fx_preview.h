@@ -37,6 +37,10 @@ struct FxScene {
 	std::vector<FxRow> rows;
 	std::vector<std::string> lines;  ///< Lines to use the rows on
 	std::vector<std::string> others; ///< Lines which are shown as they are
+	/// Everything in the file with its role, see FxEngine::Arrange. If there is
+	/// something, all lines which are shown together with the first one of
+	/// lines are used instead of lines and others.
+	std::vector<std::string> events;
 	FxEngine::Options options;
 
 	/// Get the finished subtitles

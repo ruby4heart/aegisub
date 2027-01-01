@@ -62,6 +62,16 @@ public:
 		std::vector<size_t> used; ///< Which of the lines that aren't rows had a template, starting at 0
 	};
 
+	/// Where a line is shown, if its style and margins don't say that
+	struct Place {
+		size_t line;       ///< Number of the event in the script, starting at 0
+		int part, parts;   ///< Lines with several rows become several lines
+		int margin[3];     ///< Left, right, vertical
+		std::string style; ///< Name of the style
+		std::string look;  ///< Style line if the tags of the line need another style
+		std::string text;
+	};
+
 	FxEngine();
 	~FxEngine();
 	FxEngine(FxEngine const&) = delete;
@@ -78,6 +88,12 @@ public:
 	/// Run all templates of a file
 	/// @param script Style and event lines in ASS format
 	Result RunScript(std::string const& script, Options const& options);
+
+	/// Find out where lines are shown. Only returns what has to be changed.
+	/// @param script Style and event lines in ASS format. The effect field of
+	///               the events is "effect" for lines which get one, "fixed" for
+	///               those which have one and "plain" for the others.
+	std::vector<Place> Arrange(std::string const& script, Options const& options);
 
 	/// Make a running Run return as soon as possible. Can be called from any
 	/// thread, stays in effect until Resume is called.

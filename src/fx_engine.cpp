@@ -20,11 +20,13 @@
 #include "auto4_base.h"
 #include "options.h"
 
+#include <algorithm>
 #include <libaegisub/ass/karaoke.h>
 #include <libaegisub/ass/time.h>
 #include <libaegisub/dispatch.h>
 #include <libaegisub/format.h>
 #include <libaegisub/fs.h>
+#include <libaegisub/log.h>
 #include <libaegisub/lua/modules.h>
 #include <libaegisub/lua/script_reader.h>
 #include <libaegisub/lua/utils.h>
@@ -153,7 +155,19 @@ int Include(lua_State *L) {
 }
 
 std::string FxRow::ToAss(std::string const& style) const {
-	return agi::format("Comment: %d,0:00:00.00,0:00:00.00,%s,,0,0,0,%s,%s", layer, style, effect, text);
+	// The row is for this style, so it mustn't be used for the other language
+	// of bilingual subtitles just because it was written for all styles
+	std::string words, last;
+	for (size_t at = 0; at < effect.size();) {
+		size_t end = std::min(effect.find(' ', at), effect.size());
+		auto word = effect.substr(at, end - at);
+		if (!word.empty()) {
+			if (word != "all" || last == "fxgroup") (words += words.empty() ? "" : " ") += word;
+			last = std::move(word);
+		}
+		at = end + 1;
+	}
+	return agi::format("Comment: %d,0:00:00.00,0:00:00.00,%s,,0,0,0,%s,%s", layer, style, words, text);
 }
 
 FxEngine::FxEngine() {
@@ -239,4 +253,33 @@ FxEngine::Result FxEngine::RunScript(std::string const& script, Options const& o
 	lua_gc(L, LUA_GCSTEP, 200);
 	result.cancelled = IsCancelled();
 	return result;
+}
+
+std::vector<FxEngine::Place> FxEngine::Arrange(std::string const& script, Options const& options) {
+	std::vector<Place> ret;
+	if (!load_error.empty()) return ret;
+
+	lua_getglobal(L, "fx_arrange");
+	push_value(L, script);
+	push_value(L, options.width);
+	push_value(L, options.height);
+	if (!lua_pcall(L, 3, 1, 0)) {
+		std::istringstream lines(get_string_or_default(L, 1));
+		for (std::string line; std::getline(lines, line); ) {
+			Place place;
+			std::istringstream fields(line);
+			fields >> place.line >> place.part >> place.parts >> place.margin[0] >> place.margin[1] >> place.margin[2];
+			fields.ignore(1);
+			std::getline(fields, place.style, '\t');
+			std::getline(fields, place.look, '\t');
+			std::getline(fields, place.text);
+			if (!place.line) continue;
+			--place.line;
+			ret.push_back(std::move(place));
+		}
+	}
+	else
+		LOG_E("fx/arrange") << get_string_or_default(L, 1);
+	lua_settop(L, 0);
+	return ret;
 }

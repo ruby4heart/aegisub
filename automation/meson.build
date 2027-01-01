@@ -6,6 +6,7 @@ install_data(
     'autoload/cleantags-autoload.lua',
     'autoload/karaoke-auto-leadin.lua',
     'autoload/kara-templater.lua',
+    'autoload/keep-positions.lua',
     'autoload/macro-1-edgeblur.lua',
     'autoload/macro-2-mkfullwitdh.lua',
     'autoload/select-overlaps.moon',

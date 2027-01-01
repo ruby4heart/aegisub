@@ -38,6 +38,12 @@ struct FxApplyResult {
 /// ones nor templates
 std::vector<AssDialogue *> GetFxLines(agi::Context *c);
 
+/// All lines which could have an effect, in ASS format and with their role for
+/// FxEngine::Arrange
+/// @param lines Lines which are going to have one
+/// @param[out] all The same lines as they are in the file
+std::vector<std::string> GetFxEvents(agi::Context *c, std::vector<AssDialogue *> const& lines, std::vector<AssDialogue *> *all = nullptr);
+
 /// Everything about the open file which is needed to preview effects
 FxScene MakeFxScene(agi::Context *c);
 

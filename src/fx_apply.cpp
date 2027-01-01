@@ -19,6 +19,7 @@
 #include "ass_style.h"
 #include "compat.h"
 #include "dialog_progress.h"
+#include "fx_arrange.h"
 #include "include/aegisub/context.h"
 #include "karaoke_split.h"
 #include "project.h"
@@ -50,26 +51,35 @@ bool IsRow(AssDialogue const& line) {
 	return word == "template" || word == "code";
 }
 
+/// Is the row used for lines of other styles as well?
+bool IsShared(AssDialogue const& row) {
+	auto effect = " " + boost::to_lower_copy(row.Effect.get()) + " ";
+	return effect.find(" once ") != effect.npos || effect.find(" all ") != effect.npos;
+}
+
 bool IsGenerated(AssDialogue const& line) { return line.Effect.get() == "fx"; }
 bool IsKaraokeSource(AssDialogue const& line) { return line.Comment && FirstWord(line.Effect) == "karaoke"; }
 bool IsUsable(AssDialogue const& line) {
 	return !IsRow(line) && !IsGenerated(line) && line.Actor.get() != "fx mask" && (!line.Comment || IsKaraokeSource(line));
 }
 
-/// Run the engine with a window that allows to cancel it
-FxEngine::Result RunEngine(std::string const& script, FxEngine::Options const& options, wxWindow *parent) {
-	FxEngine::Result result;
+/// Use the engine with a window that allows to cancel it
+/// @return false if it was cancelled
+bool WithEngine(wxWindow *parent, std::function<void (FxEngine&)> const& work) {
 	DialogProgress progress(parent, _("Generating effects"));
-	auto work = [&](agi::ProgressSink *ps) {
-		ps->SetTitle(from_wx(_("Generating effects")));
-		ps->SetIndeterminate();
-		FxEngine engine;
-		engine.is_cancelled = [=] { return ps->IsCancelled(); };
-		result = engine.RunScript(script, options);
-	};
-	try { progress.Run(work); }
-	catch (agi::UserCancelException const&) { result.cancelled = true; }
-	return result;
+	bool cancelled = false;
+	try {
+		progress.Run([&](agi::ProgressSink *ps) {
+			ps->SetTitle(from_wx(_("Generating effects")));
+			ps->SetIndeterminate();
+			FxEngine engine;
+			engine.is_cancelled = [=] { return ps->IsCancelled(); };
+			work(engine);
+			cancelled = ps->IsCancelled();
+		});
+	}
+	catch (agi::UserCancelException const&) { cancelled = true; }
+	return !cancelled;
 }
 
 FxEngine::Options FileOptions(agi::Context *c) {
@@ -86,6 +96,27 @@ std::string RowLine(AssDialogue const& row) {
 	return copy.GetEntryData();
 }
 
+/// The line with its role for FxEngine::Arrange
+std::string RoleLine(AssDialogue const& line, const char *role) {
+	AssDialogue copy(static_cast<AssDialogueBase const&>(line));
+	copy.Comment = false;
+	copy.Effect = role;
+	return copy.GetEntryData();
+}
+
+void SetMargins(AssDialogue& line, FxEngine::Place const& place) {
+	line.Margin = {place.margin[0], place.margin[1], place.margin[2]};
+}
+
+/// Name for a copy of a style, like "Default FX2"
+std::string CopyName(std::string base, std::function<bool (std::string const&)> const& used) {
+	if (auto pos = base.rfind(" FX"); pos != base.npos && pos + 3 < base.size() && base.find_first_not_of("0123456789", pos + 3) == base.npos) base.resize(pos);
+	for (int n = 1;; ++n) {
+		auto name = agi::format("%s FX%d", base, n);
+		if (!used(name)) return name;
+	}
+}
+
 size_t AddGenerated(agi::Context *c, std::vector<std::string> const& lines) {
 	for (auto const& line : lines) {
 		auto diag = new AssDialogue(line);
@@ -99,6 +130,17 @@ std::vector<AssDialogue *> GetFxLines(agi::Context *c) {
 	std::vector<AssDialogue *> ret;
 	for (auto line : c->selectionController->GetSortedSelection())
 		if (IsUsable(*line)) ret.push_back(line);
+	return ret;
+}
+
+std::vector<std::string> GetFxEvents(agi::Context *c, std::vector<AssDialogue *> const& lines, std::vector<AssDialogue *> *all) {
+	std::set<AssDialogue const*> chosen(lines.begin(), lines.end());
+	std::vector<std::string> ret;
+	for (auto& line : c->ass->Events) {
+		if (!IsUsable(line)) continue;
+		ret.push_back(RoleLine(line, chosen.count(&line) ? "effect" : line.Comment ? "fixed" : "plain"));
+		if (all) all->push_back(&line);
+	}
 	return ret;
 }
 
@@ -127,83 +169,111 @@ std::string FxSourceLine(AssDialogue const& line, std::string const& style) {
 
 FxApplyResult ApplyFx(agi::Context *c, std::vector<AssDialogue *> const& lines, std::vector<FxRow> const& rows, int seed, wxWindow *parent) {
 	FxApplyResult ret;
-	std::map<std::string, std::vector<AssDialogue *>> groups;
 	std::set<AssDialogue const*> chosen(lines.begin(), lines.end());
-	for (auto line : lines) groups[line->Style].push_back(line);
 
 	auto options = FileOptions(c);
 	options.seed = seed;
 
 	struct Target {
-		std::string style;     ///< Style to use the rows on
-		std::string old_style;
-		bool replace;          ///< Delete the effect which the style already has
-		std::vector<AssDialogue *> lines;
+		std::string style;      ///< Style to use the rows on
+		std::string definition; ///< Style line
+		bool replace;           ///< Delete the effect which the style already has
+		std::vector<FxPart> parts;
 		std::vector<std::string> generated;
 	};
 	std::vector<Target> targets;
 
+	std::vector<std::string> styles;
+	for (auto const& style : c->ass->Styles) styles.push_back(style.GetEntryData());
+	if (styles.empty()) styles.push_back(AssStyle().GetEntryData());
+	std::vector<AssDialogue *> all;
+	auto events = GetFxEvents(c, lines, &all);
+
 	// Templates are used for all lines with their style, so the lines need a
 	// style of their own if there are others
-	for (auto& [name, members] : groups) {
-		Target target{name, name, true, members, {}};
-		bool alone = true;
+	auto prepare = [&](Target& target) {
+		auto const& part = target.parts.front();
+		target.style = part.style;
+		target.replace = part.look.empty();
 		for (auto const& line : c->ass->Events) {
-			if (line.Style.get() != name || chosen.count(&line)) continue;
-			if (IsUsable(line) || (IsRow(line) && line.Actor.get() != marker)) alone = false;
+			if (line.Style.get() != part.style || chosen.count(&line)) continue;
+			if (IsUsable(line) || (IsRow(line) && line.Actor.get() != marker)) target.replace = false;
 		}
-		AssStyle *style = c->ass->GetStyle(name);
-		if (!style && !c->ass->Styles.empty()) style = &c->ass->Styles.front();
-		if (!alone) {
-			target.replace = false;
-			std::string base = name;
-			if (auto pos = base.rfind(" FX"); pos != base.npos && pos + 3 < base.size() && base.find_first_not_of("0123456789", pos + 3) == base.npos) base.resize(pos);
-			for (int n = 1;; ++n) {
-				target.style = agi::format("%s FX%d", base, n);
-				bool used = c->ass->GetStyle(target.style) != nullptr;
-				for (auto const& other : targets) used = used || other.style == target.style;
-				if (!used) break;
+		target.definition = part.look;
+		if (target.definition.empty()) {
+			auto style = c->ass->GetStyle(part.style);
+			target.definition = style ? style->GetEntryData() : styles.front();
+		}
+		if (!target.replace) {
+			target.style = CopyName(part.style, [&](std::string const& name) {
+				return c->ass->GetStyle(name) || std::any_of(targets.begin(), targets.end(), [&](Target const& t) { return &t != &target && t.style == name; });
+			});
+		}
+		target.definition = RenameStyle(target.definition, target.style);
+	};
+
+	FxArrangement arrangement;
+	bool finished = WithEngine(parent, [&](FxEngine& engine) {
+		// The lines stay where they are now, even if another one is shown at
+		// the same time
+		arrangement = ArrangeFx(engine, styles, events, options);
+		for (auto& part : arrangement.parts) {
+			auto it = std::find_if(targets.begin(), targets.end(), [&](Target const& t) { return t.parts.front().SameStyle(part); });
+			if (it == targets.end()) it = targets.insert(it, Target{});
+			it->parts.push_back(part);
+		}
+		for (auto& target : targets) prepare(target);
+		for (auto& target : targets) {
+			for (auto& part : target.parts) part.event = FxSourceLine(AssDialogue(part.event), target.style);
+			std::vector<std::string> source;
+			for (auto const& row : rows) source.push_back(row.ToAss(target.style));
+			for (auto const& part : target.parts) source.push_back(part.event);
+			auto result = engine.RunScript(JoinScript({target.definition}, source), options);
+			if (!result.ok || result.cancelled) {
+				ret.error = result.error;
+				ret.cancelled = result.cancelled;
+				return;
 			}
+			target.generated = std::move(result.lines);
 		}
-
-		std::string script;
-		if (style) {
-			AssStyle copy(*style);
-			copy.name = target.style;
-			copy.UpdateData();
-			(script += copy.GetEntryData()) += '\n';
-		}
-		for (auto const& row : rows) (script += row.ToAss(target.style)) += '\n';
-		for (auto line : members) (script += FxSourceLine(*line, target.style)) += '\n';
-
-		auto result = RunEngine(script, options, parent);
-		if (!result.ok || result.cancelled) {
-			ret.error = result.error;
-			ret.cancelled = result.cancelled;
-			return ret;
-		}
-		target.generated = std::move(result.lines);
-		targets.push_back(std::move(target));
-	}
+		ret.ok = !targets.empty();
+	});
+	if (!finished) ret.ok = false, ret.cancelled = true;
+	if (!ret.ok) return ret;
 
 	// Nothing can go wrong from here on, so start to change the file
-	std::map<AssDialogue *, AssDialogue *> old_place;
-	for (auto& target : targets) {
-		if (target.style != target.old_style) {
-			AssStyle *style = c->ass->GetStyle(target.old_style);
-			if (!style && !c->ass->Styles.empty()) style = &c->ass->Styles.front();
-			auto copy = style ? new AssStyle(*style) : new AssStyle;
-			copy->name = target.style;
-			copy->UpdateData();
-			c->ass->Styles.push_back(*copy);
+	for (auto const& place : arrangement.plain) SetMargins(*all[place.line], place);
+
+	// Lines with several rows need more than one line from now on
+	std::vector<AssDialogue *> sources;
+	std::map<size_t, AssDialogue *> last;
+	for (auto const& part : arrangement.parts) {
+		auto line = all[part.line];
+		if (auto it = last.find(part.line); it != last.end()) {
+			auto copy = new AssDialogue(*line);
+			c->ass->Events.insert(std::next(c->ass->Events.iterator_to(*it->second)), *copy);
+			line = copy;
+			chosen.insert(line);
 		}
-		else if (target.replace) {
+		last[part.line] = line;
+		sources.push_back(line);
+	}
+
+	for (auto& target : targets) {
+		if (!target.replace) c->ass->Styles.push_back(*new AssStyle(target.definition));
+		else if (auto style = c->ass->GetStyle(target.style); !style)
+			c->ass->Styles.push_back(*new AssStyle(target.definition));
+		else {
 			c->ass->Events.remove_and_dispose_if([&](AssDialogue const& line) {
 				return line.Style.get() == target.style && !chosen.count(&line) && (IsGenerated(line) || (IsRow(line) && line.Actor.get() == marker));
 			}, [](AssDialogue *line) { delete line; });
 		}
 
-		auto place = c->ass->Events.iterator_to(*target.lines.front());
+		std::vector<AssDialogue *> members;
+		for (size_t i = 0; i < sources.size(); ++i)
+			if (target.parts.front().SameStyle(arrangement.parts[i])) members.push_back(sources[i]);
+
+		auto place = c->ass->Events.iterator_to(*members.front());
 		auto insert = [&](FxRow const& row) {
 			auto line = new AssDialogue(row.ToAss(target.style));
 			line->Actor = marker;
@@ -216,73 +286,210 @@ FxApplyResult ApplyFx(agi::Context *c, std::vector<AssDialogue *> const& lines, 
 		insert(seed_row);
 		for (auto const& row : rows) insert(row);
 
-		for (auto line : target.lines) {
-			AssDialogue source(FxSourceLine(*line, target.style));
-			line->Text = source.Text;
-			line->Style = target.style;
-			line->Comment = true;
-			line->Effect = "karaoke";
+		for (size_t i = 0; i < members.size(); ++i) {
+			AssDialogue source(target.parts[i].event);
+			members[i]->Text = source.Text;
+			members[i]->Margin = source.Margin;
+			members[i]->Style = target.style;
+			members[i]->Comment = true;
+			members[i]->Effect = "karaoke";
 		}
 	}
 	for (auto& target : targets) {
 		ret.generated += AddGenerated(c, target.generated);
-		ret.source_lines += target.lines.size();
+		ret.source_lines += target.parts.size();
 	}
 
-	Selection selection(lines.begin(), lines.end());
+	auto active = sources.front();
+	Selection selection(sources.begin(), sources.end());
 	c->ass->Commit(_("apply effect"), AssFile::COMMIT_STYLES | AssFile::COMMIT_DIAG_ADDREM | AssFile::COMMIT_DIAG_FULL);
-	c->selectionController->SetSelectionAndActive(std::move(selection), lines.front());
-	ret.ok = true;
+	c->selectionController->SetSelectionAndActive(std::move(selection), active);
 	return ret;
 }
 
 FxApplyResult RegenerateFx(agi::Context *c, wxWindow *parent) {
 	FxApplyResult ret;
-	std::string script;
-	for (auto const& style : c->ass->Styles) (script += style.GetEntryData()) += '\n';
+	std::vector<std::string> styles;
+	for (auto const& style : c->ass->Styles) styles.push_back(style.GetEntryData());
+
 	bool any = false;
-	std::vector<AssDialogue *> lines;
-	for (auto& line : c->ass->Events) {
-		if (IsRow(line)) {
-			(script += RowLine(line)) += '\n';
-			any = true;
-		}
-		else if (IsUsable(line)) {
-			AssDialogue copy(static_cast<AssDialogueBase const&>(line));
-			copy.Comment = false;
-			(script += copy.GetEntryData()) += '\n';
-			lines.push_back(&line);
-		}
+	std::set<std::string> own;
+	for (auto const& line : c->ass->Events) {
+		any = any || IsRow(line);
+		if (IsRow(line) && line.Actor.get() == marker) own.insert(line.Style);
 	}
 	if (!any) {
 		ret.error = from_wx(_("There are no templates in this file."));
 		return ret;
 	}
 
-	auto result = RunEngine(script, FileOptions(c), parent);
-	ret.error = result.error;
-	ret.cancelled = result.cancelled;
-	if (!result.ok || result.cancelled) return ret;
+	// Lines with an effect from the studio may not cover each other. Other
+	// templates may have been written for the margins as they are.
+	std::vector<AssDialogue *> mine, lines;
+	for (auto& line : c->ass->Events)
+		if (IsUsable(line) && own.count(line.Style) && (IsKaraokeSource(line) || HasKaraoke(line.Text))) mine.push_back(&line);
+	auto events = GetFxEvents(c, mine, &lines);
+
+	// Rows of a line which look different from its style need one of their own,
+	// with the same templates
+	struct StyleCopy {
+		std::string from;       ///< Style of the line, which has the templates
+		std::string base, look; ///< See FxEngine::Place
+		std::string name;
+		std::string definition;
+	};
+	std::vector<StyleCopy> copies;
+	// Hand-written rows for all styles don't need a copy
+	auto has_row = [](std::string const& style, AssDialogue const& row) {
+		return row.Style.get() == style && (row.Actor.get() == marker || !IsShared(row));
+	};
+
+	// Effects from the studio don't know of each other, and may use the same
+	// names for different things. So every style with one gets its own run.
+	struct Run {
+		std::string style; ///< Empty for all styles without an effect from the studio
+		std::vector<std::string> script;
+		std::vector<size_t> parts; ///< Numbers of its lines
+		FxEngine::Result result;
+	};
+	std::vector<Run> runs;
+	auto find_style = [&](FxEngine::Place const& place) {
+		auto const& from = lines[place.line]->Style.get();
+		if (place.look.empty() && place.style == from) return from;
+		for (auto const& copy : copies)
+			if (copy.from == from && copy.base == place.style && copy.look == place.look) return copy.name;
+		StyleCopy copy{from, place.style, place.look, "", place.look};
+		copy.name = CopyName(place.style, [&](std::string const& name) {
+			return c->ass->GetStyle(name) || std::any_of(copies.begin(), copies.end(), [&](StyleCopy const& other) { return other.name == name; });
+		});
+		if (copy.definition.empty())
+			if (auto style = c->ass->GetStyle(place.style)) copy.definition = style->GetEntryData();
+		copy.definition = RenameStyle(copy.definition, copy.name);
+		styles.push_back(copy.definition);
+		copies.push_back(copy);
+		return copy.name;
+	};
+
+	std::vector<FxEngine::Place> places;
+	std::vector<size_t> numbers; ///< Line which every part comes from
+	bool finished = WithEngine(parent, [&](FxEngine& engine) {
+		auto options = FileOptions(c);
+		places = engine.Arrange(JoinScript(styles, events), options);
+		for (auto& place : places) place.style = find_style(place);
+
+		std::vector<AssDialogue> parts;
+		auto place = places.begin();
+		for (size_t n = 0; n < lines.size(); ++n) {
+			AssDialogue part(static_cast<AssDialogueBase const&>(*lines[n]));
+			part.Comment = false;
+			auto add = [&] {
+				std::string style = part.Style;
+				if (!own.count(style) && std::none_of(copies.begin(), copies.end(), [&](StyleCopy const& copy) { return copy.name == style; })) style.clear();
+				auto run = std::find_if(runs.begin(), runs.end(), [&](Run const& r) { return r.style == style; });
+				if (run == runs.end()) run = runs.insert(run, Run{style});
+				run->parts.push_back(numbers.size());
+				numbers.push_back(n);
+				parts.push_back(part);
+			};
+			if (place == places.end() || place->line != n) add();
+			for (; place != places.end() && place->line == n; ++place) {
+				SetMargins(part, *place);
+				part.Text = place->text;
+				part.Style = place->style;
+				add();
+			}
+		}
+
+		for (auto& run : runs) {
+			auto copy = std::find_if(copies.begin(), copies.end(), [&](StyleCopy const& it) { return it.name == run.style; });
+			for (auto const& line : c->ass->Events) {
+				if (!IsRow(line)) continue;
+				bool studio = line.Actor.get() == marker;
+				if (copy != copies.end() && has_row(copy->from, line)) {
+					AssDialogue row(static_cast<AssDialogueBase const&>(line));
+					row.Style = copy->name;
+					run.script.push_back(RowLine(row));
+				}
+				else if (run.style.empty() ? !studio || FirstWord(line.Effect) == "code" && IsShared(line) : line.Style.get() == run.style || (!studio && IsShared(line)))
+					run.script.push_back(RowLine(line));
+			}
+			for (size_t n : run.parts) run.script.push_back(parts[n].GetEntryData());
+			run.result = engine.RunScript(JoinScript(styles, run.script), options);
+			if (!run.result.ok || run.result.cancelled) {
+				ret.error = run.result.error;
+				ret.cancelled = run.result.cancelled;
+				return;
+			}
+		}
+		ret.ok = true;
+	});
+	if (!finished) ret.ok = false, ret.cancelled = true;
+	if (!ret.ok) return ret;
 
 	auto active = c->selectionController->GetActiveLine();
 	c->ass->Events.remove_and_dispose_if([](AssDialogue const& line) { return IsGenerated(line); }, [&](AssDialogue *line) {
 		if (line == active) active = nullptr;
 		delete line;
 	});
+
+	for (auto const& copy : copies) {
+		c->ass->Styles.push_back(*new AssStyle(copy.definition));
+		std::vector<AssDialogue *> rows;
+		for (auto& line : c->ass->Events)
+			if (IsRow(line) && has_row(copy.from, line)) rows.push_back(&line);
+		if (rows.empty()) continue;
+		auto after = std::next(c->ass->Events.iterator_to(*rows.back()));
+		for (auto row : rows) {
+			auto line = new AssDialogue(*row);
+			line->Style = copy.name;
+			c->ass->Events.insert(after, *line);
+		}
+	}
+	for (auto const& copy : copies) {
+		// All of its lines have moved to other styles
+		if (std::any_of(runs.begin(), runs.end(), [&](Run const& run) { return run.style == copy.from; })) continue;
+		c->ass->Events.remove_and_dispose_if([&](AssDialogue const& line) {
+			return IsRow(line) && line.Actor.get() == marker && line.Style.get() == copy.from;
+		}, [&](AssDialogue *line) {
+			if (line == active) active = nullptr;
+			delete line;
+		});
+	}
+
+	// The events of the script in the file
+	std::vector<AssDialogue *> parts;
+	auto place = places.begin();
+	for (size_t i = 0; i < numbers.size(); ++i) {
+		auto line = lines[numbers[i]];
+		if (i && numbers[i - 1] == numbers[i]) {
+			auto copy = new AssDialogue(*line);
+			c->ass->Events.insert(std::next(c->ass->Events.iterator_to(*parts.back())), *copy);
+			line = copy;
+		}
+		if (place != places.end() && place->line == numbers[i]) {
+			SetMargins(*line, *place);
+			line->Text = place->text;
+			line->Style = place->style;
+			++place;
+		}
+		parts.push_back(line);
+	}
 	// Lines without a template stay normal subtitles
 	std::vector<AssDialogue *> sources;
-	for (size_t n : result.used) {
-		if (n >= lines.size()) continue;
-		lines[n]->Comment = true;
-		lines[n]->Effect = "karaoke";
-		sources.push_back(lines[n]);
+	for (auto const& run : runs) {
+		for (size_t n : run.result.used) {
+			if (n >= run.parts.size()) continue;
+			auto line = parts[run.parts[n]];
+			line->Comment = true;
+			line->Effect = "karaoke";
+			sources.push_back(line);
+		}
+		ret.generated += AddGenerated(c, run.result.lines);
 	}
-	ret.generated = AddGenerated(c, result.lines);
 	ret.source_lines = sources.size();
 	if (!active) active = sources.empty() ? &c->ass->Events.front() : sources.front();
-	c->ass->Commit(_("generate effects"), AssFile::COMMIT_DIAG_ADDREM | AssFile::COMMIT_DIAG_FULL);
+	c->ass->Commit(_("generate effects"), (copies.empty() ? 0 : AssFile::COMMIT_STYLES) | AssFile::COMMIT_DIAG_ADDREM | AssFile::COMMIT_DIAG_FULL);
 	c->selectionController->SetSelectionAndActive({active}, active);
-	ret.ok = true;
 	return ret;
 }
 

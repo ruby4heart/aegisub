@@ -8217,3 +8217,12 @@ msgstr "开始使用"
 
 msgid "Needs Windows 10 version 1903"
 msgstr "需要 Windows 10 1903 或更新"
+
+msgid "Keep positions for karaoke templates"
+msgstr "固定字幕位置（双语错开）"
+
+msgid "Write the positions of lines which are shown at the same time into their margins, so that karaoke templates don't put them on top of each other"
+msgstr "把同时出现的字幕各自的位置写进行边距，套用卡拉OK模板后就不会叠在一起"
+
+msgid "All of these lines already are where karaoke templates put them."
+msgstr "这些字幕不用调整：套用模板后也会在原来的位置。"
