@@ -197,10 +197,15 @@ Palette GetPalette(std::string const& name) { return MakePalette(ParseKind(name)
 
 bool HasDark() {
 #ifdef __WXMSW__
-	// The same conditions as in wxWidgets: Windows 10 version 1903 and a
-	// function which the system only exports by number
-	static const bool result = wxCheckOsVersion(10, 0, 18362)
-		&& GetProcAddress(LoadLibraryW(L"uxtheme.dll"), MAKEINTRESOURCEA(135));
+	// The same conditions as in wxWidgets: Windows 10 version 1903 and some
+	// functions which the system only exports by number
+	static const bool result = [] {
+		if (!wxCheckOsVersion(10, 0, 18362)) return false;
+		auto dll = LoadLibraryW(L"uxtheme.dll");
+		for (int number : {104, 132, 133, 135, 136})
+			if (!dll || !GetProcAddress(dll, MAKEINTRESOURCEA(number))) return false;
+		return true;
+	}();
 	return result;
 #else
 	return true;

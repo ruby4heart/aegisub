@@ -71,7 +71,9 @@ class Chooser final : public flat::Control {
 	}
 
 	void Paint(wxDC& dc) override {
-		auto const& p = theme::Get();
+		auto p = theme::Get();
+		// The grey of the system can be very light
+		if (!theme::IsModern()) p.dim = theme::Blend(p.text, p.panel, .4);
 		dc.SetBackground(wxBrush(p.panel));
 		dc.Clear();
 
