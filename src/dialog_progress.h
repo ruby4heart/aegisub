@@ -57,6 +57,7 @@ class DialogProgress final : public wxDialog, public agi::BackgroundRunner {
 	void OnShow(wxShowEvent&);
 	void OnCancel(wxCommandEvent &);
 	void OnIdle(wxIdleEvent&);
+	void OnKey(wxKeyEvent&);
 
 	void SetProgress(int target);
 	void ShowProgress(int value);

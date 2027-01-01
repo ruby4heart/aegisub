@@ -95,7 +95,7 @@ void SubtitlesPreview::SetText(std::string const& text) {
 void SubtitlesPreview::SetColour(agi::Color col) {
 	if (col != back_color) {
 		back_color = col;
-		vid = std::make_unique<DummyVideoProvider>(0.0, 10, bmp->GetWidth(), bmp->GetHeight(), back_color, true);
+		vid = std::make_unique<DummyVideoProvider>(0.0, 10, bmp->GetWidth(), bmp->GetHeight(), back_color, "c");
 		UpdateBitmap();
 	}
 }
@@ -130,7 +130,7 @@ void SubtitlesPreview::OnSize(wxSizeEvent &evt) {
 	int h = evt.GetSize().GetHeight();
 
 	bmp = std::make_unique<wxBitmap>(w, h, -1);
-	vid = std::make_unique<DummyVideoProvider>(0.0, 10, w, h, back_color, true);
+	vid = std::make_unique<DummyVideoProvider>(0.0, 10, w, h, back_color, "c");
 	try {
 		if (!progress)
 			progress = std::make_unique<DialogProgress>(this);

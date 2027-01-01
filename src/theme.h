@@ -53,8 +53,6 @@ namespace theme {
 
 	/// Does the system have dark controls?
 	bool HasDark();
-	/// Ask for the theme and return its name
-	std::string Choose(std::string const& current);
 	/// Switch to the colours of a theme for the moment
 	void Use(std::string const& name);
 	/// Colours of a theme which doesn't have to be the active one

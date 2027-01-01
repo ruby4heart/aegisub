@@ -29,10 +29,11 @@
 #include <libaegisub/vfr.h>
 
 #include <algorithm>
+#include <atomic>
 #include <boost/algorithm/string/case_conv.hpp>
+#include <future>
 #include <map>
 #include <set>
-#include <thread>
 #include <wx/intl.h>
 
 namespace {
@@ -59,26 +60,32 @@ bool IsShared(AssDialogue const& row) {
 
 bool IsGenerated(AssDialogue const& line) { return line.Effect.get() == "fx"; }
 bool IsKaraokeSource(AssDialogue const& line) { return line.Comment && FirstWord(line.Effect) == "karaoke"; }
-bool IsUsable(AssDialogue const& line) {
-	return !IsRow(line) && !IsGenerated(line) && line.Actor.get() != "fx mask" && (!line.Comment || IsKaraokeSource(line));
-}
+bool IsUsable(AssDialogue const& line) { return IsFxLine(line); }
 
 /// Use the engine with a window that allows to cancel it
 /// @return false if it was cancelled
 bool WithEngine(wxWindow *parent, std::function<void (FxEngine&)> const& work) {
-	DialogProgress progress(parent, _("Generating effects"));
-	bool cancelled = false;
-	try {
-		progress.Run([&](agi::ProgressSink *ps) {
-			ps->SetTitle(from_wx(_("Generating effects")));
-			ps->SetIndeterminate();
-			FxEngine engine;
-			engine.is_cancelled = [=] { return ps->IsCancelled(); };
-			work(engine);
-			cancelled = ps->IsCancelled();
-		});
+	std::atomic<bool> cancelled = false;
+	auto job = std::async(std::launch::async, [&] {
+		FxEngine engine;
+		engine.is_cancelled = [&] { return cancelled.load(); };
+		work(engine);
+	});
+	// Most effects are finished before anybody could read the window
+	using namespace std::chrono_literals;
+	if (job.wait_for(700ms) != std::future_status::ready) {
+		DialogProgress progress(parent, _("Generating effects"));
+		try {
+			progress.Run([&](agi::ProgressSink *ps) {
+				ps->SetTitle(from_wx(_("Generating effects")));
+				ps->SetIndeterminate();
+				while (job.wait_for(30ms) != std::future_status::ready)
+					if (ps->IsCancelled()) cancelled = true;
+			});
+		}
+		catch (agi::UserCancelException const&) { cancelled = true; }
 	}
-	catch (agi::UserCancelException const&) { cancelled = true; }
+	job.get();
 	return !cancelled;
 }
 
@@ -101,6 +108,7 @@ std::string RoleLine(AssDialogue const& line, const char *role) {
 	AssDialogue copy(static_cast<AssDialogueBase const&>(line));
 	copy.Comment = false;
 	copy.Effect = role;
+	copy.ExtradataIds = std::vector<uint32_t>();
 	return copy.GetEntryData();
 }
 
@@ -110,7 +118,7 @@ void SetMargins(AssDialogue& line, FxEngine::Place const& place) {
 
 /// Name for a copy of a style, like "Default FX2"
 std::string CopyName(std::string base, std::function<bool (std::string const&)> const& used) {
-	if (auto pos = base.rfind(" FX"); pos != base.npos && pos + 3 < base.size() && base.find_first_not_of("0123456789", pos + 3) == base.npos) base.resize(pos);
+	base = FxBaseStyle(base);
 	for (int n = 1;; ++n) {
 		auto name = agi::format("%s FX%d", base, n);
 		if (!used(name)) return name;
@@ -124,6 +132,19 @@ size_t AddGenerated(agi::Context *c, std::vector<std::string> const& lines) {
 	}
 	return lines.size();
 }
+}
+
+bool IsFxLine(AssDialogue const& line) {
+	return !IsRow(line) && !IsGenerated(line) && line.Actor.get() != "fx mask" && (!line.Comment || IsKaraokeSource(line));
+}
+
+bool IsFxGenerated(AssDialogue const& line) { return IsGenerated(line); }
+bool IsFxTemplate(AssDialogue const& line) { return IsRow(line); }
+bool IsStudioTemplate(AssDialogue const& line) { return IsRow(line) && line.Actor.get() == marker; }
+
+std::string FxBaseStyle(std::string const& name) {
+	auto pos = name.rfind(" FX");
+	return pos != name.npos && pos && pos + 3 < name.size() && name.find_first_not_of("0123456789", pos + 3) == name.npos ? name.substr(0, pos) : name;
 }
 
 std::vector<AssDialogue *> GetFxLines(agi::Context *c) {
@@ -160,6 +181,7 @@ std::string FxSourceLine(AssDialogue const& line, std::string const& style) {
 	copy.Comment = false;
 	copy.Effect = "";
 	copy.Style = style;
+	copy.ExtradataIds = std::vector<uint32_t>();
 	if (!HasKaraoke(copy.Text)) {
 		auto syllables = SplitSyllables(copy.Text);
 		copy.Text = MakeKaraoke(syllables, EvenDurations(syllables, copy.End - copy.Start, true));
@@ -167,7 +189,7 @@ std::string FxSourceLine(AssDialogue const& line, std::string const& style) {
 	return copy.GetEntryData();
 }
 
-FxApplyResult ApplyFx(agi::Context *c, std::vector<AssDialogue *> const& lines, std::vector<FxRow> const& rows, int seed, wxWindow *parent) {
+FxApplyResult ApplyFx(agi::Context *c, std::vector<AssDialogue *> const& lines, std::vector<FxRow> const& rows, int seed, wxWindow *parent, bool commit) {
 	FxApplyResult ret;
 	std::set<AssDialogue const*> chosen(lines.begin(), lines.end());
 
@@ -300,6 +322,7 @@ FxApplyResult ApplyFx(agi::Context *c, std::vector<AssDialogue *> const& lines, 
 		ret.source_lines += target.parts.size();
 	}
 
+	if (!commit) return ret;
 	auto active = sources.front();
 	Selection selection(sources.begin(), sources.end());
 	c->ass->Commit(_("apply effect"), AssFile::COMMIT_STYLES | AssFile::COMMIT_DIAG_ADDREM | AssFile::COMMIT_DIAG_FULL);
@@ -307,7 +330,7 @@ FxApplyResult ApplyFx(agi::Context *c, std::vector<AssDialogue *> const& lines, 
 	return ret;
 }
 
-FxApplyResult RegenerateFx(agi::Context *c, wxWindow *parent) {
+FxApplyResult RegenerateFx(agi::Context *c, wxWindow *parent, bool commit) {
 	FxApplyResult ret;
 	std::vector<std::string> styles;
 	for (auto const& style : c->ass->Styles) styles.push_back(style.GetEntryData());
@@ -382,6 +405,7 @@ FxApplyResult RegenerateFx(agi::Context *c, wxWindow *parent) {
 		for (size_t n = 0; n < lines.size(); ++n) {
 			AssDialogue part(static_cast<AssDialogueBase const&>(*lines[n]));
 			part.Comment = false;
+			part.ExtradataIds = std::vector<uint32_t>();
 			auto add = [&] {
 				std::string style = part.Style;
 				if (!own.count(style) && std::none_of(copies.begin(), copies.end(), [&](StyleCopy const& copy) { return copy.name == style; })) style.clear();
@@ -487,6 +511,7 @@ FxApplyResult RegenerateFx(agi::Context *c, wxWindow *parent) {
 		ret.generated += AddGenerated(c, run.result.lines);
 	}
 	ret.source_lines = sources.size();
+	if (!commit) return ret;
 	if (!active) active = sources.empty() ? &c->ass->Events.front() : sources.front();
 	c->ass->Commit(_("generate effects"), (copies.empty() ? 0 : AssFile::COMMIT_STYLES) | AssFile::COMMIT_DIAG_ADDREM | AssFile::COMMIT_DIAG_FULL);
 	c->selectionController->SetSelectionAndActive({active}, active);
@@ -515,11 +540,12 @@ size_t RemoveFx(agi::Context *c, bool templates) {
 	return count;
 }
 
-std::vector<FxRow> GetFileRows(agi::Context *c, std::string const& style) {
+std::vector<FxRow> GetFileRows(agi::Context *c, std::string const& style, bool only_own) {
 	std::vector<FxRow> ret;
 	for (auto const& line : c->ass->Events) {
 		if (!IsRow(line)) continue;
 		std::string effect = boost::to_lower_copy(line.Effect.get());
+		if (line.Style.get() != style && only_own) continue;
 		if (line.Style.get() != style && (" " + effect + " ").find(" all ") == std::string::npos && effect.find("once") == effect.npos) continue;
 		if (line.Text.get().compare(0, 6, "fxseed") == 0) continue;
 		FxRow row;

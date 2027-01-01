@@ -50,6 +50,7 @@ class AegisubApp : public wxApp {
 	bool OnInit() override;
 	int OnExit() override;
 	int OnRun() override;
+	int FilterEvent(wxEvent& evt) override;
 
 	void OnUnhandledException() override;
 	void OnFatalException() override;

@@ -131,6 +131,9 @@ class VideoDisplay final : public wxGLCanvas {
 	/// Whether the display can be freely resized by the user
 	bool freeSize;
 
+	/// Only shows the video, without any tools, zoom or menus
+	bool player;
+
 	/// Frame which will replace the currently visible frame on the next render
 	std::shared_ptr<VideoFrame> pending_frame;
 
@@ -150,7 +153,6 @@ class VideoDisplay final : public wxGLCanvas {
 
 	/// @brief Recompute the size of the viewport based on the current window zoom and video resolution,
 	///        then resize the client area to match the viewport
-	void FitClientSizeToVideo();
 	/// @brief Set the viewport size to @p newSize and rescale the pan values
 	///
 	/// You should call @ref PositionVideo() after this.
@@ -212,7 +214,16 @@ class VideoDisplay final : public wxGLCanvas {
 	void ZoomAndPan(double newZoomValue, Vector2D anchorPoint, wxPoint newPosition);
 
 public:
+	/// Mouse events of a display without tools
+	std::function<void (wxMouseEvent&)> on_mouse;
+	/// A display without tools shows another video or aspect ratio now
+	std::function<void ()> on_video;
+	/// Position of the video in the display in logical pixels
+	wxRect GetVideoRect() const { return wxRect(content_left / scale_factor, content_top / scale_factor, content_width / scale_factor, content_height / scale_factor); }
+
 	/// @brief Constructor
+	/// @param visualSubToolBar Null if zoomBox is null
+	/// @param zoomBox Null to only show the video, without any tools, zoom or menus
 	VideoDisplay(
 		flat::ToolBar *visualSubToolBar,
 		bool isDetached,
@@ -220,6 +231,9 @@ public:
 		wxWindow* parent,
 		agi::Context *context);
 	~VideoDisplay();
+
+	/// Resize the display or its window for the current video and zoom level
+	void FitClientSizeToVideo();
 
 	/// @brief Render the currently visible frame
 	void Render();

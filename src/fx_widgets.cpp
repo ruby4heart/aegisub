@@ -14,6 +14,7 @@
 #include "fx_widgets.h"
 
 #include "dialogs.h"
+#include "easy_colour.h"
 #include "include/aegisub/toolbar.h"
 #include "theme.h"
 #include "video_frame.h"
@@ -431,7 +432,12 @@ void Slider::Paint(wxDC& dc) {
 	double t = (value - minimum) / (maximum - minimum), n = (normal - minimum) / (maximum - minimum);
 	int knob = track.x + static_cast<int>(t * track.width), middle = track.x + static_cast<int>(n * track.width);
 	Round(dc, track, FromDIP(2), p.border);
-	Round(dc, wxRect(std::min(knob, middle), track.y, std::abs(knob - middle) + 1, track.height), FromDIP(2), p.accent);
+	// Values which can be negative grow from the middle
+	int origin = minimum < 0 ? middle : track.x;
+	Round(dc, wxRect(std::min(knob, origin), track.y, std::abs(knob - origin) + 1, track.height), FromDIP(2), p.accent);
+	// The usual value
+	int mark = FromDIP(8);
+	Round(dc, wxRect(middle - 1, height / 2 - mark / 2, std::max(2, FromDIP(2)), mark), 1, theme::Blend(p.border, p.dim, .5));
 	int r = FromDIP(hovered || pressed ? 7 : 6);
 	Round(dc, wxRect(knob - r, height / 2 - r, 2 * r, 2 * r), r, value == normal ? p.text : p.accent, p.panel);
 
@@ -442,8 +448,9 @@ void Slider::Paint(wxDC& dc) {
 
 // ---------------------------------------------------------------- Swatch
 
-Swatch::Swatch(wxWindow *parent, wxString const& label, std::string colour, std::function<void(std::string)> on_change)
+Swatch::Swatch(wxWindow *parent, wxString const& label, std::string colour, std::function<void(std::string)> on_change, bool easy)
 : Control(parent)
+, easy(easy)
 , label(label)
 , colour(std::move(colour))
 , on_change(std::move(on_change))
@@ -475,7 +482,9 @@ void Swatch::Click(wxPoint) {
 		Refresh();
 		on_change(colour);
 	};
-	GetColorFromUser(this, agi::Color(bgr & 255, bgr >> 8 & 255, bgr >> 16 & 255), false, update);
+	agi::Color current(bgr & 255, bgr >> 8 & 255, bgr >> 16 & 255);
+	if (easy) PickEasyColour(this, current, update);
+	else GetColorFromUser(this, current, false, update);
 }
 
 // --------------------------------------------------------------- ToolBar

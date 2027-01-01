@@ -71,6 +71,10 @@ FxGallery::FxGallery(wxWindow *parent)
 		if (hover >= 0) {
 			RefreshRect(CardRect(hover), false);
 			auto const& item = *items[hover];
+			if (simple) {
+				timer.Start(130);
+				return;
+			}
 			wxString tip = FxItemName(item);
 			if (!item.tags.empty()) {
 				tip += "\n";
@@ -137,12 +141,24 @@ void FxGallery::Forget(std::string const& id) {
 
 void FxGallery::Arrange() {
 	int gap = FromDIP(10), width = GetClientSize().x - gap;
-	int minimum = FromDIP(190);
+	int minimum = FromDIP(simple ? 120 : 190);
 	columns = std::max(1, width / (minimum + gap));
 	card_width = std::max(minimum, width / columns - gap);
-	card_height = FromDIP(4) + (card_width - FromDIP(8)) * fx_strip::height / fx_strip::width + FromDIP(48);
+	card_height = FromDIP(4) + (card_width - FromDIP(8)) * fx_strip::height / fx_strip::width + FromDIP(simple ? 30 : 48);
 	int rows = (static_cast<int>(items.size()) + columns - 1) / columns;
 	SetVirtualSize(GetClientSize().x, rows * (card_height + gap) + gap);
+	Refresh(false);
+}
+
+void FxGallery::Select(std::string const& id) {
+	selected = nullptr;
+	for (size_t i = 0; i < items.size(); ++i) {
+		if (items[i]->id != id) continue;
+		selected = items[i];
+		auto rect = CardRect(i);
+		if (rect.y < 0 || rect.GetBottom() > GetClientSize().y)
+			Scroll(-1, (static_cast<int>(i) / columns * (card_height + FromDIP(10))) / FromDIP(28));
+	}
 	Refresh(false);
 }
 
@@ -269,6 +285,11 @@ void FxGallery::OnPaint(wxPaintEvent&) {
 		dc.SetTextForeground(p.text);
 		wxString title = to_wx(item.title);
 		if (item.count > 1) title += wxString::Format(" %d", item.index);
+		if (simple) {
+			if (active) dc.SetTextForeground(p.accent);
+			dc.DrawLabel(wxControl::Ellipsize(title, dc, wxELLIPSIZE_END, width), wxRect(x, image.GetBottom(), width, rect.GetBottom() - image.GetBottom()), wxALIGN_CENTER);
+			continue;
+		}
 		dc.DrawText(wxControl::Ellipsize(title, dc, wxELLIPSIZE_END, width), x, y);
 		y += dc.GetCharHeight() + FromDIP(1);
 

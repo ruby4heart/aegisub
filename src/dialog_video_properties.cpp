@@ -15,6 +15,7 @@
 //
 // Aegisub Project http://www.aegisub.org/
 
+#include "ass_dialogue.h"
 #include "ass_file.h"
 #include "async_video_provider.h"
 #include "include/aegisub/context.h"
@@ -23,6 +24,7 @@
 #include "options.h"
 #include "resolution_resampler.h"
 
+#include <algorithm>
 #include <wx/choicdlg.h>
 #include <wx/dialog.h>
 #include <wx/intl.h>
@@ -517,7 +519,34 @@ bool update_layout_res(AssFile *file, const AsyncVideoProvider *new_provider, wx
 
 }
 
+/// Do what is right for nearly everybody instead of asking
+static void UpdateQuietly(AssFile *file, const AsyncVideoProvider *new_provider) {
+	auto [x, y] = new_provider->GetDisplayResolution();
+	auto set = [&](const char *name, std::string const& value) {
+		if (file->GetScriptInfo(name) == value) return false;
+		file->SetScriptInfo(name, value);
+		return true;
+	};
+	bool empty = std::all_of(file->Events.begin(), file->Events.end(), [](AssDialogue const& line) { return line.Text.get().empty(); });
+	bool changed = false;
+	if (empty || (!file->GetScriptInfoAsInt("PlayResX") && !file->GetScriptInfoAsInt("PlayResY"))) {
+		changed |= set("PlayResX", std::to_string(x));
+		changed |= set("PlayResY", std::to_string(y));
+	}
+	// Subtitles which were made for another video keep their colours
+	if (empty && new_provider->ShouldSetVideoProperties()) {
+		changed |= set("LayoutResX", std::to_string(x));
+		changed |= set("LayoutResY", std::to_string(y));
+		auto [matrix, range] = new_provider->GetRealColorSpace();
+		ycbcr::guess_colorspace(matrix, range, new_provider->GetWidth(), new_provider->GetHeight());
+		if (auto name = ycbcr::Header(matrix, range).to_best_practice().to_string()) changed |= set("YCbCr Matrix", *name);
+	}
+	if (changed) file->Commit("", AssFile::COMMIT_SCRIPTINFO);
+}
+
 void UpdateVideoProperties(AssFile *file, const AsyncVideoProvider *new_provider, wxWindow *parent) {
+	if (OPT_GET("App/Simple")->GetBool()) return UpdateQuietly(file, new_provider);
+
 	if (update_ycbcr_matrix(file, new_provider, parent))
 		file->Commit(_("change ycbcr matrix"), AssFile::COMMIT_SCRIPTINFO);
 

@@ -1,0 +1,1264 @@
+// Copyright (c) 2026, the Aegisub FX contributors
+//
+// Permission to use, copy, modify, and distribute this software for any
+// purpose with or without fee is hereby granted, provided that the above
+// copyright notice and this permission notice appear in all copies.
+//
+// THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+// WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+// MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+// ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+// WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+// ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+// OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+/// @file simple_pages.cpp
+/// @brief The four steps of the simple view
+
+#include "simple_view.h"
+
+#include "ass_dialogue.h"
+#include "ass_file.h"
+#include "ass_style.h"
+#include "async_video_provider.h"
+#include "auto4_base.h"
+#include "compat.h"
+#include "dialogs.h"
+#include "font_picker.h"
+#include "format.h"
+#include "fx_gallery.h"
+#include "fx_images.h"
+#include "fx_library.h"
+#include "fx_params.h"
+#include "include/aegisub/context.h"
+#include "libresrc/libresrc.h"
+#include "lyrics_import.h"
+#include "options.h"
+#include "project.h"
+#include "simple_widgets.h"
+#include "subs_controller.h"
+#include "theme.h"
+#include "utils.h"
+#include "video_controller.h"
+
+#include <libaegisub/fs.h>
+
+#include <algorithm>
+#include <cmath>
+#include <random>
+#include <wx/sizer.h>
+#include <wx/stc/stc.h>
+#include <wx/utils.h>
+
+namespace {
+// ---------------------------------------------------------- 1. The text
+
+class WordsPage final : public SimplePage {
+	enum { NORMAL = 0, SECOND = 1, NUMBERS = 2 };
+	wxStyledTextCtrl *text;
+	flat::Text *hint, *count;
+	flat::Button *two;
+	wxTimer timer;
+	bool bilingual = false, dirty = false, updating = false, pasted = false;
+	int merge = -1;
+	std::vector<std::pair<wxString, wxString>> shown;
+
+	static wxString Clean(wxString line) {
+		line.Replace("{", "(");
+		line.Replace("}", ")");
+		return line.Strip(wxString::both);
+	}
+
+	/// Sentence of every row, and whether it is the translation
+	std::vector<std::pair<int, bool>> Rows() const {
+		std::vector<std::pair<int, bool>> ret;
+		int n = -1;
+		bool open = false; // Could the next row be a translation?
+		for (int i = 0; i < text->GetLineCount(); ++i) {
+			bool empty = Clean(text->GetLine(i)).empty();
+			if (empty) ret.emplace_back(-1, false), open = false;
+			else if (bilingual && open) ret.emplace_back(n, true), open = false;
+			else ret.emplace_back(++n, false), open = true;
+		}
+		return ret;
+	}
+
+	std::vector<std::pair<wxString, wxString>> Parse() const {
+		std::vector<std::pair<wxString, wxString>> ret;
+		auto rows = Rows();
+		for (size_t i = 0; i < rows.size(); ++i) {
+			if (rows[i].first < 0) continue;
+			auto line = Clean(text->GetLine(i));
+			if (rows[i].second) ret.back().second = line;
+			else ret.emplace_back(line, "");
+		}
+		return ret;
+	}
+
+	std::vector<std::pair<wxString, wxString>> Wanted() const {
+		std::vector<std::pair<wxString, wxString>> ret;
+		for (auto const& s : model.Sentences()) ret.emplace_back(s.text, s.second_text);
+		return ret;
+	}
+
+	void Decorate() {
+		auto rows = Rows();
+		text->ClearDocumentStyle();
+		for (int i = 0; i < text->GetLineCount(); ++i) {
+			bool number = i < static_cast<int>(rows.size()) && rows[i].first >= 0 && !rows[i].second;
+			text->MarginSetText(i, number ? std::to_string(rows[i].first + 1) : "");
+			text->MarginSetStyle(i, NUMBERS);
+			int start = text->PositionFromLine(i);
+			text->StartStyling(start);
+			text->SetStyling(text->GetLineEndPosition(i) - start, rows[i].second ? SECOND : NORMAL);
+		}
+		hint->Show(text->GetTextLength() == 0);
+		int n = 0, seconds = 0;
+		for (auto [row, second] : rows) n = std::max(n, row + 1), seconds += second;
+		count->SetText(!n ? wxString() : bilingual ? fmt_tl("%d sentences, %d with translation", n, seconds) : fmt_tl("%d sentences", n));
+	}
+
+	void SetStyles() {
+		auto const& p = theme::Get();
+		auto font = GetFont().Scaled(1.2f);
+		text->StyleSetFont(wxSTC_STYLE_DEFAULT, font);
+		text->StyleSetForeground(wxSTC_STYLE_DEFAULT, p.text);
+		text->StyleSetBackground(wxSTC_STYLE_DEFAULT, p.window);
+		text->StyleClearAll();
+		text->StyleSetForeground(SECOND, p.dim);
+		text->StyleSetFont(NUMBERS, GetFont());
+		text->StyleSetForeground(NUMBERS, theme::Blend(p.dim, p.window, .3));
+		text->StyleSetBackground(NUMBERS, p.window);
+		text->StyleSetBackground(wxSTC_STYLE_LINENUMBER, p.window);
+		text->SetBackgroundColour(p.window);
+		text->SetCaretForeground(p.accent);
+		text->SetCaretWidth(FromDIP(2));
+		text->SetSelBackground(true, theme::Blend(p.window, p.accent, .25));
+		text->SetSelForeground(false, p.text);
+		text->SetExtraAscent(FromDIP(3));
+		text->SetExtraDescent(FromDIP(3));
+	}
+
+	void ShowModel() {
+		wxString all;
+		for (auto const& [main, second] : Wanted()) {
+			if (!all.empty()) all += "\n";
+			all += main;
+			if (bilingual) all += "\n" + second;
+		}
+		updating = true;
+		int pos = text->GetCurrentPos(), first = text->GetFirstVisibleLine();
+		text->SetText(all);
+		text->EmptyUndoBuffer();
+		text->GotoPos(std::min(pos, text->GetTextLength()));
+		text->SetFirstVisibleLine(first);
+		updating = dirty = false;
+		merge = -1;
+		Decorate();
+	}
+
+	void SetBilingual(bool on) {
+		bilingual = on;
+		two->SetActive(on);
+	}
+
+	void Sync() {
+		timer.Stop();
+		if (!dirty) return;
+		dirty = false;
+		std::string raw = from_wx(text->GetText());
+		if (HasLyricTimes(raw)) {
+			auto lyrics = ParseLyrics(raw);
+			if (lyrics.timed && !lyrics.lines.empty()) {
+				SetBilingual(lyrics.bilingual);
+				updating = true;
+				model.Import(lyrics);
+				updating = false;
+				ShowModel();
+				view.Say(fmt_tl("These lyrics come with their times: %d sentences are ready. You can choose an effect now.", model.Sentences().size()), 7000);
+				return;
+			}
+		}
+		if (pasted && !bilingual && ParseLyrics(raw).bilingual) {
+			SetBilingual(true);
+			view.Say(_("This looks like lyrics with translation, so every second line is the translation now."), 7000);
+			Decorate();
+		}
+		pasted = false;
+		updating = true;
+		model.SetTexts(Parse(), bilingual, &merge);
+		updating = false;
+	}
+
+	void OnCaret() {
+		if (updating) return;
+		auto rows = Rows();
+		int line = text->GetCurrentLine();
+		if (line < static_cast<int>(rows.size()) && rows[line].first >= 0 && rows[line].first < static_cast<int>(model.Sentences().size()) && rows[line].first != model.Current() && !dirty)
+			model.SetCurrent(rows[line].first);
+	}
+
+public:
+	WordsPage(wxWindow *parent, SimpleView& view) : SimplePage(parent, view) {
+		AddHead(_("Write the text"), _("One sentence per line. You can also paste the whole lyrics, or drag a lyrics file into the window."));
+		int pad = FromDIP(18);
+
+		auto tools = new wxBoxSizer(wxHORIZONTAL);
+		auto import = new flat::Button(this, _("From a file"), flat::Button::NORMAL, GETBUNDLE(easy_import, 18), _("Text, LRC and SRT files. Times are used as well if there are any."));
+		import->Bind(wxEVT_BUTTON, [&view](wxCommandEvent&) { view.OpenLyrics(); });
+		two = new flat::Button(this, _("With translation"), flat::Button::NORMAL, GETBUNDLE(easy_translate, 18), _("The line below a sentence is its translation. It's shown smaller and below the sentence."));
+		two->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+			Sync();
+			if (bilingual) {
+				bool any = model.IsBilingual();
+				SetBilingual(false);
+				auto texts = Wanted();
+				for (auto& sentence : texts) sentence.second.clear();
+				updating = true;
+				model.SetTexts(texts, false);
+				updating = false;
+				ShowModel();
+				if (any) this->view.Say(_("The translation was removed. Undo brings it back."));
+				return;
+			}
+			std::vector<std::string> lines;
+			for (auto const& s : model.Sentences()) lines.push_back(from_wx(s.text));
+			bool pairs = LooksBilingual(lines);
+			SetBilingual(true);
+			if (pairs) {
+				dirty = true;
+				Sync();
+			}
+			ShowModel();
+			text->SetFocus();
+			if (!pairs && !model.Sentences().empty()) this->view.Say(_("There is an empty line below every sentence now. Write the translation there."), 6000);
+		});
+		tools->Add(import);
+		tools->Add(two, wxSizerFlags().Border(wxLEFT, FromDIP(8)));
+		rows->Add(tools, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT | wxTOP, pad));
+
+		auto field = new flat::Field(this, 6);
+		text = new wxStyledTextCtrl(field, -1, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE);
+		text->SetLexer(wxSTC_LEX_CONTAINER);
+		text->SetWrapMode(wxSTC_WRAP_WORD);
+		text->SetEOLMode(wxSTC_EOL_LF);
+		text->SetUseHorizontalScrollBar(false);
+		text->SetMarginCount(1);
+		text->SetMarginType(0, wxSTC_MARGIN_RTEXT);
+		text->SetMarginWidth(0, FromDIP(38));
+		text->SetMarginLeft(FromDIP(10));
+		SetStyles();
+		field->SetChild(text);
+		hint = new flat::Text(text, _("Write or paste the lyrics here.\n\nFor example:\nThe first sentence\nThe second sentence"), flat::Text::DIM);
+		hint->SetBackgroundColour(theme::Get().window);
+		hint->SetPosition(FromDIP(wxPoint(50, 4)));
+		hint->SetSize(FromDIP(wxSize(300, 160)));
+		hint->Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent&) { text->SetFocus(); });
+		rows->Add(field, wxSizerFlags(1).Expand().Border(wxLEFT | wxRIGHT | wxTOP, pad));
+		count = new flat::Text(this, "", flat::Text::DIM);
+		rows->AddSpacer(FromDIP(8));
+		rows->Add(count, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, pad));
+		AddFoot(_("Next: set the times"));
+
+		timer.Bind(wxEVT_TIMER, [this](wxTimerEvent&) { Sync(); });
+		text->Bind(wxEVT_STC_MODIFIED, [this](wxStyledTextEvent& evt) {
+			if (updating || !(evt.GetModificationType() & (wxSTC_MOD_INSERTTEXT | wxSTC_MOD_DELETETEXT))) return;
+			dirty = true;
+			if (evt.GetLinesAdded() > 3) pasted = true;
+			timer.StartOnce(pasted ? 50 : 500);
+			// The text can't be styled while it's being changed
+			CallAfter([this] { Decorate(); });
+		});
+		text->Bind(wxEVT_STC_UPDATEUI, [this](wxStyledTextEvent& evt) { evt.Skip(); OnCaret(); });
+	}
+
+	void Enter() override {
+		text->SetFocus();
+	}
+	void Leave() override { Sync(); merge = -1; }
+
+	void OnChange() override {
+		if (updating) return;
+		if (model.IsBilingual() && !bilingual) SetBilingual(true);
+		dirty = false;
+		timer.Stop();
+		if (Wanted() != Parse()) ShowModel();
+		else Decorate();
+	}
+
+	void OnNext() override {
+		Sync();
+		SimplePage::OnNext();
+	}
+
+	bool OnKey(wxKeyEvent& evt) override {
+		int key = evt.GetKeyCode();
+		if (!evt.ControlDown() || (key != 'Z' && key != 'Y') || wxWindow::FindFocus() != text) return false;
+		if (key == 'Z' && !evt.ShiftDown()) {
+			if (!text->CanUndo()) { Sync(); return false; }
+			text->Undo();
+		}
+		else {
+			if (!text->CanRedo()) return false;
+			text->Redo();
+		}
+		return true;
+	}
+
+	wxWindow *Find(std::string const& name) override { return name == "text" ? static_cast<wxWindow *>(text) : name == "field" ? text->GetParent() : name == "import" ? two : nullptr; }
+};
+
+// ---------------------------------------------------------- 2. The times
+
+class TimingPage final : public SimplePage {
+	flat::HoldPad *pad;
+	flat::SentenceList *list;
+	flat::Button *back, *again, *stop;
+
+	int target = -1;         ///< Sentence which gets its time next
+	bool running = false;    ///< Is the song playing for that?
+	bool chosen = false;     ///< Did people ask for this sentence?
+	int down = -1;           ///< Time at which the current sentence starts
+	bool with_key = false;
+	int open = -1;           ///< Sentence which only has a guessed end
+	int stopped = -1;        ///< Where the song was when it was stopped
+	int shift_merge = -1, shifted = 0;
+	struct Step { int n, start, end; };
+	std::vector<Step> history;
+
+	std::vector<Sentence> const& All() const { return model.Sentences(); }
+	int Count() const { return static_cast<int>(All().size()); }
+
+	int NextUntimed(int from) const {
+		for (int n = from; n < Count(); ++n)
+			if (!All()[n].IsTimed()) return n;
+		for (int n = 0; n < std::min(from, Count()); ++n)
+			if (!All()[n].IsTimed()) return n;
+		return -1;
+	}
+
+	/// Time people usually need for a text
+	static int Guess(wxString const& text) {
+		int units = 0;
+		bool word = false;
+		for (wxUniChar ch : text) {
+			if (ch >= 0x2E80) units += 1, word = false;
+			else if (ch == ' ') word = false;
+			else if (!word) units += 2, word = true;
+		}
+		return std::clamp(units * 330 + 400, 1200, 7000);
+	}
+
+	void Begin() {
+		if (!Count()) return;
+		if (target < 0 || target >= Count()) target = NextUntimed(0);
+		if (target < 0) return view.TogglePlay();
+		int now = view.Now(), from = 0;
+		if (chosen && All()[target].IsTimed())
+			from = All()[target].start - 2500;
+		else if (target > 0 && All()[target - 1].IsTimed())
+			from = now == stopped || now < All()[target - 1].end ? All()[target - 1].end - 1500 : now;
+		else
+			from = now > view.Context()->videoController->TimeAtFrame(view.Context()->project->VideoProvider()->GetFrameCount() - 3) ? 0 : now;
+		open = -1;
+		view.Play(from);
+		running = view.IsPlaying();
+		UpdatePad();
+	}
+
+	/// Everything from the start
+	void Watch() {
+		int first = -1;
+		for (auto const& s : All())
+			if (s.IsTimed() && (first < 0 || s.start < first)) first = s.start;
+		view.Play(std::max(0, first - 1500));
+	}
+
+	void Down(bool key) {
+		if (down >= 0) return;
+		if (target < 0 && !running) return Watch();
+		if (!running) return Begin();
+		if (target < 0) return;
+		// Nobody is faster than the song
+		down = std::max(0, view.Now() - 70);
+		with_key = key;
+		UpdatePad();
+	}
+
+	void Up() {
+		if (down < 0) return;
+		int start = down, end = view.Now(), n = target;
+		down = -1;
+		view.Find("strip")->Refresh();
+		static_cast<flat::TimeStrip *>(view.Find("strip"))->SetPending(0, 0, "");
+		if (n < 0 || n >= Count()) return;
+		bool tapped = end - start < 260;
+		if (tapped) end = start + Guess(All()[n].text);
+		history.push_back({n, All()[n].start, All()[n].end});
+		int cut = open >= 0 && open < Count() && open != n && All()[open].end > start ? open : -1;
+		// A little overlap only means that the key was released late
+		if (cut < 0 && n > 0 && All()[n - 1].IsTimed() && All()[n - 1].end > start && All()[n - 1].end < start + 400 && All()[n - 1].start < start - 300) cut = n - 1;
+		model.Change(_("set the time"), [&] {
+			if (cut >= 0) model.SetTime(cut, All()[cut].start, start);
+			model.SetTime(n, start, end);
+		});
+		open = tapped ? n : -1;
+		model.SetCurrent(n);
+		list->Reveal(n);
+		// Whoever asked for one sentence may want to go on with the ones after it
+		target = chosen ? (n + 1 < Count() ? n + 1 : -1) : NextUntimed(n + 1);
+		UpdatePad();
+		if (target < 0 && !model.CountUntimed()) view.Say(_("Every sentence has its time now. Well done!"));
+	}
+
+	void Back() {
+		if (history.empty()) return;
+		auto last = history.back();
+		history.pop_back();
+		down = -1;
+		if (last.n >= Count()) return history.clear();
+		int start = All()[last.n].start;
+		view.Stop();
+		model.Change(_("set the time"), [&] { model.SetTime(last.n, last.start, last.end); });
+		target = last.n;
+		open = -1;
+		model.SetCurrent(target);
+		view.Play(start - 2500);
+		running = view.IsPlaying();
+		UpdatePad();
+	}
+
+	void Shift(int ms) {
+		if (shifted == 0) shift_merge = -1;
+		shifted += ms;
+		shift_merge = model.Change(_("change the time"), [&] {
+			for (int n = 0; n < Count(); ++n)
+				if (All()[n].IsTimed()) model.SetTime(n, All()[n].start + ms, All()[n].end + ms);
+		}, nullptr, shift_merge);
+		auto seconds = wxString::Format("%.1f", std::abs(shifted) / 1000.);
+		view.Say(shifted == 0 ? _("Back where it was") : shifted < 0 ? fmt_tl("All sentences are %s seconds earlier", seconds) : fmt_tl("All sentences are %s seconds later", seconds));
+	}
+
+	void UpdatePad() {
+		auto text = [&](int n) { return n >= 0 && n < Count() ? All()[n].text : wxString(); };
+		auto state = target < 0 ? flat::HoldPad::FINISHED : down >= 0 ? flat::HoldPad::HOLDING : running ? flat::HoldPad::WAITING : flat::HoldPad::IDLE;
+		if (state == flat::HoldPad::FINISHED)
+			pad->Set(state, "", _("All sentences have their time"), _("Play it once and watch if everything fits"), "");
+		else
+			pad->Set(state, text(target - 1), text(target), All()[target].second_text, target + 1 < Count() ? fmt_tl("After that: %s", text(target + 1)) : wxString());
+		back->Enable(!history.empty());
+		stop->Show(running);
+		again->Show(!running);
+		again->Enable(model.Current() >= 0);
+		Layout();
+	}
+
+public:
+	TimingPage(wxWindow *parent, SimpleView& view) : SimplePage(parent, view) {
+		AddHead(_("Set the times"), _("Start the song. Hold the space bar down while a sentence is sung and let go when it ends. That's all."));
+		int pad_size = FromDIP(18), gap = FromDIP(8);
+		pad = new flat::HoldPad(this);
+		pad->on_down = [this] { Down(false); };
+		pad->on_up = [this] { if (!with_key) Up(); };
+		pad->Bind(wxEVT_KEY_UP, [this](wxKeyEvent& evt) { if (evt.GetKeyCode() == WXK_SPACE && with_key) Up(); });
+		rows->Add(pad, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT | wxTOP, pad_size));
+
+		auto line = new wxBoxSizer(wxHORIZONTAL);
+		auto add = [&](wxString const& label, wxBitmapBundle const& icon, wxString const& tip, std::function<void ()> work) {
+			auto button = new flat::Button(this, label, flat::Button::NORMAL, icon, tip);
+			button->Bind(wxEVT_BUTTON, [=, this](wxCommandEvent&) { work(); pad->SetFocus(); });
+			line->Add(button, wxSizerFlags().Border(wxRIGHT, gap));
+			return button;
+		};
+		back = add(_("Once more"), GETBUNDLE(easy_rewind, 18), _("Go back one sentence and try it again (Backspace)"), [this] { Back(); });
+		again = add(_("Start at this sentence"), GETBUNDLE(easy_tap, 18), _("Set the time of the chosen sentence again, and of the ones after it if you want"), [this] {
+			chosen = true;
+			target = this->model.Current();
+			Begin();
+		});
+		stop = add(_("Pause"), GETBUNDLE(button_pause, 18), _("Stop the song (Esc)"), [this] { this->view.Stop(); });
+		rows->AddSpacer(gap);
+		rows->Add(line, wxSizerFlags().Border(wxLEFT | wxRIGHT, pad_size));
+
+		list = new flat::SentenceList(this, model);
+		list->on_select = [this](int n) {
+			if (running) this->view.Stop();
+			this->model.SetCurrent(n);
+			auto const& s = All()[n];
+			if (s.IsTimed()) {
+				this->view.Seek(s.start);
+				static_cast<flat::TimeStrip *>(this->view.Find("strip"))->Reveal(s.start, s.end);
+			}
+			else
+				target = n;
+			UpdatePad();
+			pad->SetFocus();
+		};
+		list->on_play = [this](int n) { this->view.PlaySentence(n); };
+		rows->AddSpacer(gap);
+		rows->Add(list, wxSizerFlags(1).Expand().Border(wxLEFT | wxRIGHT, pad_size));
+
+		auto all = new wxBoxSizer(wxHORIZONTAL);
+		auto label = new flat::Text(this, _("Does everything come too late or too early?"), flat::Text::DIM);
+		auto earlier = new flat::Button(this, _("Earlier"), flat::Button::NORMAL, wxBitmapBundle(), _("All sentences 0.1 seconds earlier"));
+		auto later = new flat::Button(this, _("Later"), flat::Button::NORMAL, wxBitmapBundle(), _("All sentences 0.1 seconds later"));
+		earlier->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { Shift(-100); });
+		later->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { Shift(100); });
+		all->Add(label, wxSizerFlags(1).Center());
+		all->Add(earlier, wxSizerFlags().Center().Border(wxLEFT, gap));
+		all->Add(later, wxSizerFlags().Center().Border(wxLEFT, gap));
+		rows->AddSpacer(gap);
+		rows->Add(all, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, pad_size));
+		AddFoot(_("Next: choose the look"));
+	}
+
+	void Enter() override {
+		history.clear();
+		running = chosen = false;
+		down = open = -1;
+		shifted = 0;
+		target = NextUntimed(0);
+		UpdatePad();
+		if (target >= 0) list->Reveal(target);
+		pad->SetFocus();
+	}
+	void Leave() override { down = -1; running = false; static_cast<flat::TimeStrip *>(view.Find("strip"))->SetPending(0, 0, ""); }
+
+	void OnChange() override {
+		list->Reload();
+		if (target >= Count() || (target >= 0 && !chosen && down < 0 && All()[target].IsTimed()) || (target < 0 && model.CountUntimed())) target = NextUntimed(0);
+		UpdatePad();
+	}
+
+	void OnCurrent() override {
+		list->Refresh();
+		list->Reveal(model.Current());
+		again->Enable(model.Current() >= 0);
+	}
+
+	bool IsBusy() const override { return running || down >= 0; }
+
+	void Tick() override {
+		if (running && !view.IsPlaying()) {
+			Up();
+			running = chosen = false;
+			stopped = view.Now();
+			UpdatePad();
+		}
+		// The release of the key can get lost when something else gets the focus
+		if (down >= 0 && with_key && !wxGetKeyState(WXK_SPACE)) Up();
+		auto strip = static_cast<flat::TimeStrip *>(view.Find("strip"));
+		if (down >= 0) strip->SetPending(down, view.Now(), All()[target].text);
+		list->SetPlaying(view.IsPlaying() ? model.Find(view.Now()) : -1);
+	}
+
+	bool OnKey(wxKeyEvent& evt) override {
+		switch (evt.GetKeyCode()) {
+			case WXK_SPACE:
+				if (evt.IsAutoRepeat()) return true;
+				pad->SetFocus();
+				if (target < 0 && !running) return false;
+				Down(true);
+				return true;
+			case WXK_BACK: Back(); return true;
+			case WXK_ESCAPE: view.Stop(); return true;
+			case WXK_DELETE: {
+				int n = model.Current();
+				if (n >= 0 && !running) model.Change(_("change the time"), [&] { model.SetTime(n, 0, 0); });
+				return true;
+			}
+		}
+		return false;
+	}
+
+	void OnNext() override {
+		if (int missing = model.CountUntimed()) {
+			if (missing == Count()) return view.Say(_("Set the time of at least one sentence first, otherwise it's never shown."));
+			if (flat::Ask(&view, GETBUNDLE(easy_warning, 24), _("Some sentences don't have a time yet"), fmt_tl("%d sentences wouldn't be shown in the video.", missing), {_("Go on with them"), _("Skip them for now")}) != 1)
+				return Enter();
+		}
+		SimplePage::OnNext();
+	}
+
+	wxWindow *Find(std::string const& name) override { return name == "pad" ? static_cast<wxWindow *>(pad) : name == "list" ? list : nullptr; }
+};
+
+// ----------------------------------------------------------- 3. The look
+
+/// Ready-made looks for the text
+struct ReadyLook { const char *name; uint32_t text, border, background; double width; };
+const ReadyLook ready_looks[] = {
+	{N_("Clean white"), 0xFFFFFF, 0x1A1A26, 0x5B6B86, 1},
+	{N_("Warm yellow"), 0xFFE48A, 0x5A3510, 0x8A6A48, 1},
+	{N_("Cherry pink"), 0xFFFFFF, 0xE0578F, 0xF3C4D6, 1.15},
+	{N_("Sea blue"), 0xFFFFFF, 0x2F7BD0, 0xA9CDEE, 1.15},
+	{N_("Mint"), 0xF2FFF8, 0x1F8A68, 0xA4DCC8, 1.15},
+	{N_("Fire"), 0xFFF3C4, 0xD3321F, 0x4A1C18, 1.15},
+	{N_("Dream violet"), 0xF4E9FF, 0x7B4BC8, 0xC5B2E8, 1.15},
+	{N_("Dark on white"), 0x2A2A35, 0xFFFFFF, 0x8C96A8, 1.3},
+};
+
+wxColour FromRGB(uint32_t rgb) { return wxColour(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255); }
+agi::Color ToColour(uint32_t rgb) { return agi::Color(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255); }
+std::string ToBGR(agi::Color const& colour) { return agi::format("%02X%02X%02X", static_cast<int>(colour.b), static_cast<int>(colour.g), static_cast<int>(colour.r)); }
+
+class LookPage final : public SimplePage {
+	flat::Segments *tabs;
+	wxPanel *effects, *looks;
+
+	// Effects
+	flat::Chips *groups;
+	std::vector<std::string> group_names;
+	FxGallery *gallery;
+	wxPanel *options;
+	flat::Segments *scope, *strength;
+	flat::Button *other, *none, *translation;
+	wxBoxSizer *dots;
+	bool only_one = false;
+
+	// Font and colours
+	wxPanel *controls = nullptr;
+	std::vector<flat::StyleCard *> cards;
+	bool second = false;
+	int merge = -1;
+	wxString last_state;
+	std::map<std::string, std::function<void (AssStyle&)>> queue;
+	wxTimer queue_timer;
+
+	int Target() const { return only_one ? std::max(0, model.Current()) : -1; }
+
+	/// Effect which is shown as chosen
+	SimpleEffect Chosen() const {
+		auto effect = model.GetEffect(std::max(0, model.Current()));
+		if (effect.id.empty() && !only_one)
+			for (size_t n = 0; n < model.Sentences().size() && effect.id.empty(); ++n) effect = model.GetEffect(n);
+		return effect;
+	}
+
+	void Use(SimpleEffect const& effect) {
+		if (model.CountUntimed() == static_cast<int>(model.Sentences().size()))
+			return view.Say(_("No sentence has a time yet, so there is nothing to see. Set the times first."));
+		view.Stop();
+		{
+			wxBusyCursor wait;
+			model.SetEffect(Target(), effect, &view);
+		}
+		if (!model.GetError().empty()) {
+			view.Say(_("This effect doesn't work with these sentences. Please choose another one."), 6000);
+			return;
+		}
+		if (!effect.id.empty()) PlayOne();
+	}
+
+	void PlayOne() {
+		int n = model.Current();
+		auto const& all = model.Sentences();
+		if (n < 0 || !all[n].IsTimed())
+			for (n = 0; n < static_cast<int>(all.size()) - 1 && !all[n].IsTimed();) ++n;
+		view.PlaySentence(n);
+	}
+
+	void ShowGroup() {
+		int selection = std::max(0, groups->GetSelection());
+		auto const& name = group_names[selection];
+		std::vector<FxItem const *> items;
+		for (auto const& item : FxLibrary::Get().Items()) {
+			if (item->phase != FxItem::Whole || item->heavy) continue;
+			bool preset = item->origin == FxItem::Original && item->id[0] == 'p';
+			if (name == "*" ? !preset && item->origin != FxItem::Mine && item->like.empty() : name == "mine" ? item->origin == FxItem::Mine : preset && (name == "all" || item->source == name))
+				items.push_back(item.get());
+		}
+		gallery->SetItems(std::move(items));
+		gallery->Select(Chosen().id);
+	}
+
+	void UpdateOptions() {
+		auto effect = Chosen();
+		bool any = !effect.id.empty();
+		gallery->Select(effect.id);
+		scope->SetSelection(only_one);
+		strength->SetSelection(effect.strength);
+		strength->Enable(any);
+		auto item = any ? FxLibrary::Get().Find(effect.id) : nullptr;
+		other->Enable(item && item->random);
+		none->Enable(any || model.HasOtherEffects());
+		translation->Show(model.IsBilingual());
+		translation->Enable(any);
+		translation->SetActive(effect.second);
+
+		dots->Clear(true);
+		if (item) {
+			int count = 0;
+			for (auto const& param : FindFxParams(item->rows)) {
+				if (param.type != FxParam::COLOUR || count == 5) continue;
+				if (param.colour == "FFFFFF" || param.colour == "000000") continue;
+				++count;
+				auto now = effect.colours.count(param.colour) ? effect.colours[param.colour] : param.colour;
+				long bgr = strtol(now.c_str(), nullptr, 16);
+				auto dot = new flat::ColourDot(options, "", _("Colour of the effect, click to change it"), [=, this] {
+					// The dots are made again when something changes
+					CallAfter([=, this] {
+						GetColorFromUser(this, agi::Color(bgr & 255, bgr >> 8 & 255, bgr >> 16 & 255), false, [&](agi::Color colour) { picked = ToBGR(colour); });
+						if (picked.empty()) return;
+						auto next = effect;
+						next.colours[param.colour] = picked;
+						if (picked == param.colour) next.colours.erase(param.colour);
+						picked.clear();
+						Use(next);
+					});
+				});
+				dot->SetColour(wxColour(bgr & 255, bgr >> 8 & 255, bgr >> 16 & 255));
+				dots->Add(dot, wxSizerFlags().Center().Border(wxRIGHT, FromDIP(6)));
+			}
+		}
+		options->Layout();
+		effects->Layout();
+	}
+	std::string picked;
+
+	void MakeEffects() {
+		effects = new wxPanel(this, -1, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL | wxCLIP_CHILDREN);
+		theme::Apply(effects);
+		auto all = new wxBoxSizer(wxVERTICAL);
+		int gap = FromDIP(8);
+
+		std::vector<wxString> labels{_("All")};
+		group_names = {"all"};
+		bool others = false, mine = false;
+		for (auto const& item : FxLibrary::Get().Items()) {
+			if (item->phase != FxItem::Whole || item->heavy) continue;
+			if (item->origin == FxItem::Mine) mine = true;
+			else if (item->origin == FxItem::Original && item->id[0] == 'p') {
+				if (std::find(group_names.begin(), group_names.end(), item->source) != group_names.end()) continue;
+				group_names.push_back(item->source);
+				labels.push_back(wxGetTranslation(to_wx(item->source)));
+			}
+			else
+				others = true;
+		}
+		if (mine) group_names.push_back("mine"), labels.push_back(_("My own"));
+		if (others) group_names.push_back("*"), labels.push_back(_("Many more"));
+		groups = new flat::Chips(effects, labels, false, [this] { ShowGroup(); });
+		groups->SetMinSize(wxSize(-1, groups->Layout(FromDIP(394))));
+		groups->SetSelection(0);
+		all->Add(groups, wxSizerFlags().Expand());
+
+		auto area = new wxBoxSizer(wxHORIZONTAL);
+		gallery = new FxGallery(effects);
+		gallery->SetSimple();
+		gallery->SetMinSize(FromDIP(wxSize(200, 120)));
+		gallery->on_select = [this](FxItem const& item) {
+			auto effect = Chosen();
+			if (effect.id != item.id) {
+				effect.id = item.id;
+				effect.colours.clear();
+				effect.seed = 1;
+			}
+			CallAfter([=, this] { Use(effect); });
+		};
+		auto bar = new flat::ScrollBar(effects);
+		bar->Follow(gallery);
+		area->Add(gallery, wxSizerFlags(1).Expand());
+		area->Add(bar, wxSizerFlags().Expand());
+		all->Add(area, wxSizerFlags(1).Expand().Border(wxTOP, gap));
+
+		options = new wxPanel(effects, -1, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL | wxCLIP_CHILDREN);
+		theme::Apply(options);
+		auto lines = new wxBoxSizer(wxVERTICAL);
+		auto button = [&](wxString const& label, wxBitmapBundle const& icon, wxString const& tip, std::function<void ()> work) {
+			auto ret = new flat::Button(options, label, flat::Button::NORMAL, icon, tip);
+			ret->Bind(wxEVT_BUTTON, [=](wxCommandEvent&) { work(); });
+			return ret;
+		};
+		auto first = new wxBoxSizer(wxHORIZONTAL);
+		first->Add(button(_("Surprise me"), GETBUNDLE(easy_magic, 18), _("Choose any of the effects"), [this] {
+			std::vector<FxItem const *> items;
+			auto now = Chosen().id;
+			for (auto const& item : FxLibrary::Get().Items())
+				if (item->phase == FxItem::Whole && item->origin == FxItem::Original && item->id[0] == 'p' && item->id != now) items.push_back(item.get());
+			if (items.empty()) return;
+			static std::mt19937 random{std::random_device{}()};
+			auto item = items[random() % items.size()];
+			groups->SetSelection(0);
+			SimpleEffect effect;
+			effect.id = item->id;
+			effect.second = Chosen().second;
+			Use(effect);
+			ShowGroup();
+		}));
+		other = button(_("Shuffle"), GETBUNDLE(easy_dice, 18), _("The same effect, but stars, petals and so on are at other places"), [this] {
+			auto effect = Chosen();
+			++effect.seed;
+			Use(effect);
+		});
+		none = button(_("No effect"), GETBUNDLE(easy_none, 18), _("Only show the text"), [this] { Use({}); });
+		first->Add(other, wxSizerFlags().Border(wxLEFT, gap));
+		first->Add(none, wxSizerFlags().Border(wxLEFT, gap));
+		lines->Add(first);
+
+		auto name = [&](wxString const& label) { return new flat::Text(options, label, flat::Text::LABEL); };
+		auto line = new wxBoxSizer(wxHORIZONTAL);
+		strength = new flat::Segments(options, {_("Soft"), _("Normal"), _("Strong")}, {_("Less movement"), _("As in the picture"), _("More movement")}, [this](int n) {
+			auto effect = Chosen();
+			effect.strength = n;
+			Use(effect);
+		});
+		dots = new wxBoxSizer(wxHORIZONTAL);
+		line->Add(name(_("Movement")), wxSizerFlags().Center().Border(wxRIGHT, gap));
+		line->Add(strength, wxSizerFlags().Center());
+		line->AddSpacer(FromDIP(16));
+		line->Add(dots, wxSizerFlags().Center());
+		lines->Add(line, wxSizerFlags().Border(wxTOP, gap));
+
+		auto last = new wxBoxSizer(wxHORIZONTAL);
+		scope = new flat::Segments(options, {_("All sentences"), _("Only this one")}, {_("Every sentence gets the effect"), _("Only the chosen sentence gets another effect. Click on a block below the video to choose one.")}, [this](int n) {
+			only_one = n;
+			UpdateOptions();
+			if (only_one && this->model.CurrentSentence()) this->view.Say(fmt_tl("The next effect is only for: %s", this->model.CurrentSentence()->text));
+		});
+		translation = button(_("Translation, too"), GETBUNDLE(easy_translate, 18), _("Use the same effect for the translation. Otherwise it's only faded in and out."), [this] {
+			auto effect = Chosen();
+			effect.second = !effect.second;
+			Use(effect);
+		});
+		last->Add(name(_("Used for")), wxSizerFlags().Center().Border(wxRIGHT, gap));
+		last->Add(scope, wxSizerFlags().Center());
+		last->Add(translation, wxSizerFlags().Center().Border(wxLEFT, gap));
+		lines->Add(last, wxSizerFlags().Border(wxTOP, gap));
+		options->SetSizer(lines);
+		all->Add(options, wxSizerFlags().Expand().Border(wxTOP, FromDIP(12)));
+		effects->SetSizer(all);
+	}
+
+	// ------------------------------------------------- Font and colours
+
+	/// Height of the script and space below the text in percent
+	double Height() const { return std::max(1, c->ass->GetScriptInfoAsInt("PlayResY")); }
+	double GetPlace(AssStyle const& style) const {
+		int row = (style.alignment - 1) / 3;
+		double low = row == 0 ? style.Margin[2] : row == 1 ? (Height() - style.fontsize) / 2 : Height() - style.Margin[2] - style.fontsize;
+		return std::clamp(low * 100 / Height(), 0., 92.);
+	}
+	/// Do both styles belong together, so that one has to stay above the other?
+	bool AreStacked() const {
+		auto main = model.GetStyle(false), below = model.GetStyle(true);
+		return main && below && main != below && (main->alignment - 1) / 3 == 0 && (below->alignment - 1) / 3 == 0;
+	}
+
+	void Flush() {
+		queue_timer.Stop();
+		if (queue.empty()) return;
+		auto work = std::move(queue);
+		queue.clear();
+		merge = model.ChangeStyle(second, [&](AssStyle& style) { for (auto const& [key, change] : work) change(style); }, nullptr, merge);
+		last_state = State();
+	}
+
+	void Later(std::string const& key, std::function<void (AssStyle&)> change) {
+		if (queue.empty()) ShowText();
+		queue[key] = std::move(change);
+		// It isn't one of the ready-made looks any more
+		if (key == "text" || key == "edge")
+			for (auto card : cards) card->SetActive(false);
+		if (!queue_timer.IsRunning()) queue_timer.StartOnce(60);
+	}
+
+	/// Changes are only useful if there is any text to see
+	void ShowText() {
+		if (view.IsPlaying() || model.Find(view.Now()) >= 0) return;
+		auto const& all = model.Sentences();
+		int n = std::max(0, model.Current());
+		for (size_t i = 0; i < all.size(); ++i, n = (n + 1) % all.size())
+			if (all[n].IsTimed()) return view.Seek((all[n].start + all[n].end) / 2);
+	}
+
+	/// Keep the sentence above its translation after one of them has changed
+	void Stack(double place) {
+		if (!AreStacked()) return;
+		auto main = const_cast<AssStyle *>(model.GetStyle(false)), below = const_cast<AssStyle *>(model.GetStyle(true));
+		below->Margin[2] = static_cast<int>(place * Height() / 100);
+		main->Margin[2] = below->Margin[2] + static_cast<int>(below->fontsize * 1.35);
+		below->UpdateData();
+		main->UpdateData();
+	}
+
+	void SetPlace(double place) {
+		ShowText();
+		bool stacked = AreStacked();
+		auto change = [=, this](AssStyle& style) {
+			if (stacked) return;
+			style.alignment = (style.alignment - 1) % 3 + 1;
+			style.Margin[2] = static_cast<int>(std::min(place, 97 - style.fontsize * 100 / Height()) * Height() / 100);
+		};
+		if (!stacked) return Later("place", change);
+		merge = model.Change(_("change the look"), [&] { Stack(place); }, nullptr, merge);
+		last_state = State();
+	}
+
+	wxString State() const {
+		wxString ret;
+		for (bool n : {false, true})
+			if (auto style = model.GetStyle(n)) ret += to_wx(style->GetEntryData()) + "\n";
+		return ret + (second ? "2" : "1");
+	}
+
+	void MakeControls() {
+		auto style = model.GetStyle(second);
+		if (!style && second) { second = false; style = model.GetStyle(false); }
+		last_state = State();
+		merge = -1;
+		looks->Freeze();
+		if (controls) controls->Destroy();
+		cards.clear();
+		controls = new wxPanel(looks, -1, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL | wxCLIP_CHILDREN);
+		theme::Apply(controls);
+		auto all = new wxBoxSizer(wxVERTICAL);
+		controls->SetSizer(all);
+		looks->GetSizer()->Add(controls, wxSizerFlags(1).Expand());
+		int gap = FromDIP(8);
+		if (!style) {
+			looks->Layout();
+			looks->Thaw();
+			return;
+		}
+
+		if (model.IsBilingual()) {
+			auto which = new flat::Segments(controls, {_("Sentences"), _("The translation")}, {"", ""}, [this](int n) { CallAfter([=, this] { Flush(); second = n; MakeControls(); }); });
+			which->SetSelection(second);
+			all->Add(which, wxSizerFlags().Border(wxBOTTOM, FromDIP(10)));
+		}
+
+		double normal_border = std::max(1., std::round(style->fontsize * .45) / 10);
+		auto grid = new wxGridSizer(4, gap, gap);
+		for (auto const& look : ready_looks) {
+			auto card = new flat::StyleCard(controls, {wxGetTranslation(look.name), style->font, FromRGB(look.text), FromRGB(look.border), FromRGB(look.background), style->bold, 4 * look.width}, [this, &look, normal_border] {
+				CallAfter([=, this, &look] {
+					ShowText();
+					Later("look", [&look, normal_border](AssStyle& s) {
+						s.primary = ToColour(look.text);
+						s.outline = ToColour(look.border);
+						s.secondary = ToColour(look.border);
+						s.shadow = agi::Color(0, 0, 0, 120);
+						s.outline_w = std::round(normal_border * look.width * 10) / 10;
+					});
+					Flush();
+					MakeControls();
+				});
+			});
+			card->SetActive(style->primary == ToColour(look.text) && style->outline == ToColour(look.border));
+			cards.push_back(card);
+			grid->Add(card, wxSizerFlags().Expand());
+		}
+		all->Add(grid, wxSizerFlags().Expand());
+
+		auto font_line = new wxBoxSizer(wxHORIZONTAL);
+		auto font = new flat::Button(controls, fmt_tl("Font: %s", FontLabel(style->font)), flat::Button::NORMAL, GETBUNDLE(easy_text, 18), _("Choose another font"));
+		font->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+			CallAfter([this] {
+				auto picked = PickFont(&view, model.GetStyle(second)->font);
+				if (!picked) return;
+				Later("font", [name = *picked](AssStyle& s) { s.font = name; });
+				Flush();
+				MakeControls();
+			});
+		});
+		auto bold = new flat::Button(controls, _("Bold text"), flat::Button::NORMAL);
+		bold->SetActive(style->bold);
+		bold->Bind(wxEVT_BUTTON, [=, this](wxCommandEvent&) {
+			bool on = !bold->IsActive();
+			bold->SetActive(on);
+			Later("bold", [=](AssStyle& s) { s.bold = on; });
+		});
+		font_line->Add(font, wxSizerFlags(1));
+		font_line->Add(bold, wxSizerFlags().Border(wxLEFT, gap));
+		all->Add(font_line, wxSizerFlags().Expand().Border(wxTOP, FromDIP(12)));
+
+		auto slider = [&](wxString const& label, double value, double low, double high, double normal, double step, std::function<void (double)> change) {
+			all->Add(new flat::Slider(controls, label, std::clamp(std::round(value / step) * step, low, high), low, high, normal, step, "", std::move(change)), wxSizerFlags().Expand().Border(wxTOP, FromDIP(3)));
+		};
+		int lines = static_cast<int>(Height()), columns = c->ass->GetScriptInfoAsInt("PlayResX");
+		double height = SimpleModel::GetScale(columns > 0 ? columns : lines * 16 / 9, lines) * 1080;
+		auto add_colours = new wxBoxSizer(wxHORIZONTAL);
+		add_colours->Add(new flat::Swatch(controls, _("Colour of the text"), ToBGR(style->primary), [this](std::string bgr) {
+			long value = strtol(bgr.c_str(), nullptr, 16);
+			Later("text", [=](AssStyle& s) { s.primary = agi::Color(value & 255, value >> 8 & 255, value >> 16 & 255); });
+		}, true), wxSizerFlags(1));
+		add_colours->Add(new flat::Swatch(controls, _("Colour of the edge"), ToBGR(style->outline), [this](std::string bgr) {
+			long value = strtol(bgr.c_str(), nullptr, 16);
+			Later("edge", [=](AssStyle& s) { s.outline = agi::Color(value & 255, value >> 8 & 255, value >> 16 & 255); });
+		}, true), wxSizerFlags(1).Border(wxLEFT, FromDIP(20)));
+		all->Add(add_colours, wxSizerFlags().Expand().Border(wxTOP, FromDIP(8)));
+		// Sizes as people see them: 100 is what fits to most videos
+		double full = height * (second ? .047 : .078);
+		slider(_("Size"), style->fontsize / full * 100, 40, 220, 100, 1, [=, this](double value) {
+			double place = AreStacked() ? GetPlace(*model.GetStyle(true)) : -1;
+			Later("size", [=, this](AssStyle& s) {
+				s.fontsize = std::round(full * value / 100 * 10) / 10;
+				if (place >= 0) Stack(place);
+			});
+		});
+		slider(_("Edge width"), style->outline_w / (height * .0035) * 10, 0, 40, 10, 1, [=, this](double value) { Later("width", [=](AssStyle& s) { s.outline_w = std::round(value / 10 * height * .0035 * 10) / 10; }); });
+		slider(_("Shadow"), style->shadow_w / (height * .0017) * 10, 0, 50, 10, 1, [=, this](double value) { Later("shadow", [=](AssStyle& s) { s.shadow_w = std::round(value / 10 * height * .0017 * 10) / 10; }); });
+		auto lowest = AreStacked() ? model.GetStyle(true) : style;
+		slider(_("Height above the lower edge"), GetPlace(*lowest), 0, 92, lines > columns && columns > 0 ? 14 : 6, 1, [this](double value) { SetPlace(value); });
+		all->AddStretchSpacer();
+		controls->Layout();
+		looks->Layout();
+		looks->Thaw();
+	}
+
+	void ShowTab(int n) {
+		Flush();
+		tabs->SetSelection(n);
+		effects->Show(n == 0);
+		looks->Show(n == 1);
+		if (n == 1) {
+			view.Stop();
+			MakeControls();
+			ShowText();
+		}
+		else
+			UpdateOptions();
+		Layout();
+		Refresh();
+	}
+
+public:
+	LookPage(wxWindow *parent, SimpleView& view) : SimplePage(parent, view) {
+		AddHead(_("Choose the look"), _("Click on an effect and it's played at once. You can change your mind as often as you want."));
+		int pad = FromDIP(18);
+		tabs = new flat::Segments(this, {_("Effects"), _("Font and colours")}, {"", ""}, [this](int n) { ShowTab(n); });
+		rows->AddSpacer(FromDIP(12));
+		rows->Add(tabs, wxSizerFlags().Border(wxLEFT | wxRIGHT, pad));
+		MakeEffects();
+		looks = new wxPanel(this, -1, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL | wxCLIP_CHILDREN);
+		theme::Apply(looks);
+		looks->SetSizer(new wxBoxSizer(wxVERTICAL));
+		looks->Hide();
+		rows->AddSpacer(FromDIP(12));
+		for (auto part : {effects, looks}) rows->Add(part, wxSizerFlags(1).Expand().Border(wxLEFT | wxRIGHT, pad));
+		AddFoot(_("Next: finish the video"));
+		queue_timer.Bind(wxEVT_TIMER, [this](wxTimerEvent&) { Flush(); });
+	}
+
+	void Enter() override {
+		only_one = false;
+		second = false;
+		ShowTab(0);
+		auto now = Chosen().id;
+		if (auto item = FxLibrary::Get().Find(now))
+			if (item->id[0] != 'p')
+				if (auto it = std::find(group_names.begin(), group_names.end(), item->origin == FxItem::Mine ? "mine" : "*"); it != group_names.end()) groups->SetSelection(it - group_names.begin());
+		ShowGroup();
+		ShowText();
+	}
+	void Leave() override { Flush(); merge = -1; }
+
+	void OnChange() override {
+		if (effects->IsShown()) return UpdateOptions();
+		// Undo, or a change from somewhere else
+		if (queue.empty() && State() != last_state) CallAfter([this] { if (looks->IsShown() && State() != last_state) MakeControls(); });
+	}
+
+	void OnCurrent() override {
+		if (effects->IsShown()) UpdateOptions();
+	}
+
+	bool IsBusy() const override { return !queue.empty() || wxGetMouseState().LeftIsDown(); }
+
+	wxWindow *Find(std::string const& name) override {
+		if (name == "tab effects" || name == "tab looks") { ShowTab(name == "tab looks"); return tabs; }
+		return name == "gallery" ? static_cast<wxWindow *>(gallery) : name == "tabs" ? static_cast<wxWindow *>(tabs) : name == "options" ? options : name == "looks" && looks->IsShown() ? looks : nullptr;
+	}
+};
+
+// ------------------------------------------------------------- 4. Finish
+
+/// Something which could be wrong with the subtitles
+struct Problem {
+	wxString text, fix;
+	std::function<void ()> work;
+};
+
+class ExportPage final : public SimplePage {
+	wxPanel *checks = nullptr;
+	flat::Chips *quality;
+	flat::Card *video;
+
+	std::vector<Problem> FindProblems() {
+		std::vector<Problem> ret;
+		auto const& all = model.Sentences();
+		int count = static_cast<int>(all.size());
+		auto change = [this](std::function<void ()> work) {
+			return [=, this] {
+				wxBusyCursor wait;
+				model.Change(_("repair"), work, &view);
+				view.Say(_("Repaired. Undo brings back how it was before."));
+			};
+		};
+
+		if (int n = model.CountUntimed())
+			ret.push_back({fmt_tl("%d sentences don't have a time and won't be shown", n), _("Set the times"), [this] { view.Go(1); }});
+
+		// In the order in which they are shown
+		std::vector<int> order;
+		for (int n = 0; n < count; ++n) if (all[n].IsTimed()) order.push_back(n);
+		std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return all[a].start < all[b].start; });
+		int overlaps = 0, flashes = 0;
+		for (size_t i = 0; i < order.size(); ++i) {
+			auto const& s = all[order[i]];
+			if (i + 1 < order.size() && s.end > all[order[i + 1]].start + 20) ++overlaps;
+			if (s.end - s.start < 500 && s.text.size() > 2) ++flashes;
+		}
+		if (overlaps && overlaps * 2 < static_cast<int>(order.size()) + 2)
+			ret.push_back({fmt_tl("%d sentences are still there when the next one starts", overlaps), _("Repair"), change([=, this] {
+				for (size_t i = 0; i + 1 < order.size(); ++i) {
+					auto const& s = model.Sentences()[order[i]];
+					int next = model.Sentences()[order[i + 1]].start;
+					if (s.end > next && next > s.start + 200) model.SetTime(order[i], s.start, next);
+				}
+			})});
+		if (flashes)
+			ret.push_back({fmt_tl("%d sentences are gone before anyone could read them", flashes), _("Repair"), change([=, this] {
+				for (size_t i = 0; i < order.size(); ++i) {
+					auto const& s = model.Sentences()[order[i]];
+					if (s.end - s.start >= 500 || s.text.size() <= 2) continue;
+					int next = i + 1 < order.size() ? model.Sentences()[order[i + 1]].start : 1 << 30;
+					model.SetTime(order[i], s.start, std::max(s.end, std::min(s.start + 1500, next)));
+				}
+			})});
+
+		int end = c->videoController->TimeAtFrame(c->project->VideoProvider()->GetFrameCount());
+		if (int late = std::count_if(all.begin(), all.end(), [&](Sentence const& s) { return s.IsTimed() && s.start >= end - 100; }))
+			ret.push_back({fmt_tl("%d sentences start after the end of the video", late), _("Look at the times"), [this] { view.Go(1); }});
+
+		double width = c->ass->GetScriptInfoAsInt("PlayResX");
+		for (bool second : {false, true}) {
+			auto style = model.GetStyle(second);
+			if (!style || (second && style == model.GetStyle(false))) continue;
+			if (!IsFontInstalled(style->font))
+				ret.push_back({fmt_tl("The font \"%s\" isn't installed here, so it looks different from what it should", style->font), _("Use another one"), change([=, this] {
+					auto changed = const_cast<AssStyle *>(model.GetStyle(second));
+					changed->font = GetNiceFont();
+					changed->UpdateData();
+				})});
+			double most = 0;
+			AssStyle copy(*style);
+			for (auto const& s : all) {
+				auto text = second ? s.second_text : s.text;
+				double w = 0, h, d, e;
+				for (size_t start = 0; start < text.size();) {
+					// Every row counts on its own
+					auto stop = text.find(wxUniChar(0x23CE), start);
+					if (stop == text.npos) stop = text.size();
+					if (Automation4::CalculateTextExtents(&copy, from_wx(text.substr(start, stop - start)), w, h, d, e)) most = std::max(most, w);
+					start = stop + 1;
+				}
+			}
+			if (width > 0 && most > width * .97) {
+				double size = std::floor(style->fontsize * width * .92 / most);
+				ret.push_back({second ? _("The longest translation is wider than the picture") : _("The longest sentence is wider than the picture"), _("Make the text smaller"), change([=, this] {
+					auto changed = const_cast<AssStyle *>(model.GetStyle(second));
+					changed->outline_w *= size / changed->fontsize;
+					changed->fontsize = size;
+					changed->UpdateData();
+				})});
+			}
+		}
+		return ret;
+	}
+
+	void MakeChecks() {
+		Freeze();
+		checks->GetSizer()->Clear(true);
+		auto problems = FindProblems();
+		auto const& p = theme::Get();
+		struct Icon final : flat::Control {
+			wxBitmapBundle icon;
+			wxColour colour;
+			Icon(wxWindow *parent, wxBitmapBundle const& icon, wxColour const& colour) : Control(parent), icon(icon), colour(colour) { SetMinSize(FromDIP(wxSize(20, 20))); }
+			void Paint(wxDC& dc) override { dc.DrawBitmap(flat::Tinted(icon, FromDIP(20), colour), 0, 0, true); }
+		};
+		auto add = [&](wxBitmapBundle const& icon, wxColour const& colour, wxString const& text, wxString const& fix, std::function<void ()> work) {
+			auto line = new wxBoxSizer(wxHORIZONTAL);
+			line->Add(new Icon(checks, icon, colour), wxSizerFlags().Center());
+			line->Add(new flat::Text(checks, text), wxSizerFlags(1).Center().Border(wxLEFT, FromDIP(10)));
+			if (!fix.empty()) {
+				auto button = new flat::Button(checks, fix, flat::Button::NORMAL);
+				button->Bind(wxEVT_BUTTON, [=, this](wxCommandEvent&) { CallAfter([=] { work(); }); });
+				line->Add(button, wxSizerFlags().Center().Border(wxLEFT, FromDIP(10)));
+			}
+			checks->GetSizer()->Add(line, wxSizerFlags().Expand().Border(wxTOP, FromDIP(8)));
+		};
+		if (problems.empty())
+			add(GETBUNDLE(easy_done, 20), p.ok, _("Everything was checked and looks good. You can finish it."), "", {});
+		for (auto const& problem : problems) add(GETBUNDLE(easy_warning, 20), p.warn, problem.text, problem.fix, problem.work);
+		Layout();
+		Thaw();
+		Refresh();
+	}
+
+	void MakeVideo() {
+		view.Stop();
+		if (!view.Settle() && !model.GetError().empty()) return;
+		auto source = c->project->VideoName();
+		if (source.string().compare(0, 1, "?") == 0) source = c->project->AudioName();
+		auto name = source.stem().string();
+		// "practice" is the song of the tutorial
+		if (name.empty() || name == "practice") name = from_wx(_("My video"));
+		auto target = SaveFileSelector(c, _("Save video"), "Path/Last/Video", name + from_wx(_(" with subtitles")) + ".mp4", "mp4", from_wx(_("Videos")) + " (*.mp4)|*.mp4", &view);
+		if (target.empty()) return;
+		if (target == c->project->VideoName() || target == c->project->AudioName())
+			return view.Say(_("The video can't replace the file it's made from. Please choose another name."), 6000);
+		view.TrimBackground();
+		if (!EncodeVideo(c, target, quality->GetSelection(), &view)) return;
+		int answer = flat::Ask(&view, GETBUNDLE(easy_done, 24), _("Your video is ready"), target.wstring(), {_("Watch it"), _("Open its folder"), _("Close")});
+		if (answer == 0) wxLaunchDefaultApplication(target.wstring());
+		if (answer == 1) wxLaunchDefaultApplication(target.parent_path().wstring());
+	}
+
+public:
+	ExportPage(wxWindow *parent, SimpleView& view) : SimplePage(parent, view) {
+		AddHead(_("Finish"), _("Turn it into a video which plays everywhere, or keep the subtitles as a file of their own."));
+		int pad = FromDIP(18), gap = FromDIP(10);
+		rows->AddSpacer(FromDIP(20));
+		rows->Add(new flat::Text(this, _("Last check"), flat::Text::BIG), wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, pad));
+		checks = new wxPanel(this, -1, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL | wxCLIP_CHILDREN);
+		theme::Apply(checks);
+		checks->SetSizer(new wxBoxSizer(wxVERTICAL));
+		rows->Add(checks, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, pad));
+
+		rows->AddSpacer(FromDIP(24));
+		rows->Add(new flat::Text(this, _("What do you need?"), flat::Text::BIG), wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, pad));
+		video = new flat::Card(this, GETBUNDLE(easy_video, 24), _("Make a video"), _("Subtitles become a part of the picture. For sharing and uploading."), true, [this] { CallAfter([this] { MakeVideo(); }); });
+		video->SetStrong(true);
+		rows->AddSpacer(gap);
+		rows->Add(video, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, pad));
+		auto line = new wxBoxSizer(wxHORIZONTAL);
+		line->Add(new flat::Text(this, _("Quality"), flat::Text::DIM), wxSizerFlags().Center().Border(wxRIGHT, gap));
+		line->GetItem(static_cast<size_t>(0))->GetWindow()->SetMinSize(wxSize(GetTextExtent(_("Quality")).x + FromDIP(4), GetCharHeight() + FromDIP(4)));
+		quality = new flat::Chips(this, {_("Small file"), _("Good"), _("Best")}, false, [] { });
+		quality->SetSelection(1);
+		quality->SetMinSize(FromDIP(wxSize(260, 26)));
+		line->Add(quality, wxSizerFlags().Center());
+		rows->AddSpacer(gap);
+		rows->Add(line, wxSizerFlags().Border(wxLEFT | wxRIGHT, pad));
+		rows->AddSpacer(FromDIP(16));
+		rows->Add(new flat::Card(this, GETBUNDLE(easy_text, 24), _("Save the subtitles"), _("As a file which you can open and change again later"), true, [this] { CallAfter([this] { this->view.Save(true); }); }),
+			wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, pad));
+		rows->AddSpacer(gap);
+		rows->Add(new flat::Card(this, GETBUNDLE(easy_package, 24), _("Pack it for somebody else"), _("Subtitles and the pictures they use in one file"), true, [this] {
+			CallAfter([this] { if (this->view.Save(false)) PackImages(c); });
+		}), wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, pad));
+		rows->AddStretchSpacer();
+	}
+
+	void Enter() override { MakeChecks(); }
+	void OnChange() override { MakeChecks(); }
+	wxWindow *Find(std::string const& name) override { return name == "video" ? static_cast<wxWindow *>(video) : name == "checks" ? checks : nullptr; }
+};
+}
+
+SimplePage *MakeWordsPage(wxWindow *parent, SimpleView& view) { return new WordsPage(parent, view); }
+SimplePage *MakeTimingPage(wxWindow *parent, SimpleView& view) { return new TimingPage(parent, view); }
+SimplePage *MakeLookPage(wxWindow *parent, SimpleView& view) { return new LookPage(parent, view); }
+SimplePage *MakeExportPage(wxWindow *parent, SimpleView& view) { return new ExportPage(parent, view); }

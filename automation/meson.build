@@ -20,6 +20,14 @@ install_data(
     install_dir: automation_dir / 'demos')
 
 install_data(
+    'fxstudio/engine.lua',
+    'fxstudio/originals.bin',
+    'fxstudio/originals.txt',
+    'fxstudio/practice.jpg',
+    'fxstudio/practice.ogg',
+    install_dir: automation_dir / 'fxstudio')
+
+install_data(
     'include/cleantags.lua',
     'include/clipboard.lua',
     'include/karaskel-auto4.lua',

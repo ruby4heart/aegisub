@@ -327,6 +327,7 @@ class Render {
 			return *provider->GetFrame(frame, time * 1000, true);
 		}); };
 
+		bool simple = OPT_GET("App/Simple")->GetBool();
 		auto begin = std::chrono::steady_clock::now(), shown = begin;
 		auto next = fetch(0);
 		for (int64_t n = 0; n < count; ++n) {
@@ -352,7 +353,10 @@ class Render {
 				shown = now;
 				double seconds = std::chrono::duration<double>(now - begin).count(), speed = (n + 1) / seconds;
 				int left = static_cast<int>((count - n - 1) / speed);
-				ps->SetMessage(from_wx(fmt_tl("Frame %d of %d, %.1f frames per second, %d:%02d left", n + 1, count, speed, left / 60, left % 60)));
+				ps->SetMessage(from_wx(
+					!simple ? fmt_tl("Frame %d of %d, %.1f frames per second, %d:%02d left", n + 1, count, speed, left / 60, left % 60) :
+					left >= 60 ? fmt_tl("%d%% done, about %d more minutes", (n + 1) * 100 / count, (left + 30) / 60) :
+					fmt_tl("%d%% done, less than a minute left", (n + 1) * 100 / count)));
 			}
 		}
 		ps->SetMessage(from_wx(_("Finishing the file...")));
@@ -490,8 +494,7 @@ public:
 		speed = add(_("Speed"), {_("Fast"), _("Normal"), _("Thorough")}, 1);
 		sound = add(_("Sound"), {_("With sound"), _("Without sound")}, 0);
 
-		auto renderer = to_wx(OPT_GET("Subtitle/Provider")->GetString());
-		auto info = new wxStaticText(this, -1, fmt_tl("%d × %d, subtitles drawn by %s. It looks exactly like the preview.", provider->GetWidth(), provider->GetHeight(), renderer.AfterLast('/')));
+		auto info = new wxStaticText(this, -1, fmt_tl("%d × %d. The video is going to look exactly like the preview.", provider->GetWidth(), provider->GetHeight()));
 		info->SetForegroundColour(p.text);
 		wxString warning;
 		if (provider->IsHDRorWCG()) warning = _("This is an HDR video. The result only has 8 bits per colour and will look different.");
@@ -524,4 +527,21 @@ public:
 void ShowFxRenderDialog(agi::Context *c) {
 	c->videoController->Stop();
 	RenderDialog(c).ShowModal();
+}
+
+bool EncodeVideo(agi::Context *c, agi::fs::path const& target, int quality, wxWindow *parent) {
+	c->videoController->Stop();
+	auto provider = c->project->VideoProvider();
+	auto constant = ConstantRate(c->project->Timecodes(), provider->GetFrameCount());
+	Settings s;
+	s.target = target;
+	if (!agi::fs::HasExtension(target, "mp4") && !agi::fs::HasExtension(target, "mkv")) s.target += ".mp4";
+	s.end = c->videoController->TimeAtFrame(provider->GetFrameCount());
+	s.rate = constant.empty() ? "60000/1001" : constant;
+	s.fps = Value(s.rate);
+	s.original_rate = !constant.empty();
+	static constexpr int crf[] = {24, 18, 13};
+	s.crf = crf[std::clamp(quality, 0, 2)];
+	s.preset = quality == 2 ? "slow" : "medium";
+	return Render(c, s).Run(parent);
 }

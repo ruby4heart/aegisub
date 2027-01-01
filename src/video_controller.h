@@ -100,6 +100,9 @@ class VideoController final : public wxEvtHandler {
 	/// The current AR type
 	AspectRatio ar_type = AspectRatio::Default;
 
+	/// Show the start of every line which gets chosen
+	bool follow_line = true;
+
 	/// Cached option for audio playing when frame stepping
 	const agi::OptionValue* playAudioOnStep;
 
@@ -128,6 +131,12 @@ public:
 
 	/// Get the current frame number
 	int GetFrameN() const { return frame_n; }
+
+	/// Get the time which can be seen and heard at the moment, not only the one of the frame
+	int GetPlayTime() const;
+
+	/// Should the video go to the start of every line which gets chosen? Overrides the option.
+	void SetFollowLine(bool follow) { follow_line = follow; }
 
 	/// Get the actual aspect ratio from a predefined AR type
 	double GetARFromType(AspectRatio type) const;
@@ -163,6 +172,8 @@ public:
 	void PrevFrame();
 	/// Seek to the beginning of the current line, then play to the end of it
 	void PlayLine();
+	/// Play a part of the video
+	void PlayRange(int start, int end);
 	/// Stop playing
 	void Stop();
 

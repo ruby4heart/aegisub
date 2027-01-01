@@ -45,9 +45,56 @@
 #include <libaegisub/format.h>
 #include <boost/gil.hpp>
 
+#include <cmath>
 #include <limits>
+#include <wx/image.h>
+#include <wx/log.h>
 
 namespace {
+std::string DecodePath(std::string const& str) {
+	std::string ret;
+	for (size_t i = 0; i < str.size(); ++i) {
+		if (str[i] == '%' && i + 2 < str.size()) {
+			ret += static_cast<char>(strtol(str.substr(i + 1, 2).c_str(), nullptr, 16));
+			i += 2;
+		}
+		else
+			ret += str[i];
+	}
+	return ret;
+}
+
+/// Fill everything with a picture, cut off what is too much
+bool DrawPicture(unsigned char *out, int width, int height, std::string const& path) {
+	wxLogNull no_messages;
+	wxImage image(wxString::FromUTF8(path));
+	if (!image.IsOk()) return false;
+	double scale = std::max(static_cast<double>(width) / image.GetWidth(), static_cast<double>(height) / image.GetHeight());
+	int w = std::max(width, static_cast<int>(std::lround(image.GetWidth() * scale))), h = std::max(height, static_cast<int>(std::lround(image.GetHeight() * scale)));
+	image.Rescale(w, h, scale < 1 ? wxIMAGE_QUALITY_BOX_AVERAGE : wxIMAGE_QUALITY_BICUBIC);
+	auto data = image.GetData();
+	for (int y = 0; y < height; ++y) {
+		auto in = data + (static_cast<size_t>(y + (h - height) / 2) * w + (w - width) / 2) * 3;
+		for (int x = 0; x < width; ++x, in += 3, out += 4)
+			out[0] = in[2], out[1] = in[1], out[2] = in[0], out[3] = 0;
+	}
+	return true;
+}
+
+/// Diagonal gradient. The noise keeps it free of visible steps.
+void DrawGradient(unsigned char *out, int width, int height, agi::Color from, agi::Color to) {
+	unsigned noise = 1;
+	double a[] = {static_cast<double>(from.b), static_cast<double>(from.g), static_cast<double>(from.r)}, b[] = {static_cast<double>(to.b), static_cast<double>(to.g), static_cast<double>(to.r)};
+	for (int y = 0; y < height; ++y)
+		for (int x = 0; x < width; ++x, out += 4) {
+			double t = (static_cast<double>(x) / width * .35 + static_cast<double>(y) / height * .65);
+			noise = noise * 1103515245 + 12345;
+			double shake = (noise >> 16 & 255) / 255.;
+			for (int i = 0; i < 3; ++i) out[i] = static_cast<unsigned char>(a[i] + (b[i] - a[i]) * t + shake);
+			out[3] = 0;
+		}
+}
+
 constexpr ptrdiff_t max_dummy_frame_bytes = 256 * 1024 * 1024;
 
 ptrdiff_t checked_frame_size(int width, int height) {
@@ -63,7 +110,7 @@ ptrdiff_t checked_frame_size(int width, int height) {
 }
 }
 
-DummyVideoProvider::DummyVideoProvider(agi::vfr::Framerate fps, int frames, int width, int height, agi::Color colour, bool pattern)
+DummyVideoProvider::DummyVideoProvider(agi::vfr::Framerate fps, int frames, int width, int height, agi::Color colour, std::string const& pattern)
 : framecount(frames)
 , fps(fps)
 , width(width)
@@ -86,7 +133,11 @@ DummyVideoProvider::DummyVideoProvider(agi::vfr::Framerate fps, int frames, int 
 		bgra8_pixel_t(blue, green, red, 0)
 	};
 
-	if (pattern) {
+	if (pattern.size() > 1 && pattern[0] == 'i' && DrawPicture(data.data(), width, height, DecodePath(pattern.substr(1))))
+		return;
+	if (pattern.size() == 7 && pattern[0] == 'g')
+		DrawGradient(data.data(), width, height, colour, agi::Color("#" + pattern.substr(1)));
+	else if (pattern == "c") {
 		// Generate light version
 		unsigned char h, s, l;
 		rgb_to_hsl(red, blue, green, &h, &s, &l);
@@ -135,7 +186,20 @@ std::optional<agi::vfr::Framerate> DummyVideoProvider::TryParseFramerate(std::st
 }
 
 std::string DummyVideoProvider::MakeFilename(std::string fps, int frames, int width, int height, agi::Color colour, bool pattern) {
-	return agi::format("?dummy:%s:%d:%d:%d:%d:%d:%d:%s", fps, frames, width, height, (int)colour.r, (int)colour.g, (int)colour.b, (pattern ? "c" : ""));
+	return MakeFilename(fps, frames, width, height, colour, pattern ? "c" : "");
+}
+
+std::string DummyVideoProvider::MakeFilename(std::string fps, int frames, int width, int height, agi::Color colour, std::string const& pattern) {
+	return agi::format("?dummy:%s:%d:%d:%d:%d:%d:%d:%s", fps, frames, width, height, (int)colour.r, (int)colour.g, (int)colour.b, pattern);
+}
+
+std::string DummyVideoProvider::EncodePath(std::string const& path) {
+	std::string ret;
+	for (unsigned char c : path) {
+		if (isalnum(c) || c == '-' || c == '_' || c == '.') ret += c;
+		else ret += agi::format("%%%02X", static_cast<int>(c));
+	}
+	return ret;
 }
 
 void DummyVideoProvider::GetFrame(int, VideoFrame &frame) {
@@ -171,7 +235,5 @@ std::unique_ptr<VideoProvider> CreateDummyVideoProvider(agi::fs::path const& fil
 	if (!try_parse(toks[i++], &green))  throw VideoOpenError("Unable to parse green colour field in dummy video parameter list");
 	if (!try_parse(toks[i++], &blue))   throw VideoOpenError("Unable to parse blue colour field in dummy video parameter list");
 
-	bool pattern = toks[i] == "c";
-
-	return std::make_unique<DummyVideoProvider>(fps.value(), frames, width, height, agi::Color(red, green, blue), pattern);
+	return std::make_unique<DummyVideoProvider>(fps.value(), frames, width, height, agi::Color(red, green, blue), toks[i]);
 }

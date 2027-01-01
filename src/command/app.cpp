@@ -45,6 +45,7 @@
 #include "../main.h"
 #include "../options.h"
 #include "../project.h"
+#include "../simple_widgets.h"
 #include "../theme.h"
 #include "../utils.h"
 
@@ -351,9 +352,8 @@ struct app_theme : public app_choice {
 	void operator()(agi::Context *c) override {
 		if (IsActive(c)) return;
 		OPT_SET(option)->SetString(value);
-		int result = wxMessageBox(_("The colours have been changed, but buttons and menus only follow after a restart. Restart now?"),
-			_("Restart Aegisub?"), wxYES_NO | wxICON_QUESTION | wxCENTER, c->parent);
-		if (result == wxYES && c->frame->Close())
+		int answer = flat::Ask(c->parent, GETBUNDLE(fx_theme, 24), _("Restart now?"), _("The new colours are complete after the program has been started again."), {_("Restart"), _("Not now")});
+		if (answer == 0 && c->frame->Close())
 			RestartAegisub();
 	}
 };
@@ -384,6 +384,19 @@ struct app_theme_classic final : public app_theme {
 	STR_MENU("&Classic theme")
 	STR_DISP("Classic theme")
 	STR_HELP("The original look of Aegisub")
+};
+
+struct app_simple final : public Command {
+	CMD_NAME("app/simple")
+	CMD_ICON(easy_magic)
+	STR_MENU("&Simple mode")
+	STR_DISP("Simple mode")
+	STR_HELP("Write, set the times, choose an effect, done. Nothing gets lost.")
+
+	void operator()(agi::Context *) override {
+		// The whole window is built again
+		wxTheApp->CallAfter([] { OPT_SET("App/Simple")->SetBool(true); });
+	}
 };
 
 struct app_workspace_timing final : public app_choice {
@@ -427,6 +440,7 @@ namespace cmd {
 		reg(std::make_unique<app_new_window>());
 		reg(std::make_unique<app_options>());
 		reg(std::make_unique<app_toggle_global_hotkeys>());
+		reg(std::make_unique<app_simple>());
 		reg(std::make_unique<app_theme_classic>());
 		reg(std::make_unique<app_theme_dark>());
 		reg(std::make_unique<app_theme_light>());

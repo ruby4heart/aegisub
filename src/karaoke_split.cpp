@@ -325,6 +325,8 @@ SyllableTiming DetectSyllables(std::vector<float> const& samples, int sample_rat
 		if (flat[s] >= flat[s - 1] && flat[s] > flat[s + 1]) sizes.push_back(peaks[s] = flat[s]);
 	std::sort(sizes.begin(), sizes.end(), std::greater<>());
 	double typical = sizes.empty() ? 1 : std::max(1e-9, sizes[std::min<size_t>(sizes.size() - 1, count * 6 / 5)]);
+	// Noise and steady tones have no syllables. In singing and music at least half of the peaks is much stronger.
+	if (sizes.empty() || sizes[std::min<size_t>(sizes.size() - 1, count / 2)] < 3) return fallback();
 	std::vector<double> score(steps);
 	for (int s = 0; s < steps; ++s)
 		for (int d = -1; d <= 1; ++d)

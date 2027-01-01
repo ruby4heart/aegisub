@@ -93,6 +93,7 @@ DialogTranslation::DialogTranslation(agi::Context *c)
 			original_text->StyleClearAll();
 			original_text->SetCaretForeground(p.text);
 			original_text->SetSelBackground(true, p.accent_soft);
+			original_text->SetSelForeground(false, p.text);
 			field->SetChild(original_text);
 		}
 		original_text->SetWrapMode(wxSTC_WRAP_WORD);

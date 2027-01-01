@@ -124,7 +124,7 @@ void VideoController::OnSubtitlesCommit(int type, const AssDialogue *changed) {
 }
 
 void VideoController::OnActiveLineChanged(AssDialogue *line) {
-	if (line && provider && OPT_GET("Video/Subtitle Sync")->GetBool()) {
+	if (line && provider && follow_line && OPT_GET("Video/Subtitle Sync")->GetBool()) {
 		Stop();
 		JumpToTime(line->Start);
 	}
@@ -207,6 +207,31 @@ void VideoController::PlayLine() {
 
 	playback_start_time = std::chrono::steady_clock::now();
 	playback.Start(10);
+}
+
+void VideoController::PlayRange(int start, int end) {
+	Stop();
+	if (!provider) return;
+	context->audioController->PlayRange(TimeRange(start, end));
+	int frame = FrameAtTime(start, agi::vfr::START);
+	start_ms = TimeAtFrame(frame);
+	end_frame = std::min(FrameAtTime(end, agi::vfr::END) + 1, provider->GetFrameCount() - 1);
+	JumpToFrame(frame);
+	playback_start_time = std::chrono::steady_clock::now();
+	playback.Start(10);
+}
+
+int VideoController::GetPlayTime() const {
+	using namespace std::chrono;
+	if (!provider) return 0;
+	if (!IsPlaying()) return TimeAtFrame(frame_n);
+	int ms = start_ms + static_cast<int>(duration_cast<milliseconds>(steady_clock::now() - playback_start_time).count());
+	// The sound can start a bit later than the clock
+	if (context->audioController->IsPlaying()) {
+		int heard = context->audioController->GetPlaybackPosition();
+		if (heard > 0 && std::abs(heard - ms) < 400) return heard;
+	}
+	return ms;
 }
 
 void VideoController::Stop() {

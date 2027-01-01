@@ -123,6 +123,11 @@ local function row_key(effect, text, seen)
 	return key .. "." .. seen[key]
 end
 
+-- Scripts see the colours of styles with the & which ends them in tags
+local function c(colour)
+	return (colour:gsub("&$", "")) .. "&"
+end
+
 local function parse(text)
 	local lines = {
 		{class = "info", section = "[Script Info]", key = "PlayResX", value = tostring(resx)},
@@ -135,7 +140,7 @@ local function parse(text)
 			local f, n = {}, tonumber
 			for x in (value .. ","):gmatch("(.-),") do f[#f + 1] = x end
 			lines[#lines + 1] = {class = "style", section = "[V4+ Styles]", raw = line, name = f[1], fontname = f[2],
-				fontsize = n(f[3]), color1 = f[4], color2 = f[5], color3 = f[6], color4 = f[7], bold = f[8] ~= "0",
+				fontsize = n(f[3]), color1 = c(f[4]), color2 = c(f[5]), color3 = c(f[6]), color4 = c(f[7]), bold = f[8] ~= "0",
 				italic = f[9] ~= "0", underline = f[10] ~= "0", strikeout = f[11] ~= "0", scale_x = n(f[12]),
 				scale_y = n(f[13]), spacing = n(f[14]), angle = n(f[15]), borderstyle = n(f[16]), outline = n(f[17]),
 				shadow = n(f[18]), align = n(f[19]), margin_l = n(f[20]), margin_r = n(f[21]), margin_t = n(f[22]),

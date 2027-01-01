@@ -38,6 +38,16 @@ struct FxApplyResult {
 /// ones nor templates
 std::vector<AssDialogue *> GetFxLines(agi::Context *c);
 
+/// Can effects be used on the line, or has it already got one?
+bool IsFxLine(AssDialogue const& line);
+/// Was the line made by a template?
+bool IsFxGenerated(AssDialogue const& line);
+bool IsFxTemplate(AssDialogue const& line);
+/// Was the template put into the file by ApplyFx?
+bool IsStudioTemplate(AssDialogue const& line);
+/// Name of the style which a copy of ApplyFx was made from
+std::string FxBaseStyle(std::string const& name);
+
 /// All lines which could have an effect, in ASS format and with their role for
 /// FxEngine::Arrange
 /// @param lines Lines which are going to have one
@@ -53,10 +63,11 @@ std::string FxSourceLine(AssDialogue const& line, std::string const& style);
 
 /// Use template rows on lines. The rows are stored in the file as well, so
 /// that the result can be generated again, by the original Aegisub, too.
-FxApplyResult ApplyFx(agi::Context *c, std::vector<AssDialogue *> const& lines, std::vector<FxRow> const& rows, int seed, wxWindow *parent);
+/// @param commit Tell everybody about the change and select the lines
+FxApplyResult ApplyFx(agi::Context *c, std::vector<AssDialogue *> const& lines, std::vector<FxRow> const& rows, int seed, wxWindow *parent, bool commit = true);
 
 /// Generate the lines of all templates in the file again
-FxApplyResult RegenerateFx(agi::Context *c, wxWindow *parent);
+FxApplyResult RegenerateFx(agi::Context *c, wxWindow *parent, bool commit = true);
 
 /// Delete generated lines and make the original ones visible again
 /// @param templates Also delete the template rows
@@ -64,4 +75,4 @@ FxApplyResult RegenerateFx(agi::Context *c, wxWindow *parent);
 size_t RemoveFx(agi::Context *c, bool templates);
 
 /// Template rows which are used for a style of the open file
-std::vector<FxRow> GetFileRows(agi::Context *c, std::string const& style);
+std::vector<FxRow> GetFileRows(agi::Context *c, std::string const& style, bool only_own = false);

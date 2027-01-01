@@ -1,5 +1,5 @@
 {
-    "audio" : [
+    "audio": [
         "time/prev",
         "time/next",
         "audio/play/selection",
@@ -26,7 +26,7 @@
         "",
         "audio/karaoke"
     ],
-    "main" : [
+    "classic": [
         "subtitle/new",
         "subtitle/open",
         "subtitle/save",
@@ -70,13 +70,37 @@
         "app/options",
         "grid/tag/cycle_hiding"
     ],
-    "video" : [
+    "main": [
+        "subtitle/new",
+        "subtitle/open",
+        "subtitle/save",
+        "",
+        "edit/undo",
+        "edit/redo",
+        "",
+        "fx/library",
+        "fx/variants",
+        "fx/generate",
+        "fx/clear",
+        "fx/fold",
+        "",
+        "fx/karaoke/auto",
+        "fx/mask",
+        "fx/render",
+        "",
+        "tool/style/manager",
+        "time/shift",
+        "tool/font_collector",
+        "",
+        "app/options"
+    ],
+    "video": [
         "video/play",
         "video/play/line",
         "video/stop",
         "video/opt/autoscroll"
     ],
-    "visual_tools" : [
+    "visual_tools": [
         "video/tool/cross",
         "video/tool/drag",
         "video/tool/rotate/z",

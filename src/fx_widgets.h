@@ -119,8 +119,10 @@ private:
 class Swatch final : public Control {
 public:
 	/// @param colour BBGGRR
-	Swatch(wxWindow *parent, wxString const& label, std::string colour, std::function<void(std::string)> on_change);
+	/// @param easy Show a small window with colours instead of the one with all the numbers
+	Swatch(wxWindow *parent, wxString const& label, std::string colour, std::function<void(std::string)> on_change, bool easy = false);
 private:
+	bool easy;
 	wxString label;
 	std::string colour;
 	std::function<void(std::string)> on_change;

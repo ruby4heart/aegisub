@@ -77,6 +77,9 @@
 #include <wx/msgdlg.h>
 #include <wx/stackwalk.h>
 #include <wx/utils.h>
+#ifdef _WIN32
+#include <wx/msw/private.h>
+#endif
 
 namespace config {
 	agi::Options *opt = nullptr;
@@ -431,6 +434,19 @@ bool AegisubApp::OnInit() {
 	return true;
 }
 
+int AegisubApp::FilterEvent(wxEvent& evt) {
+#ifdef _WIN32
+	// Keys which are pressed in a window of the system, e.g. while typing the
+	// name of a file, are offered to the window which opened it first. Our
+	// shortcuts must not take them away.
+	if (evt.GetEventType() == wxEVT_CHAR_HOOK) {
+		HWND active = ::GetActiveWindow();
+		if (active && !wxFindWinFromHandle(active)) return Event_Ignore;
+	}
+#endif
+	return wxApp::FilterEvent(evt);
+}
+
 int AegisubApp::OnExit() {
 	for (auto frame : frames)
 		delete frame;
@@ -573,5 +589,5 @@ void AegisubApp::OpenFiles(wxArrayStringsAdapter filenames) {
 	for (size_t i = 0; i < filenames.GetCount(); ++i)
 		files.push_back(from_wx(filenames[i]));
 	if (!files.empty())
-		frames[0]->context->project->LoadList(files);
+		frames[0]->OpenFiles(files);
 }

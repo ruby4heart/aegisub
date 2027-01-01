@@ -57,6 +57,7 @@
 #include "options.h"
 #include "project.h"
 #include "subs_controller.h"
+#include "simple_view.h"
 #include "subs_edit_box.h"
 #include "utils.h"
 #include "version.h"
@@ -84,14 +85,14 @@ enum {
 
 /// Handle files drag and dropped onto Aegisub
 class AegisubFileDropTarget final : public wxFileDropTarget {
-	agi::Context *context;
+	FrameMain *frame;
 public:
-	AegisubFileDropTarget(agi::Context *context) : context(context) { }
+	AegisubFileDropTarget(FrameMain *frame) : frame(frame) { }
 	bool OnDropFiles(wxCoord, wxCoord, wxArrayString const& filenames) override {
 		std::vector<agi::fs::path> files;
 		for (wxString const& fn : filenames)
 			files.push_back(from_wx(fn));
-		agi::dispatch::Main().Async([=, this] { context->project->LoadList(files); });
+		agi::dispatch::Main().Async([=, this] { frame->OpenFiles(files); });
 		return true;
 	}
 };
@@ -156,13 +157,15 @@ FrameMain::FrameMain()
 	}
 
 	StartupLog("Set up drag/drop target");
-	SetDropTarget(new AegisubFileDropTarget(context.get()));
+	SetDropTarget(new AegisubFileDropTarget(this));
 
 	StartupLog("Load default file");
 	context->project->CloseSubtitles();
 
 	StartupLog("Display main window");
 	AddFullScreenButton(this);
+	BindConnection(OPT_SUB("App/Simple", [this](agi::OptionValue const& opt) { SetSimple(opt.GetBool()); }));
+	if (OPT_GET("App/Simple")->GetBool()) SetSimple(true);
 	Show();
 	SetDisplayMode(1, 1);
 
@@ -170,10 +173,61 @@ FrameMain::FrameMain()
 }
 
 FrameMain::~FrameMain () {
+	if (simple) {
+		delete simple;
+		simple = nullptr;
+		delete menuBar;
+	}
 	context->project->CloseAudio();
 	context->project->CloseVideo();
 
 	DestroyChildren();
+}
+
+void FrameMain::SetSimple(bool on) {
+	if (on == !!simple) return;
+	Freeze();
+	context->videoController->Stop();
+	if (on) {
+		if (auto detached = context->dialog->Get<DialogDetachedVideo>()) detached->Close();
+		menuBar = GetMenuBar();
+		SetMenuBar(nullptr);
+		GetStatusBar()->Hide();
+		contents->Hide();
+		simple = new SimpleView(this, context.get());
+		GetSizer()->Add(simple, wxSizerFlags(1).Expand());
+		SetMinSize(FromDIP(wxSize(1060, 640)));
+	}
+	else {
+		delete simple;
+		simple = nullptr;
+		SetMinSize(wxDefaultSize);
+		contents->Show();
+		SetMenuBar(menuBar);
+		menuBar = nullptr;
+		GetStatusBar()->Show();
+	}
+	SendSizeEvent();
+	Thaw();
+	if (!on) {
+		// Nothing of this was followed while it wasn't visible
+		showVideo = showAudio = true;
+		ArrangeContents();
+		SetDisplayMode(1, 1);
+		if (context->project->VideoProvider()) ResetZoom();
+		UpdateStatus();
+		context->videoController->JumpToFrame(context->videoController->GetFrameN());
+		context->subsGrid->SetFocus();
+	}
+	try {
+		config::opt->Flush();
+	}
+	catch (agi::Exception const&) { /* only the choice is forgotten */ }
+}
+
+void FrameMain::OpenFiles(std::vector<agi::fs::path> const& files) {
+	if (simple) simple->Open(files);
+	else context->project->LoadList(files);
 }
 
 void FrameMain::EnableToolBar(agi::OptionValue const& opt) {
@@ -197,7 +251,7 @@ void FrameMain::InitContents() {
 	StartupLog("Initialize toolbar");
 	topBar = new wxPanel(contents);
 	auto bar = new wxBoxSizer(wxHORIZONTAL);
-	auto tools = toolbar::GetToolbar(topBar, "main", context.get(), "Default", false, true);
+	auto tools = toolbar::GetToolbar(topBar, theme::IsModern() ? "main" : "classic", context.get(), "Default", false, true);
 	bar->Add(tools, wxSizerFlags(1).Expand().Border(wxLEFT, FromDIP(theme::IsModern() ? 4 : 0)));
 	if (theme::IsModern()) {
 		static const std::string names[] = {"timing", "fx", "proof"};
@@ -207,7 +261,10 @@ void FrameMain::InitContents() {
 		auto update = [=](agi::OptionValue const& opt) { workspaces->SetSelection(opt.GetString() == "fx" ? 1 : opt.GetString() == "proof" ? 2 : 0); };
 		update(*OPT_GET("App/Workspace"));
 		BindConnection(OPT_SUB("App/Workspace", update));
-		bar->Add(workspaces, wxSizerFlags().Center().Border(wxLEFT | wxRIGHT, FromDIP(8)));
+		bar->Add(workspaces, wxSizerFlags().Center().Border(wxLEFT, FromDIP(8)));
+		auto easy = new flat::Button(topBar, _("Simple mode"), flat::Button::NORMAL, GETBUNDLE(easy_magic, 18), _("Write, set the times, choose an effect, done. Nothing gets lost."));
+		easy->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { cmd::call("app/simple", context.get()); });
+		bar->Add(easy, wxSizerFlags().Center().Border(wxLEFT | wxRIGHT, FromDIP(8)));
 	}
 	auto edge = new wxPanel(topBar, -1, wxDefaultPosition, wxSize(-1, 1));
 	edge->SetBackgroundColour(theme::IsModern() ? theme::Get().border : wxSystemSettings::GetColour(wxSYS_COLOUR_3DLIGHT));
@@ -233,6 +290,11 @@ void FrameMain::InitContents() {
 	ArrangeContents();
 	BindConnection(OPT_SUB("App/Workspace", [this](agi::OptionValue const&) { ArrangeContents(); }));
 	BindConnection(OPT_SUB("App/Theme", [this](agi::OptionValue const&) { Refresh(); }));
+
+	// With more than one child the frame doesn't do this on its own
+	auto frame_sizer = new wxBoxSizer(wxVERTICAL);
+	frame_sizer->Add(contents, wxSizerFlags(1).Expand());
+	SetSizer(frame_sizer);
 
 	StartupLog("Leaving InitContents");
 }
@@ -284,7 +346,7 @@ void FrameMain::ArrangeContents() {
 }
 
 void FrameMain::SetDisplayMode(int video, int audio) {
-	if (!IsShownOnScreen()) return;
+	if (!IsShownOnScreen() || simple) return;
 
 	bool sv = false, sa = false;
 
@@ -327,7 +389,15 @@ void FrameMain::UpdateTitle() {
 	if (GetTitle() != newTitle) SetTitle(newTitle);
 }
 
+void FrameMain::ResetZoom() {
+	auto provider = context->project->VideoProvider();
+	double width = GetSize().x * .5, height = GetSize().y * .55, zoom = 1;
+	while (zoom > .125 && (provider->GetWidth() * zoom > width || provider->GetHeight() * zoom > height)) zoom -= .125;
+	context->videoDisplay->SetWindowZoom(zoom);
+}
+
 void FrameMain::OnVideoOpen(AsyncVideoProvider *provider) {
+	if (simple) return;
 	if (!provider) {
 		SetDisplayMode(0, -1);
 		return;
@@ -359,6 +429,7 @@ void FrameMain::OnVideoDetach(agi::OptionValue const& opt) {
 }
 
 void FrameMain::StatusTimeout(wxString text,int ms) {
+	if (simple) return;
 	SetStatusText(text,1);
 	StatusClear.SetOwner(this, ID_APP_TIMER_STATUSCLEAR);
 	StatusClear.Start(ms,true);
@@ -376,6 +447,8 @@ void FrameMain::OnCloseWindow(wxCloseEvent &event) {
 
 	context->videoController->Stop();
 	context->audioController->Stop();
+
+	if (simple) simple->Settle();
 
 	// Ask user if he wants to save first
 	if (context->subsController->TryToClose(event.CanVeto()) == wxCANCEL) {
@@ -408,6 +481,10 @@ void FrameMain::OnSubtitlesOpen() {
 }
 
 void FrameMain::OnKeyDown(wxKeyEvent &event) {
+	if (simple) {
+		if (!simple->OnKey(event)) event.Skip();
+		return;
+	}
 	hotkey::check("Main Frame", context.get(), event);
 }
 

@@ -17,6 +17,7 @@
 #pragma once
 
 #include <libaegisub/color.h>
+#include <libaegisub/fs.h>
 
 #include <functional>
 #include <string>
@@ -68,6 +69,10 @@ void ShowAutomationDialog(agi::Context *c);
 void ShowFxMaskDialog(agi::Context *c);
 /// Make a video with the subtitles
 void ShowFxRenderDialog(agi::Context *c);
+/// Make a video with subtitles without any questions
+/// @param quality 0: small file, 1: good, 2: best
+/// @return Did it work? Shows the error if there was one.
+bool EncodeVideo(agi::Context *c, agi::fs::path const& target, int quality, wxWindow *parent);
 void ShowFxStudio(agi::Context *c);
 /// Open the studio and its window with nine versions of the templates in the file
 void ShowFxVariants(agi::Context *c);

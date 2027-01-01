@@ -7645,13 +7645,13 @@ msgid "Browse, combine, adjust and use effects"
 msgstr "浏览、组合、调节并套用特效"
 
 msgid "&Variant wall..."
-msgstr "变体墙(&V)..."
+msgstr "九种花样(&V)..."
 
 msgid "Variant wall"
-msgstr "变体墙"
+msgstr "九种花样"
 
 msgid "Compare nine versions of the templates used for the selected line"
-msgstr "对比选中行所用模板的九种变体"
+msgstr "把选中这句的特效变出九种样子，挑一种"
 
 msgid "&Generate effects again"
 msgstr "重新生成特效(&G)"
@@ -7699,10 +7699,10 @@ msgid "Put the subtitles and all images they use into one zip file to pass them 
 msgstr "把字幕和用到的所有图片放进一个 zip，发给别人不丢图"
 
 msgid "&Encode video..."
-msgstr "一键压制(&E)..."
+msgstr "导出视频(&E)..."
 
 msgid "Encode video"
-msgstr "一键压制"
+msgstr "导出视频"
 
 msgid "Make a video with the subtitles burned in"
 msgstr "生成带内嵌字幕的视频"
@@ -7753,7 +7753,7 @@ msgid "Loading the subtitles..."
 msgstr "正在载入字幕..."
 
 msgid "The video could not be encoded:"
-msgstr "视频压制失败："
+msgstr "视频导出失败："
 
 msgid "Save video"
 msgstr "保存视频"
@@ -7762,7 +7762,7 @@ msgid "The video can't replace the file it's made from. Choose another name."
 msgstr "不能覆盖正在使用的源文件，请换个文件名。"
 
 msgid "The video is ready."
-msgstr "视频压制完成。"
+msgstr "视频导出完成。"
 
 msgid "Open its folder?"
 msgstr "打开所在文件夹吗？"
@@ -7772,7 +7772,7 @@ msgstr "全部"
 
 #, c-format
 msgid "Around the %d selected lines"
-msgstr "只压选中的 %d 行前后"
+msgstr "只导出选中的 %d 行前后"
 
 msgid "Part"
 msgstr "范围"
@@ -7828,7 +7828,7 @@ msgid "This is an HDR video. The result only has 8 bits per colour and will look
 msgstr "这是 HDR 视频，压出来只有 8 位色深，颜色会和原片不同。"
 
 msgid "The video has a variable frame rate. The result gets a constant one with the same timing."
-msgstr "这是可变帧率视频，压出来会变成固定帧率，时间轴不变。"
+msgstr "这个视频的帧率会变化，导出后会变成固定帧率，时间不受影响。"
 
 msgid "Choose file and start"
 msgstr "选择位置并开始"
@@ -7864,7 +7864,7 @@ msgid "Amount"
 msgstr "数量"
 
 msgid "Movement"
-msgstr "移动幅度"
+msgstr "力度"
 
 msgid "Randomness"
 msgstr "随机幅度"
@@ -7885,7 +7885,7 @@ msgid "Generating..."
 msgstr "正在生成..."
 
 msgid "Every picture uses different random numbers. Also change:"
-msgstr "每格的随机数都不同，还可以一起变："
+msgstr "每格的细节都不一样，还可以一起变："
 
 msgid "Colours"
 msgstr "颜色"
@@ -7960,7 +7960,7 @@ msgstr "加入特效后，可在这里调颜色、时间和数量"
 
 #, c-format
 msgid "Random numbers: %d"
-msgstr "随机编号：%d"
+msgstr "花样编号：%d"
 
 #, c-format
 msgid "Done: %d lines became %d. Ctrl+Z takes it back."
@@ -8070,16 +8070,16 @@ msgid "Show the text as large as possible"
 msgstr "把文字放到最大来看"
 
 msgid "Roll again"
-msgstr "换一组"
+msgstr "换个花样"
 
 msgid "Use other random numbers"
-msgstr "换一组随机数"
+msgstr "特效不变，细节换一种样子"
 
 msgid "Nine variants"
-msgstr "九宫格变体"
+msgstr "九种花样"
 
 msgid "Compare nine versions and lock the one you like"
-msgstr "对比九种变体，锁定喜欢的那个"
+msgstr "同时看九种样子，挑一种"
 
 msgid "Save as mine"
 msgstr "存为我的"
@@ -8163,13 +8163,13 @@ msgid "Memory for smooth preview (MB)"
 msgstr "流畅预览可用内存（MB）"
 
 msgid "Smooth preview: draw effects in the background"
-msgstr "流畅预览：在后台提前渲染特效"
+msgstr "流畅预览：提前在后台画好特效"
 
 msgid "Effects"
 msgstr "特效"
 
 msgid "Variants"
-msgstr "变体"
+msgstr "花样"
 
 msgid "Generate"
 msgstr "生成"
@@ -8181,7 +8181,7 @@ msgid "Masks"
 msgstr "贴图"
 
 msgid "Encode"
-msgstr "压制"
+msgstr "导出视频"
 
 msgid "Proofreading"
 msgstr "校对"
@@ -8226,3 +8226,815 @@ msgstr "把同时出现的字幕各自的位置写进行边距，套用卡拉OK�
 
 msgid "All of these lines already are where karaoke templates put them."
 msgstr "这些字幕不用调整：套用模板后也会在原来的位置。"
+
+#, c-format
+msgid "Repaired: %s"
+msgstr "已修复：%s"
+
+msgid "There is no font with this name"
+msgstr "没有叫这个名字的字体"
+
+msgid "Choose a font"
+msgstr "选一个字体"
+
+msgid "Search for a name"
+msgstr "搜字体名字"
+
+msgid "With Chinese characters"
+msgstr "有中文的"
+
+msgid "All fonts"
+msgstr "全部字体"
+
+msgid "change the text"
+msgstr "改文字"
+
+msgid "import lyrics"
+msgstr "导入歌词"
+
+msgid "change the look"
+msgstr "改样子"
+
+#, c-format
+msgid "%d sentences, %d with translation"
+msgstr "一共 %d 句，其中 %d 句有翻译"
+
+#, c-format
+msgid "%d sentences"
+msgstr "一共 %d 句"
+
+#, c-format
+msgid "These lyrics come with their times: %d sentences are ready. You can choose an effect now."
+msgstr "这份歌词自带时间，%d 句都对好了，可以直接去选特效。"
+
+msgid "This looks like lyrics with translation, so every second line is the translation now."
+msgstr "看起来是带翻译的歌词，已经按“一行原文、一行翻译”来排。"
+
+msgid "Write the text"
+msgstr "写字幕"
+
+msgid "One sentence per line. You can also paste the whole lyrics, or drag a lyrics file into the window."
+msgstr "一行写一句。也可以整段粘贴歌词，或者把歌词文件拖进来。"
+
+msgid "From a file"
+msgstr "从文件导入"
+
+msgid "Text, LRC and SRT files. Times are used as well if there are any."
+msgstr "支持 TXT、LRC、SRT。文件里有时间的话会一起用上。"
+
+msgid "With translation"
+msgstr "有翻译"
+
+msgid "The line below a sentence is its translation. It's shown smaller and below the sentence."
+msgstr "一行原文、一行翻译。翻译会用小一点的字显示在原文下面。"
+
+msgid "The translation was removed. Undo brings it back."
+msgstr "翻译已经去掉，点“撤销”可以找回来。"
+
+msgid "There is an empty line below every sentence now. Write the translation there."
+msgstr "每句下面都空了一行，把翻译写在那里就行。"
+
+msgid "Write or paste the lyrics here.\n\nFor example:\nThe first sentence\nThe second sentence"
+msgstr "在这里打字，或者粘贴歌词。\n\n比如：\n第一句歌词\n第二句歌词"
+
+msgid "Next: set the times"
+msgstr "下一步：对时间"
+
+msgid "set the time"
+msgstr "对时间"
+
+msgid "Every sentence has its time now. Well done!"
+msgstr "每一句都对好时间了，真棒！"
+
+msgid "change the time"
+msgstr "改时间"
+
+msgid "Back where it was"
+msgstr "回到原来的时间了"
+
+#, c-format
+msgid "All sentences are %s seconds earlier"
+msgstr "所有句子都提前了 %s 秒"
+
+#, c-format
+msgid "All sentences are %s seconds later"
+msgstr "所有句子都推后了 %s 秒"
+
+msgid "All sentences have their time"
+msgstr "全部对好了"
+
+msgid "Play it and watch if everything fits"
+msgstr "播放一遍，看看合不合适"
+
+#, c-format
+msgid "After that: %s"
+msgstr "接下来：%s"
+
+msgid "Set the times"
+msgstr "对时间"
+
+msgid "Start the song. Hold the space bar down while a sentence is sung and let go when it ends. That's all."
+msgstr "按一下空格开始播放，唱的时候按住，唱完松开。"
+
+msgid "Once more"
+msgstr "退回一句"
+
+msgid "Go back one sentence and try it again (Backspace)"
+msgstr "回到上一句，重新对一次（退格键）"
+
+msgid "Start at this sentence"
+msgstr "从选中的这句开始"
+
+msgid "Set the time of the chosen sentence again, and of the ones after it if you want"
+msgstr "重新对选中的这一句，后面的想重对也可以接着按"
+
+msgid "Stop the song (Esc)"
+msgstr "停止播放（Esc）"
+
+msgid "Does everything come too late or too early?"
+msgstr "字幕整体偏早或偏晚？"
+
+msgid "Earlier"
+msgstr "早一点"
+
+msgid "All sentences 0.1 seconds earlier"
+msgstr "所有句子提前 0.1 秒"
+
+msgid "Later"
+msgstr "晚一点"
+
+msgid "All sentences 0.1 seconds later"
+msgstr "所有句子推后 0.1 秒"
+
+msgid "Next: choose the look"
+msgstr "下一步：选特效"
+
+msgid "Set the time of at least one sentence first, otherwise it's never shown."
+msgstr "至少先给一句对好时间，不然字幕不会出现。"
+
+msgid "Some sentences don't have a time yet"
+msgstr "还有几句没对时间"
+
+#, c-format
+msgid "%d sentences wouldn't be shown in the video."
+msgstr "有 %d 句没有时间，不会出现在视频里。"
+
+msgid "Go on with them"
+msgstr "接着对完"
+
+msgid "Skip them for now"
+msgstr "先跳过"
+
+msgid "Clean white"
+msgstr "清爽白"
+
+msgid "Warm yellow"
+msgstr "暖阳黄"
+
+msgid "Cherry pink"
+msgstr "樱花粉"
+
+msgid "Sea blue"
+msgstr "海盐蓝"
+
+msgid "Mint"
+msgstr "薄荷绿"
+
+msgid "Fire"
+msgstr "热血红"
+
+msgid "Dream violet"
+msgstr "梦幻紫"
+
+msgid "Dark on white"
+msgstr "黑字白边"
+
+msgid "No sentence has a time yet, so there is nothing to see. Set the times first."
+msgstr "还没有对时间，特效没法显示。先去第 2 步对时间吧。"
+
+msgid "This effect doesn't work with these sentences. Please choose another one."
+msgstr "这个特效和现在的字幕合不来，换一个试试。"
+
+msgid "Colour of the effect, click to change it"
+msgstr "特效的颜色，点一下可以换"
+
+msgid "My own"
+msgstr "我的收藏"
+
+msgid "Many more"
+msgstr "更多"
+
+msgid "Surprise me"
+msgstr "帮我挑"
+
+msgid "Choose any of the effects"
+msgstr "随便挑一个给你看看"
+
+msgid "Shuffle"
+msgstr "换个花样"
+
+msgid "The same effect, but stars, petals and so on are at other places"
+msgstr "特效不变，星星、花瓣这些换个位置"
+
+msgid "No effect"
+msgstr "不要特效"
+
+msgid "Only show the text"
+msgstr "只显示文字"
+
+msgid "Soft"
+msgstr "柔和"
+
+msgid "Strong"
+msgstr "夸张"
+
+msgid "Less movement"
+msgstr "动得少一点"
+
+msgid "As in the picture"
+msgstr "和图上一样"
+
+msgid "More movement"
+msgstr "动得多一点"
+
+msgid "All sentences"
+msgstr "所有句子"
+
+msgid "Only this one"
+msgstr "只这一句"
+
+msgid "Every sentence gets the effect"
+msgstr "每一句都用这个特效"
+
+msgid "Only the chosen sentence gets another effect. Click on a block below the video to choose one."
+msgstr "只给选中的这一句换特效。点视频下面的方块可以选别的句子。"
+
+#, c-format
+msgid "The next effect is only for: %s"
+msgstr "接下来选的特效只给这一句：%s"
+
+msgid "Translation, too"
+msgstr "翻译也用"
+
+msgid "Use the same effect for the translation. Otherwise it's only faded in and out."
+msgstr "翻译也用同样的特效。不选的话，翻译只会淡入淡出。"
+
+msgid "Sentences"
+msgstr "原文"
+
+#, c-format
+msgid "Font: %s"
+msgstr "字体：%s"
+
+msgid "Choose another font"
+msgstr "换一个字体"
+
+msgid "Edge width"
+msgstr "描边粗细"
+
+msgid "Choose the look"
+msgstr "选特效"
+
+msgid "Click on an effect and it's played at once. You can change your mind as often as you want."
+msgstr "点一下喜欢的特效，马上就能看到效果，想换多少次都行。"
+
+msgid "Font and colours"
+msgstr "字体和颜色"
+
+msgid "Next: finish the video"
+msgstr "下一步：导出"
+
+msgid "repair"
+msgstr "修复"
+
+msgid "Repaired. Undo brings back how it was before."
+msgstr "修好了。点“撤销”可以恢复原样。"
+
+#, c-format
+msgid "%d sentences don't have a time and won't be shown"
+msgstr "有 %d 句没对时间，不会显示"
+
+#, c-format
+msgid "%d sentences are still there when the next one starts"
+msgstr "有 %d 句还没消失，下一句就出来了"
+
+msgid "Repair"
+msgstr "修好它"
+
+#, c-format
+msgid "%d sentences are gone before anyone could read them"
+msgstr "有 %d 句一闪而过，来不及看"
+
+#, c-format
+msgid "%d sentences start after the end of the video"
+msgstr "有 %d 句在视频结束之后才出现"
+
+msgid "Look at the times"
+msgstr "去看看时间"
+
+msgid "Use another one"
+msgstr "换成有的字体"
+
+msgid "The longest translation is wider than the picture"
+msgstr "最长的一句翻译超出了画面"
+
+msgid "The longest sentence is wider than the picture"
+msgstr "最长的一句超出了画面"
+
+msgid "Make the text smaller"
+msgstr "把字调小"
+
+msgid "Everything was checked and looks good. You can finish it."
+msgstr "检查过了，没有问题，可以导出。"
+
+msgid "My video"
+msgstr "我的视频"
+
+msgid " with subtitles"
+msgstr "_字幕版"
+
+msgid "Videos"
+msgstr "视频"
+
+msgid "The video can't replace the file it's made from. Please choose another name."
+msgstr "不能盖掉原来的视频，换个名字吧。"
+
+msgid "Your video is ready"
+msgstr "视频做好了"
+
+msgid "Watch it"
+msgstr "现在就看"
+
+msgid "Open its folder"
+msgstr "打开所在文件夹"
+
+msgid "Finish"
+msgstr "导出"
+
+msgid "Turn it into a video which plays everywhere, or keep the subtitles as a file of their own."
+msgstr "做成到哪都能播的视频，或者单独保存字幕文件。"
+
+msgid "Last check"
+msgstr "出片前体检"
+
+msgid "What do you need?"
+msgstr "你想要什么？"
+
+msgid "Make a video"
+msgstr "导出视频"
+
+msgid "Subtitles become a part of the picture. For sharing and uploading."
+msgstr "字幕直接做进画面里，适合发给朋友、上传网站"
+
+msgid "Best"
+msgstr "最清晰"
+
+msgid "Save the subtitles"
+msgstr "保存字幕文件"
+
+msgid "As a file which you can open and change again later"
+msgstr "以后还能打开接着改"
+
+msgid "Pack it for somebody else"
+msgstr "打包发给别人"
+
+msgid "Subtitles and the pictures they use in one file"
+msgstr "字幕和用到的图片放进一个压缩包"
+
+msgid "End the tutorial"
+msgstr "结束教程"
+
+#, c-format
+msgid "Tutorial, %d of %d"
+msgstr "新手教程 %d / %d"
+
+msgid "Here is where the lyrics go"
+msgstr "歌词写在这里"
+
+msgid "One sentence per line, like in a letter. A song for practice is already open. Write something of your own, or let the program fill in lyrics which fit to the song."
+msgstr "一行写一句。练习用的歌已经打开了。你可以自己写几句，也可以让我帮你填好配这首歌的歌词。"
+
+msgid "Fill it in for me"
+msgstr "帮我填好"
+
+msgid "Well done. On to the next step"
+msgstr "写好了，去下一步"
+
+msgid "The large button at the bottom always leads to the next step. At the top you can see where you are, and go back at any time."
+msgstr "每一步做完，点下面这个大按钮就行。最上面能看到自己在第几步，随时可以点回去改。"
+
+msgid "Now the sentences learn when to appear"
+msgstr "告诉它每句什么时候出现"
+
+msgid "Press the space bar once to start the song. As soon as you hear the melody of the first sentence, hold the space bar down. Let go when it ends. Then the same for the next one."
+msgstr "先按一下空格开始放歌。听到第一句的旋律响起，就按住空格不放，这句唱完再松开。下一句也一样。"
+
+msgid "Show me"
+msgstr "演示给我看"
+
+msgid "That's how it's done!"
+msgstr "就是这样！"
+
+msgid "Do the rest for me"
+msgstr "剩下的帮我对好"
+
+msgid "Every sentence is a block"
+msgstr "每一句都是一个方块"
+
+msgid "Grab a block with the mouse to move it, or its edges to make it longer or shorter. A double-click plays it. This is how you repair small mistakes."
+msgstr "用鼠标拖方块，可以整句提前或推后；拖它的两边，可以变长变短；双击能听这一句。哪句不准就拖哪句。"
+
+msgid "Got it"
+msgstr "知道了"
+
+msgid "Now the fun part"
+msgstr "最好玩的来了"
+
+msgid "Go to the next step to choose an effect."
+msgstr "去下一步，挑一个特效。"
+
+msgid "Click on any effect"
+msgstr "随便点一个特效"
+
+msgid "It's used for all sentences and played right away. Try a few of them. Move the mouse over a picture to see it move."
+msgstr "点一下就会用在每一句上，并且马上放给你看。多点几个试试，鼠标停在图上，图也会动。"
+
+msgid "Looks good, doesn't it?"
+msgstr "是不是很好看？"
+
+msgid "Go on"
+msgstr "继续"
+
+msgid "Nearly there"
+msgstr "马上就完成了"
+
+msgid "The last step makes a video out of it."
+msgstr "最后一步，把它变成视频。"
+
+msgid "And this makes the video"
+msgstr "点这里就是成片"
+
+msgid "The program has already checked if anything is wrong. Click here to save the video, or keep the subtitles as a file to go on later. That's everything, you can do it now!"
+msgstr "上面已经自动帮你检查过有没有问题。点这里导出视频；想以后接着改，就保存字幕文件。恭喜，你已经会做特效字幕了！"
+
+msgid "Finish the tutorial"
+msgstr "学会了"
+
+msgid "What do you want to put subtitles on?"
+msgstr "想给什么加字幕？"
+
+msgid "Choose one, or drag a file into the window."
+msgstr "点一个开始，或者直接把文件拖进来。"
+
+msgid "I have a video"
+msgstr "我有视频"
+
+msgid "Write lyrics or subtitles on top of it, with effects"
+msgstr "给视频配上带特效的歌词或字幕"
+
+msgid "I only have a song"
+msgstr "我只有一首歌"
+
+msgid "The background can be a picture of yours or a nice colour"
+msgstr "背景用自己的图片，或选个渐变色"
+
+msgid "Go on with a file"
+msgstr "接着做上次的"
+
+msgid "Open subtitles you have saved before"
+msgstr "打开以前保存的字幕文件"
+
+msgid "Is it your first time? Learn it in 3 minutes"
+msgstr "第一次用？3 分钟学会"
+
+msgid "You make a real one together with the program, everything you need is already there"
+msgstr "跟着提示亲手做一个，歌和图片都给你准备好了"
+
+msgid "Opened recently"
+msgstr "最近打开的"
+
+msgid "Back to the start page"
+msgstr "回到开始页"
+
+msgid "Undo the last step (Ctrl+Z)"
+msgstr "撤销上一步（Ctrl+Z）"
+
+msgid "Do it again (Ctrl+Y)"
+msgstr "恢复刚才撤销的（Ctrl+Y）"
+
+msgid "Tutorial"
+msgstr "新手教程"
+
+msgid "Make your first subtitles together with the program"
+msgstr "跟着提示做出第一个特效字幕"
+
+msgid "Professional mode"
+msgstr "专业模式"
+
+msgid "All functions of Aegisub. You can come back at any time."
+msgstr "Aegisub 的全部功能，随时可以切回来"
+
+msgid "Save, open and more"
+msgstr "保存、打开和其他"
+
+msgid "Hear this sentence"
+msgstr "听这一句"
+
+msgid "Play only the chosen sentence (Enter)"
+msgstr "只播放选中的这一句（回车键）"
+
+msgid "Volume"
+msgstr "音量"
+
+msgid "Show it larger (Ctrl + mouse wheel)"
+msgstr "放大（Ctrl + 滚轮）"
+
+msgid "Show more of the song (Ctrl + mouse wheel)"
+msgstr "缩小，看到更长的一段（Ctrl + 滚轮）"
+
+msgid "Write the text first, one sentence per line."
+msgstr "先写字幕，一行写一句。"
+
+msgid "This sentence doesn't have a time yet."
+msgstr "这一句还没对时间。"
+
+msgid "The video of these subtitles wasn't found, so there is a plain background for now. Another one can be chosen in the menu at the top right."
+msgstr "没找到这个字幕原来的视频，先用纯色背景代替。点右上角的“⋯”可以换视频。"
+
+msgid "These subtitles are a bit special"
+msgstr "这个字幕有点复杂"
+
+msgid "They have a lot of different styles or signs at fixed places. Here you only see simple sentences, so the professional mode fits better for changing them. Nothing gets lost either way."
+msgstr "里面有很多种样式，或者有贴在固定位置的字。这里只适合改一句一句的字幕，用专业模式会更顺手。不管选哪个，内容都不会丢。"
+
+msgid "Use the professional mode"
+msgstr "用专业模式打开"
+
+msgid "Stay here"
+msgstr "就在这里改"
+
+msgid "Choose a video"
+msgstr "选一个视频"
+
+msgid "Choose a song"
+msgstr "选一首歌"
+
+msgid "Songs"
+msgstr "音乐"
+
+msgid "Subtitles and lyrics"
+msgstr "字幕和歌词"
+
+msgid "Choose a file with lyrics"
+msgstr "选一个歌词文件"
+
+msgid "Lyrics"
+msgstr "歌词"
+
+msgid "There is no text in this file."
+msgstr "这个文件里没有文字。"
+
+msgid "Replace the text?"
+msgstr "要换掉现在的字幕吗？"
+
+msgid "The sentences which are there now will be replaced by the ones of the file."
+msgstr "现在写好的句子会换成文件里的句子。"
+
+#, c-format
+msgid "%d sentences, and their times as well. They are ready for effects."
+msgstr "导入了 %d 句，时间也都对好了，可以直接选特效。"
+
+#, c-format
+msgid "%d sentences were taken from the file."
+msgstr "导入了 %d 句。"
+
+msgid "Night blue"
+msgstr "夜空蓝"
+
+msgid "Sunset"
+msgstr "晚霞"
+
+msgid "Forest"
+msgstr "森林绿"
+
+msgid "Cherry blossom"
+msgstr "樱花粉"
+
+msgid "Black"
+msgstr "黑色"
+
+msgid "Picture from my computer..."
+msgstr "用我电脑里的图片…"
+
+msgid "Video from my computer..."
+msgstr "用我电脑里的视频…"
+
+msgid "Choose a picture"
+msgstr "选一张图片"
+
+msgid "Pictures"
+msgstr "图片"
+
+msgid "This kind of file can't be used here."
+msgstr "这种文件在这里用不了。"
+
+msgid "What is the file for?"
+msgstr "这个文件要用来做什么？"
+
+msgid "You are already working on something."
+msgstr "你现在已经有一个正在做的字幕。"
+
+msgid "Use it for the sentences I have"
+msgstr "用在现在的字幕上"
+
+msgid "Start something new"
+msgstr "重新做一个"
+
+msgid "The background can be changed in the menu at the top right."
+msgstr "想换背景，点右上角的“⋯”。"
+
+msgid "My subtitles"
+msgstr "我的字幕"
+
+msgid "Save subtitles"
+msgstr "保存字幕"
+
+msgid "Subtitles"
+msgstr "字幕"
+
+msgid "The file could not be saved"
+msgstr "保存失败"
+
+msgid "OK"
+msgstr "好"
+
+#, c-format
+msgid "Saved as %s"
+msgstr "已保存：%s"
+
+msgid "Save with another name..."
+msgstr "另存为…"
+
+msgid "Change the video or background..."
+msgstr "换视频或背景…"
+
+msgid "Take lyrics from a file..."
+msgstr "从文件导入歌词…"
+
+msgid "Dark"
+msgstr "深色"
+
+msgid "Light"
+msgstr "浅色"
+
+msgid "Colours of the program"
+msgstr "界面颜色"
+
+msgid "Start at the red line"
+msgstr "从红线这里开始"
+
+msgid "End at the red line"
+msgstr "到红线这里结束"
+
+msgid "Take its time away"
+msgstr "去掉时间，重新对"
+
+msgid "Delete this sentence"
+msgstr "删掉这一句"
+
+msgid "delete sentence"
+msgstr "删掉一句"
+
+msgid "Play or stop (space bar)"
+msgstr "播放 / 停止（空格键）"
+
+msgid "no time yet"
+msgstr "未对时间"
+
+msgid "Drag to move the sentence, double-click to hear it"
+msgstr "拖动可以移动这一句，双击可以听"
+
+msgid "Drag to make the sentence start earlier or end later"
+msgstr "拖动可以改开始或结束的时间"
+
+msgid "Every sentence becomes a block here as soon as it has its time"
+msgstr "对好时间的句子会变成方块出现在这里"
+
+msgid "Hold the space bar while it's sung"
+msgstr "唱的时候按住空格"
+
+msgid "Let go when it ends"
+msgstr "唱完就松开"
+
+msgid "All done"
+msgstr "全部完成"
+
+#, c-format
+msgid "The font \"%s\" isn't installed here, so it looks different from what it should"
+msgstr "这台电脑没有装字体“%s”，显示出来会不一样"
+
+msgid "It doesn't have to be perfect. \"Once more\" goes back one sentence. Go on until the end, or let the program do the rest this time."
+msgstr "不用特别准。按错了点“退回一句”就能重来。你可以接着对完，也可以让我帮你对好剩下的。"
+
+msgid "Under \"Font and colours\" you find ready-made looks, all your fonts, the size and the position. Try it if you like."
+msgstr "点“字体和颜色”，里面有配好的颜色，也能换字体、大小和位置。想试就试试。"
+
+msgid "Play it once and watch if everything fits"
+msgstr "播放一遍，看看合不合适"
+
+msgid "Play it"
+msgstr "播放"
+
+msgid "Used for"
+msgstr "用在"
+
+msgid "Start the song"
+msgstr "开始播放"
+
+msgid "Bold text"
+msgstr "加粗"
+
+msgid "Colour of the text"
+msgstr "文字颜色"
+
+msgid "Colour of the edge"
+msgstr "描边颜色"
+
+msgid "Height above the lower edge"
+msgstr "高低位置"
+
+msgid "The translation"
+msgstr "翻译"
+
+msgid "How to use it"
+msgstr "使用说明"
+
+msgid "Simple mode"
+msgstr "简单模式"
+
+msgid "&Simple mode"
+msgstr "简单模式(&S)"
+
+msgid "Write, set the times, choose an effect, done. Nothing gets lost."
+msgstr "写字幕、对时间、选特效、导出，四步完成。切换时内容不会丢。"
+
+#, c-format
+msgid "Save \"%s\"?"
+msgstr "要保存“%s”吗？"
+
+msgid "Don't save"
+msgstr "不保存"
+
+msgid "Otherwise the last changes will be lost."
+msgstr "不保存的话，刚才的修改就没有了。"
+
+msgid "Restart now?"
+msgstr "现在重新启动吗？"
+
+msgid "Restart"
+msgstr "重新启动"
+
+msgid "The new colours are complete after the program has been started again."
+msgstr "重新打开程序后，新颜色才会全部生效。"
+
+msgid "Slow when played"
+msgstr "播放时会有点卡"
+
+msgid "Plays smoothly"
+msgstr "播放流畅"
+
+msgid "Not now"
+msgstr "以后再说"
+
+msgid "Choose a colour"
+msgstr "选一个颜色"
+
+msgid "Hue"
+msgstr "颜色"
+
+msgid "Light or dark"
+msgstr "深浅"
+
+msgid "Use this one"
+msgstr "就用它"
+
+msgid "Everything is packed"
+msgstr "打包好了"
+
+msgid "adapt to the video"
+msgstr "适应新视频"
+
+msgid "The size and position of the text were adapted to the new video."
+msgstr "文字的大小和位置已经按新视频调整好了。"
+
+#, c-format
+msgid "%d%% done, about %d more minutes"
+msgstr "完成 %d%%，还要大约 %d 分钟"
+
+#, c-format
+msgid "%d%% done, less than a minute left"
+msgstr "完成 %d%%，不到一分钟就好"
+
+#, c-format
+msgid "%d × %d. The video is going to look exactly like the preview."
+msgstr "%d × %d，导出的视频和预览里看到的一模一样。"

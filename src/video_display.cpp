@@ -105,11 +105,14 @@ VideoDisplay::VideoDisplay(flat::ToolBar *toolbar, bool freeSize, wxComboBox *zo
 , toolBar(toolbar)
 , zoomBox(zoomBox)
 , freeSize(freeSize)
+, player(!zoomBox)
 , scale_factor(GetContentScaleFactor())
 {
-	zoomBox->SetValue(fmt_wx("%g%%", windowZoomValue * 100.));
-	zoomBox->Bind(wxEVT_COMBOBOX, &VideoDisplay::SetWindowZoomFromBox, this);
-	zoomBox->Bind(wxEVT_TEXT_ENTER, &VideoDisplay::SetWindowZoomFromBoxText, this);
+	if (zoomBox) {
+		zoomBox->SetValue(fmt_wx("%g%%", windowZoomValue * 100.));
+		zoomBox->Bind(wxEVT_COMBOBOX, &VideoDisplay::SetWindowZoomFromBox, this);
+		zoomBox->Bind(wxEVT_TEXT_ENTER, &VideoDisplay::SetWindowZoomFromBoxText, this);
+	}
 
 	con->videoController->Bind(EVT_FRAME_READY, &VideoDisplay::UploadFrameData, this);
 	connections = agi::signal::make_vector({
@@ -194,7 +197,7 @@ void VideoDisplay::Render() try {
 	if (!videoOut)
 		videoOut = std::make_unique<VideoOutGL>();
 
-	if (!tool)
+	if (!tool && !player)
 		cmd::call("video/tool/cross", con);
 	// Tool initialization can synchronously reenter Render through layout.
 	if (render_failed) return;
@@ -349,8 +352,10 @@ void VideoDisplay::PositionVideo(bool preserveContentSize) {
 		// Update windowZoomValue
 		// We must use content_height before content zoom has been applied to it
 		windowZoomValue = double(content_height) / vidH;
-		zoomBox->ChangeValue(fmt_wx("%g%%", windowZoomValue * 100.));
-		con->ass->Properties.video_zoom = windowZoomValue;
+		if (!player) {
+			zoomBox->ChangeValue(fmt_wx("%g%%", windowZoomValue * 100.));
+			con->ass->Properties.video_zoom = windowZoomValue;
+		}
 	}
 
 	if (preserveContentSize)
@@ -393,6 +398,13 @@ void VideoDisplay::FitClientSizeToVideo() {
 
 	if (!provider || !IsShownOnScreen()) return;
 
+	if (player) {
+		if (on_video) on_video();
+		UpdateViewportSize(true);
+		PositionVideo();
+		return;
+	}
+
 	wxSize newViewportSize(provider->GetWidth(), provider->GetHeight());
 	newViewportSize *= windowZoomValue;
 	if (con->videoController->GetAspectRatioType() != AspectRatio::Default)
@@ -426,6 +438,10 @@ void VideoDisplay::OnSizeEvent(wxSizeEvent &) {
 }
 
 void VideoDisplay::OnMouseEvent(wxMouseEvent& event) {
+	if (player) {
+		if (on_mouse) on_mouse(event);
+		return;
+	}
 	if (event.ButtonDown())
 		SetFocus();
 
@@ -446,6 +462,7 @@ void VideoDisplay::OnMouseLeave(wxMouseEvent& event) {
 }
 
 void VideoDisplay::OnMouseWheel(wxMouseEvent& event) {
+	if (player) return event.Skip();
 	if (int wheel = event.GetWheelRotation()) {
 		if (ForwardMouseWheelEvent(this, event)) {
 			const char *opt = "Scroll Action";
@@ -500,6 +517,7 @@ void VideoDisplay::OnMouseWheel(wxMouseEvent& event) {
 }
 
 void VideoDisplay::OnGestureZoom(wxZoomGestureEvent& event) {
+	if (player) return;
 	if (!isZoomGestureActive && !event.IsGestureStart()) {
 		// On wxGTK, right-clicking generates a false GestureEnd event (without any preceding GestureStart event).
 		// See https://github.com/wxWidgets/wxWidgets/issues/26211
@@ -528,17 +546,19 @@ void VideoDisplay::Pan(Vector2D delta) {
 }
 
 void VideoDisplay::OnContextMenu(wxContextMenuEvent&) {
+	if (player) return;
 	if (!context_menu) context_menu = menu::GetMenu("video_context", (wxID_HIGHEST + 1) + 9000, con);
 	SetCursor(wxNullCursor);
 	menu::OpenPopupMenu(context_menu.get(), this);
 }
 
 void VideoDisplay::OnKeyDown(wxKeyEvent &event) {
+	if (player) return event.Skip();
 	hotkey::check("Video", con, event);
 }
 
 void VideoDisplay::SetWindowZoom(double value) {
-	if (!std::isfinite(value) || value <= 0) return;
+	if (!std::isfinite(value) || value <= 0 || player) return;
 	windowZoomValue = std::clamp(value, .125, 10.);
 	size_t selIndex = windowZoomValue / .125 - 1;
 	if (selIndex < zoomBox->GetCount())

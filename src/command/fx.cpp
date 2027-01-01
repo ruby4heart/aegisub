@@ -24,6 +24,7 @@
 #include "../fx_apply.h"
 #include "../fx_images.h"
 #include "../include/aegisub/context.h"
+#include "../karaoke_auto.h"
 #include "../karaoke_split.h"
 #include "../libresrc/libresrc.h"
 #include "../options.h"
@@ -117,37 +118,6 @@ std::string WithoutKaraoke(AssDialogue const& line) {
 	return text;
 }
 
-/// Syllables of a line. Ones made by hand are kept, only their times change.
-std::vector<std::string> GetSyllables(AssDialogue const& line) {
-	if (!HasKaraoke(line.Text)) return SplitSyllables(line.Text);
-	std::vector<std::string> ret;
-	for (auto const& syl : ParseKaraokeSyllables(&line)) {
-		auto text = syl.GetText(false);
-		if (!text.empty()) ret.push_back(std::move(text));
-	}
-	return ret;
-}
-
-std::vector<float> GetSamples(agi::AudioProvider *audio, int start_ms, int end_ms) {
-	int64_t rate = audio->GetSampleRate(), start = start_ms * rate / 1000, count = (end_ms - start_ms) * rate / 1000;
-	int channels = audio->GetChannels();
-	std::vector<float> ret(count);
-	std::vector<char> raw(count * channels * audio->GetBytesPerSample());
-	audio->GetAudio(raw.data(), start, count);
-	for (int64_t i = 0; i < count; ++i) {
-		double sum = 0;
-		for (int ch = 0; ch < channels; ++ch) {
-			int64_t at = i * channels + ch;
-			if (audio->GetBytesPerSample() == 2) sum += reinterpret_cast<int16_t *>(raw.data())[at] / 32768.;
-			else if (audio->GetBytesPerSample() == 1) sum += (static_cast<unsigned char>(raw[at]) - 128) / 128.;
-			else if (audio->AreSamplesFloat() && audio->GetBytesPerSample() == 4) sum += reinterpret_cast<float *>(raw.data())[at];
-		}
-		// Singers are nearly always in the middle, so this makes them louder than the music
-		ret[i] = static_cast<float>(sum / channels);
-	}
-	return ret;
-}
-
 struct karaoke_base : public Command {
 	enum Mode { SOUND, EVEN, WEIGHTED };
 	Mode mode;
@@ -166,10 +136,8 @@ struct karaoke_base : public Command {
 			if (syllables.empty() || duration <= 0) continue;
 			std::string text;
 			if (mode == SOUND) {
-				auto timing = DetectSyllables(GetSamples(c->project->AudioProvider(), line->Start, line->End),
-					c->project->AudioProvider()->GetSampleRate(), SyllableWeights(syllables));
-				if (timing.durations.size() != syllables.size()) continue;
-				text = MakeKaraoke(syllables, timing.durations, timing.lead);
+				text = KaraokeBySound(*line, c->project->AudioProvider());
+				if (text.empty()) continue;
 			}
 			else
 				text = MakeKaraoke(syllables, EvenDurations(syllables, duration, mode == WEIGHTED));

@@ -61,12 +61,18 @@ public:
 	/// @param width Width in pixels of the dummy video
 	/// @param height Height in pixels of the dummy video
 	/// @param colour Primary colour of the dummy video
-	/// @param pattern Use a checkerboard pattern rather than a solid colour
-	DummyVideoProvider(agi::vfr::Framerate fps, int frames, int width, int height, agi::Color colour, bool pattern);
+	/// @param pattern "c" for a checkerboard pattern, "g" and a colour (RRGGBB) for a gradient to that colour, "i" and an
+	///                encoded path for a picture, anything else for a solid colour. Other versions only know the first one
+	///                and show a solid colour instead of the others.
+	DummyVideoProvider(agi::vfr::Framerate fps, int frames, int width, int height, agi::Color colour, std::string const& pattern);
 
 	/// Make a fake filename which when passed to the constructor taking a
 	/// string will result in a video with the given parameters
 	static std::string MakeFilename(std::string fps, int frames, int width, int height, agi::Color colour, bool pattern);
+	/// The same with a picture or a gradient, see the constructor
+	static std::string MakeFilename(std::string fps, int frames, int width, int height, agi::Color colour, std::string const& pattern);
+	/// Paths can't be part of the filename as they are
+	static std::string EncodePath(std::string const& path);
 	static std::optional<agi::vfr::Framerate> TryParseFramerate(std::string fps_string);
 
 	void GetFrame(int n, VideoFrame &frame) override;

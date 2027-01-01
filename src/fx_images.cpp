@@ -18,7 +18,9 @@
 #include "command/command.h"
 #include "compat.h"
 #include "include/aegisub/context.h"
+#include "libresrc/libresrc.h"
 #include "project.h"
+#include "simple_widgets.h"
 #include "subs_controller.h"
 #include "subtitle_format.h"
 #include "utils.h"
@@ -32,6 +34,7 @@
 #include <wx/filename.h>
 #include <wx/msgdlg.h>
 #include <wx/wfstream.h>
+#include <wx/utils.h>
 #include <wx/zipstrm.h>
 
 std::vector<ImageReference> FindImages(std::string const& text) {
@@ -109,7 +112,11 @@ void PackImages(agi::Context *c) {
 		}
 		if (!zip.Close() || !out.Close()) throw agi::EnvironmentError("Could not write " + target.string());
 		agi::fs::Remove(temp);
-		wxMessageBox(wxString::Format(_("Packed the subtitles and %d images."), static_cast<int>(files.size()) - 1), _("Pack subtitles and images"), wxOK | wxICON_INFORMATION | wxCENTER, c->parent);
+		int images = static_cast<int>(files.size()) - 1;
+		auto text = wxString(target.wstring());
+		if (images > 0) text += "\n" + wxString::Format(_("Packed the subtitles and %d images."), images);
+		if (flat::Ask(c->parent, GETBUNDLE(easy_done, 24), _("Everything is packed"), text, {_("Open its folder"), _("Close")}) == 0)
+			wxLaunchDefaultApplication(target.parent_path().wstring());
 	}
 	catch (agi::Exception const& e) {
 		wxMessageBox(to_wx(e.GetMessage()), _("Error"), wxOK | wxICON_ERROR | wxCENTER, c->parent);

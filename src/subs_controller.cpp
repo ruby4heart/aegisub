@@ -26,10 +26,12 @@
 #include "format.h"
 #include "frame_main.h"
 #include "include/aegisub/context.h"
+#include "libresrc/libresrc.h"
 #include "include/aegisub/subtitles_provider.h"
 #include "options.h"
 #include "project.h"
 #include "selection_controller.h"
+#include "simple_widgets.h"
 #include "subtitle_format.h"
 #include "text_selection_controller.h"
 
@@ -241,10 +243,13 @@ int SubsController::TryToClose(bool allow_cancel) const {
 	if (!IsModified())
 		return wxYES;
 
-	int flags = wxYES_NO;
-	if (allow_cancel)
-		flags |= wxCANCEL;
-	int result = wxMessageBox(fmt_tl("Do you want to save changes to %s?", Filename()), _("Unsaved changes"), flags, context->parent);
+	std::vector<wxString> buttons{_("Save"), _("Don't save")};
+	if (allow_cancel) buttons.push_back(_("Cancel"));
+	int answer;
+	do {
+		answer = flat::Ask(context->parent, GETBUNDLE(save_toolbutton, 24), fmt_tl("Save \"%s\"?", Filename()), _("Otherwise the last changes will be lost."), buttons);
+	} while (answer < 0 && !allow_cancel);
+	int result = answer == 0 ? wxYES : answer == 1 ? wxNO : wxCANCEL;
 	if (result == wxYES) {
 		cmd::call("subtitle/save", context);
 		// If it fails saving, return cancel anyway

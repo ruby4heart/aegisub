@@ -277,7 +277,7 @@ public:
 		auto top = new wxBoxSizer(wxHORIZONTAL);
 		auto label = new wxStaticText(this, -1, _("Every picture uses different random numbers. Also change:"));
 		label->SetForegroundColour(theme::Get().text);
-		changes = new flat::Chips(this, {_("Colours"), _("Strength"), _("Timing")}, true, [this] { Generate(); });
+		changes = new flat::Chips(this, {_("Colours"), _("Strength"), _("Times")}, true, [this] { Generate(); });
 		changes->SetMinSize(wxSize(FromDIP(230), FromDIP(26)));
 		auto again = new flat::Button(this, _("Nine others"), flat::Button::NORMAL, GETBUNDLE(fx_variants, 18));
 		again->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { Generate(); });
@@ -519,7 +519,7 @@ class FxStudioDialog final : public wxDialog {
 			*total += ms;
 			if (index == count - 1) {
 				int average = *total / count;
-				status->SetLabel(status->GetLabel().BeforeFirst('|').Trim() + wxString::Format(" | " + _("%d ms per frame"), average));
+				status->SetLabel(status->GetLabel().BeforeFirst('|').Trim() + " | " + (average > 60 ? _("Slow when played") : _("Plays smoothly")));
 				status->SetForegroundColour(average > 60 ? theme::Get().warn : theme::Get().dim);
 				status->SetToolTip(average > 60 ? _("Too slow to play in real time. Use the smooth preview of the video or a lower amount.") : wxString());
 			}

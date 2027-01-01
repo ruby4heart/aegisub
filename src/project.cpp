@@ -199,7 +199,8 @@ void Project::LoadUnloadFiles(ProjectProperties properties) {
 	if (video == video_file && audio == audio_file && keyframes == keyframes_file && timecodes == timecodes_file)
 		return;
 
-	if (load_linked == 2) {
+	bool simple = OPT_GET("App/Simple")->GetBool();
+	if (load_linked == 2 || simple) {
 		// There are TOCTOU races here but they should not cause any actual harm.
 		if (!agi::fs::Exists(audio) && !context->path->IsDummyPath(audio))
 			audio = "";
@@ -216,7 +217,8 @@ void Project::LoadUnloadFiles(ProjectProperties properties) {
 		if (video == video_file && audio == audio_file && keyframes == keyframes_file && timecodes == timecodes_file)
 			return;
 
-		wxString str = _("Do you want to load/unload the associated files?");
+		// Everybody who opens subtitles wants to see them
+		wxString str = simple ? wxString() : _("Do you want to load/unload the associated files?");
 		str += "\n";
 
 		auto append_file = [&](agi::fs::path const& p, wxString const& unload, wxString const& load) {
@@ -235,7 +237,7 @@ void Project::LoadUnloadFiles(ProjectProperties properties) {
 		if (keyframes != keyframes_file)
 			append_file(keyframes, _("Unload keyframes"), _("Load keyframes file: %s"));
 
-		if (wxMessageBox(str, _("(Un)Load files?"), wxYES_NO | wxCENTRE, context->parent) != wxYES)
+		if (!simple && wxMessageBox(str, _("(Un)Load files?"), wxYES_NO | wxCENTRE, context->parent) != wxYES)
 			return;
 	}
 
@@ -396,7 +398,7 @@ bool Project::DoLoadVideo(agi::fs::path const& path) {
 	SetPath(video_file, "?video", "Video", path);
 
 	std::string warning = video_provider->GetWarning();
-	if (!warning.empty())
+	if (!warning.empty() && !OPT_GET("App/Simple")->GetBool())
 		wxMessageBox(to_wx(warning), _("Warning"), wxICON_WARNING | wxOK);
 
 	video_has_subtitles = false;

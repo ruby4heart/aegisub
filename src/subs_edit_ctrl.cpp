@@ -278,6 +278,8 @@ void SubsTextEditCtrl::SetStyles() {
 	SetCaretForeground(StyleGetForeground(ss::NORMAL));
 	if (theme::IsModern()) {
 		SetSelBackground(true, theme::Get().accent_soft);
+		// Keep the colours of the text instead of the white one of the system
+		SetSelForeground(false, theme::Get().text);
 		CallTipSetBackground(theme::Get().raised);
 		CallTipSetForeground(theme::Get().text);
 	}

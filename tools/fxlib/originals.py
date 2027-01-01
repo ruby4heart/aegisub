@@ -38,9 +38,9 @@ SYL = 'template syl noblank'
 def fx(n): return 'template syl noblank notext loop %d' % n
 def line(n): return 'template pre-line notext loop %d' % n
 
-# title, phase, kind, tags, needs MOD, random, rows (effect, layer, text)
+# title, phase, kind, tags, needs MOD, random, rows (effect, layer, text), group of the simple view
 E = []
-def add(title, phase, kind, tags, *rows, mod=False, rnd=False): E.append((title, phase, kind, tags, mod, rnd, rows))
+def add(title, phase, kind, tags, *rows, mod=False, rnd=False, group=''): E.append((title, phase, kind, tags, mod, rnd, rows, group))
 
 # ------------------------------------------------------------ entrance, text
 add('轻落', 'in', 'text', '移动,模糊,淡入淡出',
@@ -188,19 +188,72 @@ combine('整套 · 恋歌', '移动,旋转,淡入淡出', '翻牌', '轻跳', '�
 combine('整套 · 冬日', '移动,模糊,淡入淡出', '光尘飘入', '轻落', '描边呼吸', '飘雪', '溶解')
 combine('整套 · 电子', '频闪,移动,缩放', '霓虹点亮', '扫光填色', '像素弹开', '切片滑散')
 
+# ------------------------------------------------------------ one click effects of the simple view
+# Every one of them has text for the entrance, for the time while it's sung and for the end
+WHOLE = '!retime("line",-250,250)!'
+LP = r'{\an5\pos($lcenter,$lmiddle)'
+PARTS = {
+    '淡入': [(SYL, 0, '!retime("start2syl",-250,0)!' + P + r'\fad(250,0)}')],
+    '淡出': [(SYL, 0, '!retime("syl2end",0,250)!' + P + r'\fad(0,250)}')],
+    '变大': [(SYL, 1, SING + P + r'\1c&H5AD2FF&\fscx100\fscy100\t(0,!math.min(160,$dur*.4)!,.6,\fscx138\fscy138)'
+             r'\t(!$dur*.5!,$dur,\fscx100\fscy100\1c!line.styleref.color1!)}')],
+}
+def preset(group, title, tags, *names, rows=()):
+    rows, rnd = list(rows), False
+    for n in names:
+        if n in PARTS:
+            rows += PARTS[n]
+            continue
+        e = next(e for e in E if e[0] == n)
+        rows += [r for r in e[6] if r not in rows]; rnd |= e[5]
+    add(title, 'whole', 'particle', tags, *rows, rnd=rnd, group=group)
+
+preset('常用', '淡入淡出', '淡入淡出', rows=[('template pre-line', 0, WHOLE + LP + r'\fad(250,250)}')])
+# In one row, because rows which belong together by name are mixed up when two styles use them
+preset('常用', 'KTV 变色', '变色', rows=[
+    ('template line', 0, r'!retime("set",$lstart-250,$lend+250)!{\1c&HFF9E3C&!$si>1 and "" or "\\an5\\pos($lcenter,$lmiddle)\\fad(250,250)\\2c"..line.styleref.color1.."\\k25"!\kf$kdur}')])
+preset('常用', '打字机', '淡入淡出', rows=[(SYL, 0, '!retime("set",$lstart+$start,$lend+250)!' + P + r'\fad(50,250)}')])
+preset('常用', '唱到就变大', '缩放,变色', '淡入', '变大', '淡出')
+preset('常用', '唱到就亮起', '变色', '淡入', '亮起回落', '淡出')
+preset('温柔', '轻轻飘落', '移动,模糊', '轻落', '轻跳', '上升飘散')
+preset('温柔', '烟雾聚散', '模糊,发光', '烟雾凝聚', '辉光脉冲', '溶解')
+preset('温柔', '阳光微尘', '移动,发光', '光尘飘入', '轻落', '描边呼吸', '溶解')
+preset('温柔', '水波荡开', '缩放', '上下拼合', '亮起回落', '水波', '溶解')
+preset('温柔', '清新光圈', '移动,模糊', '轻落', '亮起回落', '光圈扩散', '上升飘散')
+preset('可爱', '果冻弹弹', '缩放,变形', '弹出', '果冻', '缩小消失')
+preset('可爱', '爱心冒泡', '移动,缩放', '弹出', '轻跳', '爱心升起', '缩小消失')
+preset('可爱', '音符跳舞', '移动', '轻落', '轻跳', '音符飘起', '上升飘散')
+preset('可爱', '咕嘟气泡', '移动,缩放', '弹出', '果冻', '气泡上浮', '缩小消失')
+preset('可爱', '翻转卡片', '旋转', '翻牌', '转体', '翻走')
+preset('热血', '重拳出击', '缩放,抖动', '拉伸入场', '重击', '横向拉断')
+preset('热血', '火花四溅', '移动,抖动', '四面归位', '重击', '星火迸发', '坠落')
+preset('热血', '霓虹灯牌', '频闪,发光', '霓虹点亮', '辉光脉冲', '溶解')
+preset('热血', '像素风暴', '移动,裁剪', '拉伸入场', '扫光填色', '像素弹开', '切片滑散')
+preset('热血', '重重残影', '缩放', '拉伸入场', '残影扩散', '切片滑散')
+preset('热血', '光柱登场', '缩放,发光', '卷帘升起', '亮起回落', '光柱', '横向拉断')
+preset('梦幻', '满天繁星', '移动,发光', '烟雾凝聚', '辉光脉冲', '漫天星点', '溶解')
+preset('梦幻', '樱花飘落', '移动,旋转', '轻落', '轻跳', '樱瓣旋落', '上升飘散')
+preset('梦幻', '下雪天', '移动,模糊', '轻落', '描边呼吸', '飘雪', '溶解')
+preset('梦幻', '十字星光', '缩放,发光', '烟雾凝聚', '亮起回落', '十字星闪', '溶解')
+preset('梦幻', '化成灰烬', '移动,模糊', '烟雾凝聚', '辉光脉冲', '溶解', '灰烬')
+preset('梦幻', '流光底线', '裁剪,变色', '卷帘升起', '扫光填色', '流光底线', '溶解')
+preset('梦幻', '星尘坠落', '移动,缩放', '弹出', '亮起回落', '星尘坠落', '缩小消失')
+
 X = ('code once', 0, 'function set_x(x) snow_x = x return "" end')
 target = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../automation/fxstudio/originals.txt')
 with open(target, 'w', encoding='utf-8', newline='\n') as f:
-    for i, (title, phase, kind, tags, mod, rnd, rows) in enumerate(E, 1):
+    ids = []
+    for title, phase, kind, tags, mod, rnd, rows, group in E:
+        ids.append(('p%d' if group else 'n%d') % (1 + sum(i[0] == ('p' if group else 'n') for i in ids)))
         rows = list(rows)
         if any('u(' in r[2] for r in rows if not r[0].startswith('code')) or any('!r(' in r[2] for r in rows):
             rows = [U] + [r for r in rows if r != U]
         if any('set_x' in r[2] for r in rows): rows.insert(0, X)
-        f.write('T\t%s\t原创\t\t\n' % title)
+        f.write('T\t%s\t%s\t\t\n' % (title, group or '原创'))
         for n, (effect, layer, text) in enumerate(rows, 1):
             word, _, rest = effect.partition(' ')
             f.write('R\t%d\t%s\t%d\t%s\t%s\n' % (n, word, layer, effect, text))
-        f.write('P\tn%d\t%s\t%s\t%s\t%s%s\t\t1\t1\t1\t*\n' % (i, phase, kind, tags, 'm' * mod, 'r' * rnd))
+        f.write('P\t%s\t%s\t%s\t%s\t%s%s\t\t1\t1\t1\t*\n' % (ids[-1], phase, kind, tags, 'm' * mod, 'r' * rnd))
 print(len(E), 'effects')
 if len(sys.argv) > 1:
-    pictures.write(target[:-4] + '.bin', sys.argv[1], ['n%d' % i for i in range(1, len(E) + 1)])
+    pictures.write(target[:-4] + '.bin', sys.argv[1], ids)

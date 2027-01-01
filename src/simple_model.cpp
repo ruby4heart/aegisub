@@ -1,0 +1,920 @@
+// Copyright (c) 2026, the Aegisub FX contributors
+//
+// Permission to use, copy, modify, and distribute this software for any
+// purpose with or without fee is hereby granted, provided that the above
+// copyright notice and this permission notice appear in all copies.
+//
+// THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+// WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+// MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+// ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+// WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+// ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+// OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+/// @file simple_model.cpp
+/// @see simple_model.h
+
+#include "simple_model.h"
+
+#include "ass_dialogue.h"
+#include "ass_file.h"
+#include "ass_style.h"
+#include "async_video_provider.h"
+#include "compat.h"
+#include "fx_apply.h"
+#include "fx_library.h"
+#include "fx_params.h"
+#include "include/aegisub/context.h"
+#include "karaoke_auto.h"
+#include "font_picker.h"
+#include "karaoke_split.h"
+#include "lyrics_import.h"
+#include "project.h"
+#include "selection_controller.h"
+
+#include <libaegisub/format.h>
+#include <libaegisub/split.h>
+
+#include <algorithm>
+#include <numeric>
+#include <set>
+#include <wx/intl.h>
+
+namespace {
+/// Style of the translations
+constexpr const char *second_style = "翻译";
+/// Extradata of a line: what was chosen for it, and how it was before it got its effect
+constexpr const char *effect_key = "aegisub-fx-effect";
+constexpr const char *source_key = "aegisub-fx-source";
+/// Effect for translations, as nobody sings them
+constexpr const char *quiet_effect = "p1";
+constexpr int everything = AssFile::COMMIT_STYLES | AssFile::COMMIT_DIAG_ADDREM | AssFile::COMMIT_DIAG_FULL;
+
+std::vector<std::string> SplitBy(std::string const& text, char separator) {
+	std::vector<std::string> ret;
+	agi::Split(ret, text, separator);
+	return ret;
+}
+
+/// How a line looked at some point
+struct Look {
+	std::string style, text;
+	std::array<int, 3> margin{};
+
+	Look() = default;
+	explicit Look(AssDialogue const& line) : style(line.Style), text(line.Text), margin(line.Margin) { }
+	bool operator==(Look const&) const = default;
+	void Apply(AssDialogue& line) const { line.Style = style; line.Text = text; line.Margin = margin; }
+};
+
+/// The source_key entry of a line
+struct Record {
+	int id = 0; ///< All rows of a line which had to be split for its effect have the same one
+	Look before, after;
+	bool finished = false; ///< Is there something in after?
+
+	std::string Write() const {
+		std::string ret = std::to_string(id);
+		auto add = [&](Look const& look) {
+			ret += agi::format("\t%d\t%d\t%d\t%s\t%s", look.margin[0], look.margin[1], look.margin[2], look.style, look.text);
+		};
+		add(before);
+		if (finished) add(after);
+		return ret;
+	}
+
+	static Record Read(std::string const& text) {
+		Record ret;
+		auto fields = SplitBy(text, '\t');
+		auto get = [&](size_t n, Look& look) {
+			if (fields.size() < n + 5) return false;
+			for (int i = 0; i < 3; ++i) look.margin[i] = atoi(fields[n + i].c_str());
+			look.style = fields[n + 3];
+			look.text = fields[n + 4];
+			return true;
+		};
+		ret.id = atoi(fields[0].c_str());
+		get(1, ret.before);
+		ret.finished = get(6, ret.after);
+		return ret;
+	}
+};
+
+void ReplaceAll(std::string& text, std::string const& from, std::string const& to) {
+	for (size_t pos = 0; (pos = text.find(from, pos)) != text.npos; pos += to.size()) text.replace(pos, from.size(), to);
+}
+
+/// Make all whole numbers of a part of a text smaller. The ones below 10 aren't times.
+std::string Shorten(std::string const& text) {
+	std::string ret;
+	for (size_t i = 0; i < text.size();) {
+		if (!isdigit(static_cast<unsigned char>(text[i]))) {
+			ret += text[i++];
+			continue;
+		}
+		size_t end = i;
+		while (end < text.size() && (isdigit(static_cast<unsigned char>(text[end])) || text[end] == '.')) ++end;
+		auto number = text.substr(i, end - i);
+		bool time = number.size() > 1 && number.find('.') == number.npos && (i == 0 || (text[i - 1] != '.' && !isalpha(static_cast<unsigned char>(text[i - 1]))));
+		ret += time ? std::to_string((atoi(number.c_str()) * 4 + 4) / 9) : number;
+		i = end;
+	}
+	return ret;
+}
+
+/// The bundled effects appear within 450 ms before a line and disappear
+/// within 450 ms after it. When one sentence follows right after another they
+/// would be on top of each other for that long, so there both have to be
+/// faster, and the old one has to go before the new one is there.
+void Hurry(std::vector<FxRow>& rows) {
+	for (auto& row : rows) {
+		if (row.code) continue;
+		auto& text = row.text;
+		bool entrance = text.starts_with("!retime(\"start2syl\",-4"), exit = text.starts_with("!retime(\"syl2end\",0,4");
+		ReplaceAll(text, "-450+math.min(($si-1)*40,$start)", "-200+math.min(($si-1)*18,$start)");
+		ReplaceAll(text, "(\"syl2end\",0,450+($si-1)*35)", "(\"syl2end\",0,math.max(60-$ldur+$end,($si-1)*16-60))");
+		ReplaceAll(text, "!$ldur-$end+($si-1)*35!", "!math.max(0,$ldur-$end+($si-1)*16-260)!");
+		ReplaceAll(text, "!$ldur-$end+($si-1)*35+450!", "!math.max(60,$ldur-$end+($si-1)*16-60)!");
+		if (text.find("(\"start2syl\",-250,0)") != text.npos || text.find("(\"syl2end\",0,250)") != text.npos || text.find("(\"line\",-250,250)") != text.npos || text.find("(\"line\",0,250)") != text.npos || text.find(",$lend+250)") != text.npos) {
+			ReplaceAll(text, ",$lend+250)", ",$lend-60)");
+			ReplaceAll(text, "$lstart-250", "$lstart-200");
+			ReplaceAll(text, "(\"start2syl\",-250,0)", "(\"start2syl\",-200,0)");
+			ReplaceAll(text, "(\"syl2end\",0,250)", "(\"syl2end\",0,math.max(60-$ldur+$end,-60))");
+			ReplaceAll(text, "(\"line\",-250,250)", "(\"line\",-200,-60)");
+			ReplaceAll(text, "(\"line\",0,250)", "(\"line\",0,-60)");
+			ReplaceAll(text, "\\fad(250,", "\\fad(200,");
+			// Time before the first syllable
+			ReplaceAll(text, "\\k25", "\\k20");
+			ReplaceAll(text, ",250)", ",200)");
+		}
+		if (!entrance && !exit) continue;
+		for (std::string tag : {"\\t(", "\\fad(", "\\move("}) {
+			// The other times of the end are already right
+			if (exit && tag[1] != 'f') continue;
+			for (size_t pos = 0; (pos = text.find(tag, pos)) != text.npos;) {
+				size_t begin = pos += tag.size(), end = begin, depth = 1, args = 1;
+				std::vector<size_t> starts{begin};
+				for (; end < text.size(); ++end) {
+					if (tag[1] == 't' && text[end] == '\\') break;
+					if (text[end] == '(') ++depth;
+					if (text[end] == ')' && !--depth) break;
+					if (text[end] == ',' && depth == 1) starts.push_back(end + 1), ++args;
+				}
+				if (tag[1] == 'm') {
+					if (args < 6) continue;
+					begin = starts[4];
+				}
+				text.replace(begin, end - begin, Shorten(text.substr(begin, end - begin)));
+			}
+		}
+	}
+}
+
+std::string FromPeople(wxString text) {
+	text.Replace(wxString::FromUTF8(" ⏎ "), "\\N");
+	text.Replace(wxString::FromUTF8("⏎"), "\\N");
+	text.Replace("\n", "\\N");
+	// Braces would hide the text
+	text.Replace("{", "(");
+	text.Replace("}", ")");
+	return from_wx(text.Strip(wxString::both));
+}
+
+/// Replace the text of a line and keep the tags in front of it
+void SetText(AssDialogue& line, wxString const& text) {
+	std::string old = line.Text, tags;
+	if (!HasKaraoke(old))
+		while (!old.empty() && old[0] == '{') {
+			auto end = old.find('}');
+			if (end == old.npos) break;
+			tags += old.substr(0, end + 1);
+			old.erase(0, end + 1);
+		}
+	line.Text = tags + FromPeople(text);
+}
+}
+
+wxString GetPlainText(AssDialogue const& line) {
+	wxString text = to_wx(line.GetStrippedText());
+	text.Replace("\\N", wxString::FromUTF8(" ⏎ "));
+	text.Replace("\\n", " ");
+	text.Replace("\\h", " ");
+	return text.Strip(wxString::both);
+}
+
+std::string GetNiceFont() {
+	static const std::string name = [] {
+		for (auto font : {"Microsoft YaHei", "微软雅黑", "SimHei", "黑体", "Noto Sans CJK SC", "Source Han Sans SC", "PingFang SC"})
+			if (IsFontInstalled(font)) return std::string(font);
+		return std::string("Microsoft YaHei");
+	}();
+	return name;
+}
+
+// ---------------------------------------------------------- SimpleEffect
+
+std::string SimpleEffect::Write() const {
+	if (id.empty()) return "";
+	auto ret = agi::format("%s\t%d\t%d\t%d", id, strength, seed, second ? 1 : 0);
+	for (auto const& [from, to] : colours) ret += "\t" + from + to;
+	return ret;
+}
+
+SimpleEffect SimpleEffect::Read(std::string const& text) {
+	SimpleEffect ret;
+	auto fields = SplitBy(text, '\t');
+	if (fields.size() < 4) return ret;
+	ret.id = fields[0];
+	ret.strength = atoi(fields[1].c_str());
+	ret.seed = atoi(fields[2].c_str());
+	ret.second = fields[3] == "1";
+	for (size_t i = 4; i < fields.size(); ++i)
+		if (fields[i].size() == 12) ret.colours[fields[i].substr(0, 6)] = fields[i].substr(6);
+	return ret;
+}
+
+std::vector<FxRow> SimpleEffect::Rows(bool quick) const {
+	auto item = FxLibrary::Get().Find(id);
+	if (!item) return {};
+	auto rows = item->rows;
+	auto params = FindFxParams(rows);
+	for (auto& param : params) {
+		if (param.type == FxParam::COLOUR) {
+			auto it = colours.find(param.colour);
+			if (it != colours.end()) param.new_colour = it->second;
+		}
+		if (strength != 1 && param.label == "Amount") param.value = strength ? 170 : 50;
+	}
+	rows = ApplyFxParams(std::move(rows), params);
+	if (strength != 1)
+		// All distances of the bundled effects go through one function
+		for (auto& row : rows) {
+			static const std::string size = "orgline.height / 80 * 10";
+			auto pos = row.code ? row.text.find(size) : row.text.npos;
+			if (pos != row.text.npos) row.text.insert(pos + size.size(), strength ? " * 1.5" : " * .6");
+		}
+	if (quick) Hurry(rows);
+	int n = 0;
+	for (auto& row : rows) row.number = ++n;
+	return rows;
+}
+
+// ----------------------------------------------------------- SimpleModel
+
+SimpleModel::SimpleModel(agi::Context *c)
+: c(c)
+{
+	BindConnection(c->ass->AddCommitListener([this](int type, AssDialogue const*) { OnCommit(type); }));
+	BindConnection(c->selectionController->AddActiveLineListener([this](AssDialogue *) { OnActiveLine(); }));
+
+	Reset();
+	Collect();
+	OnActiveLine();
+}
+
+SimpleModel::~SimpleModel() { }
+
+void SimpleModel::Reset() {
+	regenerate = false;
+
+	// Forget what was known about lines which have been changed in the
+	// professional view since then
+	std::set<std::string> changed;
+	std::set<std::pair<std::string, std::string>> checked;
+	auto describe = [](std::vector<FxRow> const& rows) {
+		std::vector<std::string> ret;
+		for (auto const& row : rows) ret.push_back(row.effect + "\n" + row.text);
+		return ret;
+	};
+	for (auto& line : c->ass->Events) {
+		if (!line.Comment || GetExtra(line, source_key).empty()) continue;
+		auto chosen = GetExtra(line, effect_key);
+		if (!checked.insert({line.Style, chosen}).second) continue;
+		auto effect = SimpleEffect::Read(chosen);
+		// Translations have another effect than the one which was chosen
+		SimpleEffect quiet;
+		quiet.id = quiet_effect;
+		auto found = describe(GetFileRows(c, line.Style, true));
+		if (found != describe(effect.Rows()) && found != describe(effect.Rows(true)) &&
+			(effect.id.empty() || (found != describe(quiet.Rows()) && found != describe(quiet.Rows(true)))))
+			changed.insert(line.Style);
+	}
+	if (changed.empty()) return;
+	for (auto& line : c->ass->Events)
+		if (line.Comment && changed.count(line.Style) && IsFxLine(line)) {
+			SetExtra(line, source_key, "");
+			SetExtra(line, effect_key, "");
+		}
+}
+
+std::string SimpleModel::GetExtra(AssDialogue const& line, std::string const& key) const {
+	if (line.ExtradataIds.get().empty()) return "";
+	for (auto const& entry : c->ass->GetExtradata(line.ExtradataIds))
+		if (entry.key == key) return entry.value;
+	return "";
+}
+
+void SimpleModel::SetExtra(AssDialogue& line, std::string const& key, std::string const& value) {
+	if (value.empty() && line.ExtradataIds.get().empty()) return;
+	std::vector<uint32_t> ids;
+	for (auto const& entry : c->ass->GetExtradata(line.ExtradataIds))
+		if (entry.key != key) ids.push_back(entry.id);
+	if (!value.empty()) ids.push_back(c->ass->AddExtradata(key, value));
+	std::sort(ids.begin(), ids.end());
+	line.ExtradataIds = ids;
+}
+
+std::string SimpleModel::BaseStyle(AssDialogue const& line) const {
+	if (auto text = GetExtra(line, source_key); !text.empty()) {
+		auto record = Record::Read(text);
+		if (!record.before.style.empty()) return record.before.style;
+	}
+	return FxBaseStyle(line.Style);
+}
+
+void SimpleModel::Collect() {
+	sentences.clear();
+	std::set<int> seen;
+	std::string last_style;
+	for (auto& line : c->ass->Events) {
+		if (!IsFxLine(line)) continue;
+		if (line.Comment) {
+			// The other rows of a line which was split for its effect
+			auto text = GetExtra(line, source_key);
+			if (!text.empty() && !seen.insert(atoi(text.c_str())).second) continue;
+		}
+		auto text = GetPlainText(line);
+		if (text.empty()) continue;
+		auto style = BaseStyle(line);
+		if (!sentences.empty()) {
+			auto& last = sentences.back();
+			if (!last.second && last.start == line.Start && last.end == line.End && style != last_style && (last.IsTimed() || style == second_style)) {
+				last.second = &line;
+				last.second_text = text;
+				continue;
+			}
+		}
+		sentences.push_back({&line, nullptr, line.Start, line.End, text, ""});
+		last_style = style;
+	}
+
+	// The translations may also be in a block after all of the other lines
+	std::map<std::pair<int, int>, size_t> times;
+	std::vector<Sentence> ret;
+	for (auto& sentence : sentences) {
+		auto [it, added] = times.try_emplace({sentence.start, sentence.end}, ret.size());
+		if (!added && sentence.IsTimed() && !sentence.second && !ret[it->second].second && BaseStyle(*sentence.main) != BaseStyle(*ret[it->second].main)) {
+			ret[it->second].second = sentence.main;
+			ret[it->second].second_text = sentence.text;
+			continue;
+		}
+		ret.push_back(std::move(sentence));
+	}
+	sentences = std::move(ret);
+	current = std::min<int>(current, sentences.size() - 1);
+}
+
+void SimpleModel::OnCommit(int type) {
+	if (busy) return;
+	// Another file, or undo
+	if (type == AssFile::COMMIT_NEW) Reset();
+	auto active = c->selectionController->GetActiveLine();
+	Collect();
+	// After undo the active line is set a bit later
+	for (size_t i = 0; i < sentences.size(); ++i)
+		if (sentences[i].main == active || sentences[i].second == active) current = i;
+	if (current < 0 && !sentences.empty()) current = 0;
+	AnnounceChange();
+}
+
+void SimpleModel::OnActiveLine() {
+	if (busy) return;
+	auto active = c->selectionController->GetActiveLine();
+	for (size_t i = 0; i < sentences.size(); ++i) {
+		if (sentences[i].main != active && sentences[i].second != active) continue;
+		if (current == static_cast<int>(i)) return;
+		current = i;
+		AnnounceCurrent();
+		return;
+	}
+	if (current < 0 && !sentences.empty()) current = 0;
+}
+
+void SimpleModel::SetCurrent(int n) {
+	if (n < 0 || n >= static_cast<int>(sentences.size())) return;
+	bool changed = n != current;
+	current = n;
+	auto line = sentences[n].main;
+	if (c->selectionController->GetActiveLine() != line) {
+		busy = true;
+		c->selectionController->SetSelectionAndActive({line}, line);
+		busy = false;
+	}
+	if (changed) AnnounceCurrent();
+}
+
+int SimpleModel::Find(int ms) const {
+	for (size_t i = 0; i < sentences.size(); ++i)
+		if (sentences[i].IsTimed() && sentences[i].start <= ms && ms < sentences[i].end) return i;
+	return -1;
+}
+
+bool SimpleModel::IsBilingual() const {
+	return std::any_of(sentences.begin(), sentences.end(), [](Sentence const& s) { return s.second; });
+}
+
+int SimpleModel::CountUntimed() const {
+	return std::count_if(sentences.begin(), sentences.end(), [](Sentence const& s) { return !s.IsTimed(); });
+}
+
+int SimpleModel::GetEnd() const {
+	int ret = 0;
+	for (auto const& s : sentences) ret = std::max(ret, s.end);
+	return ret;
+}
+
+void SimpleModel::Remove(std::function<bool (AssDialogue const&)> const& which) {
+	c->ass->Events.remove_and_dispose_if(which, [&](AssDialogue *line) { removed.emplace_back(line); });
+}
+
+void SimpleModel::Plain() {
+	std::set<std::string> styles;
+	std::set<int> seen;
+	std::set<AssDialogue const*> rows;
+	for (auto& line : c->ass->Events) {
+		auto text = GetExtra(line, source_key);
+		if (text.empty()) continue;
+		auto record = Record::Read(text);
+		if (line.Comment) {
+			styles.insert(line.Style);
+			if (!seen.insert(record.id).second) {
+				rows.insert(&line);
+				continue;
+			}
+		}
+		if (!record.finished || record.after == Look(line)) record.before.Apply(line);
+		line.Comment = false;
+		line.Effect = "";
+		SetExtra(line, source_key, "");
+	}
+	Remove([&](AssDialogue const& line) {
+		return rows.count(&line) || (styles.count(line.Style) && (IsFxGenerated(line) || IsStudioTemplate(line)));
+	});
+	// Copies of styles which were only needed for the effect
+	for (auto const& line : c->ass->Events) styles.erase(line.Style);
+	c->ass->Styles.remove_and_dispose_if([&](AssStyle const& style) {
+		return styles.count(style.name) && FxBaseStyle(style.name) != style.name;
+	}, [](AssStyle *style) { delete style; });
+
+	// Effects which were not made here
+	if (std::any_of(c->ass->Events.begin(), c->ass->Events.end(), [](AssDialogue const& line) { return IsFxGenerated(line); })) {
+		regenerate = true;
+		Remove([](AssDialogue const& line) { return IsFxGenerated(line); });
+		for (auto& line : c->ass->Events) {
+			if (!line.Comment || !IsFxLine(line)) continue;
+			line.Comment = false;
+			line.Effect = "";
+		}
+	}
+}
+
+bool SimpleModel::MakeEffects(wxWindow *parent) {
+	error.clear();
+	bool templates = false, generated = false;
+	for (auto const& line : c->ass->Events) {
+		templates = templates || IsFxTemplate(line);
+		generated = generated || IsFxGenerated(line);
+	}
+	if (regenerate && templates && !generated) {
+		auto result = RegenerateFx(c, parent, false);
+		if (!result.ok) {
+			error = result.error;
+			return false;
+		}
+	}
+	regenerate = false;
+
+	struct Job {
+		SimpleEffect effect;
+		bool quick;
+		std::vector<AssDialogue *> lines;
+	};
+	std::vector<Job> jobs;
+	auto add = [&](SimpleEffect effect, bool quick, AssDialogue *line) {
+		effect.second = false;
+		auto it = std::find_if(jobs.begin(), jobs.end(), [&](Job const& job) { return job.effect == effect && job.quick == quick; });
+		if (it == jobs.end()) it = jobs.insert(it, Job{effect, quick, {}});
+		it->lines.push_back(line);
+	};
+	Collect();
+	// Is there another sentence shortly before or after this one?
+	std::vector<int> starts, ends;
+	for (auto const& s : sentences)
+		if (s.IsTimed()) starts.push_back(s.start), ends.push_back(s.end);
+	std::sort(starts.begin(), starts.end());
+	std::sort(ends.begin(), ends.end());
+	auto any_between = [](std::vector<int> const& all, int from, int to) {
+		auto it = std::lower_bound(all.begin(), all.end(), from);
+		return it != all.end() && *it <= to;
+	};
+	for (size_t i = 0; i < sentences.size(); ++i) {
+		auto const& s = sentences[i];
+		auto effect = GetEffect(i);
+		bool quick = any_between(starts, s.end - 200, s.end + 700) || any_between(ends, s.start - 700, s.start + 200);
+		if (!s.IsTimed() || s.main->Comment || effect.id.empty()) continue;
+		add(effect, quick, s.main);
+		if (!s.second || s.second->Comment) continue;
+		if (!effect.second) {
+			effect = SimpleEffect();
+			effect.id = quiet_effect;
+		}
+		add(effect, quick, s.second);
+	}
+	if (jobs.empty()) return true;
+
+	// Lines without an effect may have to make room, so everything is remembered
+	for (auto& line : c->ass->Events) {
+		if (!IsFxLine(line) || line.Comment) continue;
+		Record record;
+		record.id = line.Id;
+		record.before = Look(line);
+		SetExtra(line, source_key, record.Write());
+	}
+	for (auto const& job : jobs) {
+		for (auto line : job.lines) {
+			if (HasKaraoke(line->Text)) continue;
+			auto text = KaraokeBySound(*line, c->project->AudioProvider());
+			if (!text.empty()) line->Text = text;
+		}
+		auto result = ApplyFx(c, job.lines, job.effect.Rows(job.quick), job.effect.seed, parent, false);
+		if (result.ok) continue;
+		error = result.cancelled ? "" : result.error.empty() ? "?" : result.error;
+		Plain();
+		return false;
+	}
+	std::map<int, std::string> records;
+	for (auto& line : c->ass->Events) {
+		auto text = GetExtra(line, source_key);
+		if (text.empty()) continue;
+		auto record = Record::Read(text);
+		if (record.finished) continue;
+		record.after = Look(line);
+		record.finished = true;
+		auto& all = records[record.id];
+		if (all.empty()) all = record.Write();
+		SetExtra(line, source_key, !line.Comment && record.before == record.after ? "" : all);
+	}
+	return true;
+}
+
+int SimpleModel::Change(wxString const& name, std::function<void ()> const& work, wxWindow *effects, int merge) {
+	busy = true;
+	int keep = current;
+	auto find = [&](AssDialogue *line) {
+		for (size_t i = 0; i < sentences.size(); ++i)
+			if (sentences[i].main == line) return static_cast<int>(i);
+		return -1;
+	};
+	auto line = current >= 0 && current < static_cast<int>(sentences.size()) ? sentences[current].main : nullptr;
+	Plain();
+	Collect();
+	current = keep < static_cast<int>(sentences.size()) ? keep : -1;
+	work();
+	if (effects) MakeEffects(effects);
+	Collect();
+	current = find(line);
+	if (current < 0 && !sentences.empty()) current = std::clamp<int>(keep, 0, sentences.size() - 1);
+
+	if (c->ass->Events.empty()) {
+		auto empty = new AssDialogue;
+		empty->End = 0;
+		c->ass->Events.push_back(*empty);
+	}
+	int id = last_commit = c->ass->Commit(name, everything, merge);
+	last_name = name;
+	auto active = current >= 0 ? sentences[current].main : &c->ass->Events.front();
+	c->selectionController->SetSelectionAndActive({active}, active);
+	removed.clear();
+	busy = false;
+	AnnounceChange();
+	return id;
+}
+
+bool SimpleModel::Settle(wxWindow *parent) {
+	error.clear();
+	bool needed = regenerate;
+	for (size_t i = 0; i < sentences.size() && !needed; ++i)
+		needed = sentences[i].IsTimed() && !sentences[i].main->Comment && !GetEffect(i).id.empty();
+	if (!needed) return true;
+	busy = true;
+	int keep = current;
+	bool ok = MakeEffects(parent);
+	Collect();
+	current = std::min<int>(keep, sentences.size() - 1);
+	last_commit = c->ass->Commit(last_name.empty() ? _("apply effect") : last_name, everything, last_commit);
+	auto active = current >= 0 ? sentences[current].main : &c->ass->Events.front();
+	c->selectionController->SetSelectionAndActive({active}, active);
+	removed.clear();
+	busy = false;
+	AnnounceChange();
+	return ok;
+}
+
+void SimpleModel::SetTime(int n, int start, int end) {
+	auto& s = sentences[n];
+	start = std::max(0, start);
+	end = std::max(start, end);
+	for (auto line : {s.main, s.second}) {
+		if (!line) continue;
+		int old_start = line->Start, old_end = line->End;
+		line->Start = start;
+		line->End = end;
+		if (old_end > old_start) line->Text = FitKaraoke(*line, old_start, old_end);
+	}
+	s.start = s.main->Start;
+	s.end = s.main->End;
+}
+
+void SimpleModel::RemoveSentence(int n) {
+	auto s = sentences[n];
+	Remove([&](AssDialogue const& line) { return &line == s.main || &line == s.second; });
+	sentences.erase(sentences.begin() + n);
+}
+
+bool SimpleModel::SetTexts(std::vector<std::pair<wxString, wxString>> const& texts, bool bilingual, int *merge) {
+	std::vector<std::pair<wxString, wxString>> old;
+	for (auto const& s : sentences) old.emplace_back(s.text, s.second_text);
+	if (old == texts) return false;
+
+	// Longest common part, so that everything which stays keeps its time
+	size_t n = old.size(), m = texts.size(), head = 0, tail = 0;
+	while (head < n && head < m && old[head] == texts[head]) ++head;
+	while (tail < n - head && tail < m - head && old[n - 1 - tail] == texts[m - 1 - tail]) ++tail;
+	size_t a = n - head - tail, b = m - head - tail;
+	std::vector<std::pair<size_t, size_t>> same; // numbers in old and texts
+	if (a && b && a * b < 4000000) {
+		std::vector<std::vector<int>> length(a + 1, std::vector<int>(b + 1));
+		auto equal = [&](size_t i, size_t k) { return old[head + i].first == texts[head + k].first; };
+		for (size_t i = a; i-- > 0;)
+			for (size_t k = b; k-- > 0;)
+				length[i][k] = equal(i, k) ? length[i + 1][k + 1] + 1 : std::max(length[i + 1][k], length[i][k + 1]);
+		for (size_t i = 0, k = 0; i < a && k < b;) {
+			if (equal(i, k)) same.emplace_back(head + i++, head + k++);
+			else if (length[i + 1][k] >= length[i][k + 1]) ++i;
+			else ++k;
+		}
+	}
+	same.emplace_back(n - tail, m - tail);
+
+	int id = Change(_("change the text"), [&] {
+		std::string main_style = sentences.empty() ? "" : sentences.front().main->Style.get();
+		if (main_style.empty()) {
+			auto style = GetStyle(false);
+			main_style = style ? style->name : "Default";
+		}
+		if (bilingual && !c->ass->GetStyle(second_style) && !IsBilingual()) {
+			// The translation is smaller and below the sentence
+			auto first = c->ass->GetStyle(main_style);
+			auto style = first ? new AssStyle(*first) : new AssStyle;
+			style->name = second_style;
+			style->fontsize = std::round(style->fontsize * .6);
+			style->outline_w = std::round(style->outline_w * 7) / 10;
+			if (first) {
+				first->Margin[2] += static_cast<int>(style->fontsize * 1.35);
+				first->UpdateData();
+			}
+			style->UpdateData();
+			c->ass->Styles.push_back(*style);
+		}
+
+		// Lines after which new ones are put
+		AssDialogue *after = nullptr;
+		auto insert = [&](AssDialogue *line) {
+			auto& events = c->ass->Events;
+			events.insert(after ? std::next(events.iterator_to(*after)) : events.begin(), *line);
+			after = line;
+		};
+		auto lines = sentences;
+		std::set<AssDialogue const*> gone;
+		auto set = [&](Sentence s, std::pair<wxString, wxString> const& text) {
+			if (!s.main) {
+				s.main = new AssDialogue;
+				s.main->Start = s.main->End = 0;
+				s.main->Style = main_style;
+				insert(s.main);
+				s.main->Text = FromPeople(text.first);
+			}
+			else if (s.text != text.first)
+				SetText(*s.main, text.first);
+			after = s.main;
+			if (text.second.empty()) {
+				if (s.second) gone.insert(s.second);
+				return;
+			}
+			if (!s.second) {
+				s.second = new AssDialogue;
+				s.second->Start = s.main->Start;
+				s.second->End = s.main->End;
+				s.second->Style = second_style;
+				insert(s.second);
+				s.second->Text = FromPeople(text.second);
+			}
+			else {
+				if (s.second_text != text.second) SetText(*s.second, text.second);
+				// It can be somewhere else in the file
+				if (std::next(c->ass->Events.iterator_to(*s.main)) == c->ass->Events.iterator_to(*s.second)) after = s.second;
+			}
+		};
+
+		if (head) after = lines[head - 1].second ? lines[head - 1].second : lines[head - 1].main;
+		size_t i = head, k = head;
+		for (auto [next_i, next_k] : same) {
+			for (; i < next_i && k < next_k; ++i, ++k) set(lines[i], texts[k]);
+			for (; k < next_k; ++k) set({}, texts[k]);
+			for (; i < next_i; ++i) gone.insert(lines[i].main), gone.insert(lines[i].second);
+			if (i < n - tail) set(lines[i++], texts[k++]);
+		}
+		// Empty lines are only there because a file can't be empty
+		Remove([&](AssDialogue const& line) { return gone.count(&line) || (IsFxLine(line) && line.Text.get().empty()); });
+		// New sentences look like the ones around them
+		SimpleEffect effect;
+		for (size_t n = 0; n < lines.size() && effect.id.empty(); ++n)
+			if (!gone.count(lines[n].main)) effect = SimpleEffect::Read(GetExtra(*lines[n].main, effect_key));
+		if (!effect.id.empty())
+			for (auto& line : c->ass->Events)
+				if (IsFxLine(line) && line.ExtradataIds.get().empty() && line.Start == line.End) SetExtra(line, effect_key, effect.Write());
+	}, nullptr, merge ? *merge : -1);
+	if (merge) *merge = id;
+	return true;
+}
+
+void SimpleModel::Import(Lyrics const& lyrics) {
+	std::vector<std::pair<wxString, wxString>> texts;
+	auto text = [](std::string const& str) {
+		auto ret = to_wx(str);
+		ret.Replace("{", "(");
+		ret.Replace("}", ")");
+		ret.Replace("\n", wxString::FromUTF8(" ⏎ "));
+		return ret;
+	};
+	for (auto const& line : lyrics.lines) texts.emplace_back(text(line.text), text(line.second));
+	if (!lyrics.timed) {
+		SetTexts(texts, lyrics.bilingual);
+		return;
+	}
+	// These have their own times, so the old ones don't matter
+	int id = -1;
+	if (!sentences.empty()) SetTexts({}, false, &id);
+	SetTexts(texts, lyrics.bilingual, &id);
+	Change(_("import lyrics"), [&] {
+		for (size_t i = 0; i < lyrics.lines.size() && i < sentences.size(); ++i) {
+			auto const& line = lyrics.lines[i];
+			SetTime(i, line.start, line.end);
+			if (line.words.empty()) continue;
+			std::vector<std::string> syllables;
+			std::vector<int> durations;
+			for (size_t n = 0; n < line.words.size(); ++n) {
+				syllables.push_back(line.words[n].second);
+				durations.push_back(std::max(0, (n + 1 < line.words.size() ? line.words[n + 1].first : line.end) - line.words[n].first));
+			}
+			sentences[i].main->Text = MakeKaraoke(syllables, durations, std::max(0, line.words.front().first - line.start));
+		}
+	}, nullptr, id);
+}
+
+SimpleEffect SimpleModel::GetEffect(int n) const {
+	if (n < 0 || n >= static_cast<int>(sentences.size())) return {};
+	auto effect = SimpleEffect::Read(GetExtra(*sentences[n].main, effect_key));
+	return FxLibrary::Get().Find(effect.id) ? effect : SimpleEffect();
+}
+
+void SimpleModel::SetEffect(int n, SimpleEffect const& effect, wxWindow *parent, int merge) {
+	Change(effect.id.empty() ? _("remove effects") : _("apply effect"), [&] {
+		if (n < 0) {
+			// Nothing of the professional effects has to stay
+			regenerate = false;
+			Remove([](AssDialogue const& line) { return IsFxTemplate(line); });
+		}
+		for (size_t i = 0; i < sentences.size(); ++i)
+			if (n < 0 || n == static_cast<int>(i)) SetExtra(*sentences[i].main, effect_key, effect.Write());
+	}, parent, merge);
+}
+
+bool SimpleModel::HasEffects() const {
+	for (size_t i = 0; i < sentences.size(); ++i)
+		if (!GetEffect(i).id.empty()) return true;
+	return HasOtherEffects();
+}
+
+bool SimpleModel::HasOtherEffects() const {
+	if (regenerate) return true;
+	return std::any_of(sentences.begin(), sentences.end(), [&](Sentence const& s) { return s.main->Comment && GetExtra(*s.main, source_key).empty(); });
+}
+
+AssStyle const* SimpleModel::GetStyle(bool second) const {
+	// The file has the styles of the effects as well, the original ones are what people change
+	std::string name = second ? "" : "Default";
+	auto n = std::max(0, current);
+	if (!sentences.empty()) {
+		if (!second)
+			name = BaseStyle(*sentences[n].main);
+		else
+			for (size_t i = 0; i < sentences.size() && name.empty(); ++i)
+				if (auto line = sentences[(n + i) % sentences.size()].second) name = BaseStyle(*line);
+	}
+	if (second && name.empty()) return nullptr;
+	auto style = c->ass->GetStyle(name);
+	return style || second || c->ass->Styles.empty() ? style : &c->ass->Styles.front();
+}
+
+int SimpleModel::ChangeStyle(bool second, std::function<void (AssStyle&)> const& work, wxWindow *effects, int merge) {
+	return Change(_("change the look"), [&] {
+		auto style = const_cast<AssStyle *>(GetStyle(second));
+		if (!style) return;
+		work(*style);
+		style->UpdateData();
+	}, effects, merge);
+}
+
+double SimpleModel::GetScale(int width, int height) {
+	// Videos for phones are narrow and watched on a small screen
+	return std::max(height > width ? width / 990. : std::min(height, width * 3 / 4) / 1080., .05);
+}
+
+void SimpleModel::Prepare() {
+	if (!sentences.empty()) return;
+	int width = 1920, height = 1080;
+	if (auto provider = c->project->VideoProvider()) std::tie(width, height) = provider->GetDisplayResolution();
+	c->ass->SetScriptInfo("PlayResX", std::to_string(width));
+	c->ass->SetScriptInfo("PlayResY", std::to_string(height));
+	c->ass->SetScriptInfo("LayoutResX", std::to_string(width));
+	c->ass->SetScriptInfo("LayoutResY", std::to_string(height));
+	c->ass->SetScriptInfo("WrapStyle", "0");
+
+	auto style = c->ass->GetStyle("Default");
+	if (style && c->ass->Styles.size() == 1) {
+		// Phones have buttons on top of the lower end
+		bool tall = height > width;
+		double scale = GetScale(width, height);
+		style->font = GetNiceFont();
+		style->bold = true;
+		style->fontsize = std::round(84 * scale);
+		style->primary = agi::Color(255, 255, 255);
+		style->outline = agi::Color(26, 26, 38);
+		style->shadow = agi::Color(0, 0, 0, 110);
+		style->outline_w = std::round(38 * scale) / 10;
+		style->shadow_w = std::round(18 * scale) / 10;
+		style->alignment = 2;
+		style->Margin = {static_cast<int>(60 * scale), static_cast<int>(60 * scale), static_cast<int>(tall ? height * .14 : 70 * scale)};
+		style->UpdateData();
+	}
+	busy = true;
+	for (auto& line : c->ass->Events)
+		if (line.Text.get().empty()) line.Start = line.End = 0;
+	c->ass->Commit("", AssFile::COMMIT_NEW);
+	busy = false;
+}
+
+bool SimpleModel::Fit(int width, int height, wxWindow *parent) {
+	double x = c->ass->GetScriptInfoAsInt("PlayResX"), y = c->ass->GetScriptInfoAsInt("PlayResY");
+	if (sentences.empty() || x <= 0 || y <= 0 || width <= 0 || height <= 0 || IsComplicated()) return false;
+	if (std::abs(x / y / (static_cast<double>(width) / height) - 1) < .03) return false;
+	double zoom = GetScale(width, height) / GetScale(x, y);
+	Change(_("adapt to the video"), [&] {
+		c->ass->SetScriptInfo("PlayResX", std::to_string(width));
+		c->ass->SetScriptInfo("PlayResY", std::to_string(height));
+		c->ass->SetScriptInfo("LayoutResX", std::to_string(width));
+		c->ass->SetScriptInfo("LayoutResY", std::to_string(height));
+		// The lowest text goes to where new text would be, the others keep their distance
+		int lowest = 1 << 30;
+		for (auto const& style : c->ass->Styles)
+			if (style.alignment <= 3) lowest = std::min(lowest, style.Margin[2]);
+		double place = lowest / y;
+		if (std::abs(place - (y > x ? .14 : .065)) < .03) place = height > width ? .14 : .065;
+		for (auto& style : c->ass->Styles) {
+			style.fontsize = std::round(style.fontsize * zoom * 10) / 10;
+			style.outline_w = std::round(style.outline_w * zoom * 10) / 10;
+			style.shadow_w = std::round(style.shadow_w * zoom * 10) / 10;
+			style.spacing *= zoom;
+			for (int i : {0, 1}) style.Margin[i] = static_cast<int>(style.Margin[i] * zoom);
+			style.Margin[2] = static_cast<int>(style.alignment <= 3 ? place * height + (style.Margin[2] - lowest) * zoom : style.Margin[2] * zoom);
+			style.UpdateData();
+		}
+	}, parent);
+	return true;
+}
+
+bool SimpleModel::IsComplicated() const {
+	std::set<std::string> styles;
+	int tags = 0, lines = 0;
+	for (auto const& line : c->ass->Events) {
+		if (IsFxGenerated(line) || IsFxTemplate(line)) continue;
+		if (line.Comment && !IsFxLine(line)) continue;
+		++lines;
+		auto const& text = line.Text.get();
+		// Signs which were put on top of something in the video
+		tags += text.find("\\pos") != text.npos || text.find("\\move") != text.npos || text.find("\\p1") != text.npos || text.find("\\clip") != text.npos;
+		styles.insert(BaseStyle(line));
+	}
+	return styles.size() > 4 || tags * 10 > lines * 2 || lines > 3000;
+}

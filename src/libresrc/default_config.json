@@ -16,6 +16,7 @@
 		"Save Charset" : "UTF-8",
 		"Save UI State" : true,
 		"Show Toolbar" : true,
+		"Simple" : true,
 		"Theme" : "dark",
 		"Theme Chosen" : false,
 		"Toolbar Icon Size" : 20,

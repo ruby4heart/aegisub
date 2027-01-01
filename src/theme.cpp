@@ -221,7 +221,8 @@ void Init() {
 	auto name = OPT_GET("App/Theme")->GetString();
 #ifdef __WXMSW__
 	if (!OPT_GET("App/Theme Chosen")->GetBool()) {
-		name = Choose(name);
+		// Like the other programs on this computer
+		name = HasDark() && wxSystemSettings::GetAppearance().AreAppsDark() ? "dark" : "light";
 		OPT_SET("App/Theme")->SetString(name);
 		OPT_SET("App/Theme Chosen")->SetBool(true);
 		try {

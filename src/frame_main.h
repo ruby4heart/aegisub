@@ -31,15 +31,20 @@
 
 #include <libaegisub/signal.h>
 
+#include <libaegisub/fs.h>
+
 #include <memory>
+#include <vector>
 #include <wx/frame.h>
 #include <wx/timer.h>
 
 class AegisubApp;
 class AsyncVideoProvider;
 class AudioBox;
+class SimpleView;
 class SubsEditBox;
 class VideoBox;
+class wxMenuBar;
 class wxPanel;
 namespace flat { class Segments; }
 namespace agi { class AudioProvider; }
@@ -81,12 +86,19 @@ class FrameMain : public wxFrame, private agi::signal::ConnectionScope {
 
 	void EnableToolBar(agi::OptionValue const& opt);
 
+	/// Switch between the four steps and the window with everything
+	void SetSimple(bool simple);
+	/// Let the video fit into the window
+	void ResetZoom();
+
 	AudioBox *audioBox;      ///< The audio area
 	VideoBox *videoBox;      ///< The video area
 
 	wxPanel *contents;       ///< Parent of everything below the menu
 	wxPanel *topBar;         ///< Toolbar and everything next to it
 	SubsEditBox *editBox;    ///< The edit box
+	SimpleView *simple = nullptr; ///< Takes the place of contents in simple mode
+	wxMenuBar *menuBar = nullptr; ///< Not visible in simple mode
 
 public:
 	FrameMain();
@@ -96,6 +108,9 @@ public:
 	/// @param text New status bar text
 	/// @param ms Time in milliseconds that the message should be visible
 	void StatusTimeout(wxString text,int ms=10000);
+
+	/// Open files of any kind
+	void OpenFiles(std::vector<agi::fs::path> const& files);
 
 	/// @brief Set the video and audio display visibility
 	/// @param video -1: leave unchanged; 0: hide; 1: show

@@ -174,6 +174,7 @@ void DialogProgress::Run(std::function<void(agi::ProgressSink*)> task) {
 		Main().Async([this]{
 			pulse_timer.Stop();
 			Unbind(wxEVT_IDLE, &DialogProgress::OnIdle, this);
+			Unbind(wxEVT_CHAR_HOOK, &DialogProgress::OnKey, this);
 
 			// Unbind the cancel handler so that the default behavior happens (i.e. the
 			// dialog is closed) as there's no longer a task to cancel
@@ -197,6 +198,9 @@ void DialogProgress::Run(std::function<void(agi::ProgressSink*)> task) {
 		});
 	});
 
+	// The result of the last time would keep the dialog from being shown again,
+	// and then nothing would wait for the task
+	SetReturnCode(0);
 	if (!ShowModal())
 		throw agi::UserCancelException("Cancelled by user");
 }
@@ -208,6 +212,7 @@ void DialogProgress::OnShow(wxShowEvent& evt) {
 	// button
 	Bind(wxEVT_BUTTON, &DialogProgress::OnCancel, this, wxID_CANCEL);
 	Bind(wxEVT_IDLE, &DialogProgress::OnIdle, this);
+	Bind(wxEVT_CHAR_HOOK, &DialogProgress::OnKey, this);
 	cancel_button->SetLabelText(_("Cancel"));
 	cancel_button->Enable();
 
@@ -251,6 +256,12 @@ void DialogProgress::OnIdle(wxIdleEvent&) {
 	*log_output << pending_log;
 	log_output->SetInsertionPointEnd();
 	pending_log.clear();
+}
+
+void DialogProgress::OnKey(wxKeyEvent& evt) {
+	// The button to cancel has the focus, and these keys are easily pressed once too often
+	int key = evt.GetKeyCode();
+	if (key != WXK_SPACE && key != WXK_RETURN && key != WXK_NUMPAD_ENTER) evt.Skip();
 }
 
 void DialogProgress::OnCancel(wxCommandEvent &) {

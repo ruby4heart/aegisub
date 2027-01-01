@@ -40,6 +40,9 @@ public:
 
 	FxGallery(wxWindow *parent);
 	void SetItems(std::vector<FxItem const *> new_items);
+	/// Only show the names of the effects
+	void SetSimple() { simple = true; }
+	void Select(std::string const& id);
 	/// Forget the pictures of an item
 	void Forget(std::string const& id);
 	FxItem const *GetSelection() const { return selected; }
@@ -56,6 +59,7 @@ private:
 	std::vector<FxItem const *> items;
 	FxItem const *selected = nullptr;
 	int hover = -1, frame = 0;
+	bool simple = false;
 	int columns = 1, card_width = 0, card_height = 0;
 	std::unordered_map<std::string, Strip> strips;
 	std::list<std::string> ages; ///< Most recently used first
