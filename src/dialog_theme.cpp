@@ -18,6 +18,7 @@
 #include "fx_widgets.h"
 #include "theme.h"
 
+#include <algorithm>
 #include <wx/dc.h>
 #include <wx/dialog.h>
 #include <wx/intl.h>
@@ -34,8 +35,11 @@ class Chooser final : public flat::Control {
 	wxRect Card(int i) const { return Scaled(28 + i * 222, 92, 206, 200); }
 	wxRect Start() const { return Scaled(28 + 2 * 222 + 66, 316, 140, 36); }
 
+	/// The first theme which works on this system
+	static int First() { return theme::HasDark() ? 0 : 1; }
+
 	int Find(wxPoint pos) const {
-		for (int i = 0; i < 3; ++i)
+		for (int i = First(); i < 3; ++i)
 			if (Card(i).Contains(pos)) return i;
 		return Start().Contains(pos) ? 3 : -1;
 	}
@@ -79,7 +83,7 @@ class Chooser final : public flat::Control {
 		dc.DrawText(_("You can change it at any time in View > Theme."), FromDIP(wxPoint(28, 58)));
 
 		const wxString titles[] = {_("Dark theme"), _("Light theme"), _("Classic theme")};
-		const wxString texts[] = {_("Easy on the eyes, made for effects"), _("Bright and clear"), _("Like the original Aegisub")};
+		const wxString texts[] = {First() ? _("Needs Windows 10 version 1903") : _("Easy on the eyes, made for effects"), _("Bright and clear"), _("Like the original Aegisub")};
 		for (int i = 0; i < 3; ++i) {
 			wxRect card = Card(i);
 			bool selected = i == selection;
@@ -91,7 +95,7 @@ class Chooser final : public flat::Control {
 			flat::Round(dc, ring, ring.width / 2., selected ? p.accent : p.window, selected ? p.accent : theme::Blend(p.border, p.dim, .5));
 			if (selected) flat::Round(dc, wxRect(ring).Deflate(FromDIP(4)), FromDIP(4), p.accent_text);
 			dc.SetFont(GetFont().Bold());
-			dc.SetTextForeground(p.text);
+			dc.SetTextForeground(i < First() ? p.dim : p.text);
 			dc.DrawLabel(titles[i], wxRect(ring.GetRight() + FromDIP(8), ring.y, card.width, ring.height), wxALIGN_CENTER_VERTICAL);
 			dc.SetFont(GetFont());
 			dc.SetTextForeground(p.dim);
@@ -119,6 +123,7 @@ public:
 	{
 		for (int i = 0; i < 3; ++i)
 			if (current == names[i]) selection = i;
+		selection = std::max(selection, First());
 		SetMinSize(FromDIP(wxSize(706, 376)));
 		theme::Use(names[selection]);
 		Bind(wxEVT_MOTION, [this](wxMouseEvent& evt) {
@@ -132,7 +137,7 @@ public:
 	}
 
 	void Select(int i) {
-		selection = (i + 3) % 3;
+		selection = i < First() ? 2 : i > 2 ? First() : i;
 		theme::Use(names[selection]);
 		Refresh();
 	}

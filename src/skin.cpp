@@ -24,6 +24,7 @@
 #ifdef __WXMSW__
 #include "fx_widgets.h"
 
+#include <memory>
 #include <algorithm>
 #include <functional>
 #include <wx/app.h>
@@ -51,6 +52,8 @@
 #include <wx/tglbtn.h>
 #include <wx/toplevel.h>
 #include <wx/treectrl.h>
+#include <wx/dialog.h>
+#include <wx/timer.h>
 
 namespace {
 enum Kind {
@@ -859,6 +862,18 @@ void OnCreate(wxWindowCreateEvent& evt) {
 			if (evt.IsShown() && window && main && window != main && window->GetIcons().IsEmpty() && !main->GetIcons().IsEmpty())
 				window->SetIcons(main->GetIcons());
 		});
+		// The system moves the pictures of the controls when a dialog grows, and
+		// some of them stay behind at the old place
+		if (dynamic_cast<wxDialog *>(win)) {
+			auto timer = std::make_shared<wxTimer>();
+			timer->Bind(wxEVT_TIMER, [hwnd](wxTimerEvent&) {
+				::RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+			});
+			win->Bind(wxEVT_SIZE, [timer](wxSizeEvent& evt) {
+				evt.Skip();
+				timer->StartOnce(60);
+			});
+		}
 	}
 	else if (!wcscmp(name, L"SysHeader32"))
 		Attach(hwnd, HEADER, win);

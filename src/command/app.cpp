@@ -45,6 +45,7 @@
 #include "../main.h"
 #include "../options.h"
 #include "../project.h"
+#include "../theme.h"
 #include "../utils.h"
 
 namespace {
@@ -364,6 +365,9 @@ struct app_theme_dark final : public app_theme {
 	STR_MENU("&Dark theme")
 	STR_DISP("Dark theme")
 	STR_HELP("Dark colours and line icons")
+	CMD_TYPE(COMMAND_RADIO | COMMAND_VALIDATE)
+
+	bool Validate(const agi::Context *) override { return theme::HasDark(); }
 };
 
 struct app_theme_light final : public app_theme {

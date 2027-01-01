@@ -8214,3 +8214,6 @@ msgstr "和原版 Aegisub 一样"
 
 msgid "Get started"
 msgstr "开始使用"
+
+msgid "Needs Windows 10 version 1903"
+msgstr "需要 Windows 10 1903 或更新"

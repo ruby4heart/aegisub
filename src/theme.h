@@ -51,6 +51,8 @@ namespace theme {
 	/// Let the program paint the native controls (only for the modern themes)
 	void InitSkin();
 
+	/// Does the system have dark controls?
+	bool HasDark();
 	/// Ask for the theme and return its name
 	std::string Choose(std::string const& current);
 	/// Switch to the colours of a theme for the moment
