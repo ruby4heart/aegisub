@@ -22,6 +22,7 @@
 #include "libresrc/libresrc.h"
 #include "project.h"
 #include "resolution_resampler.h"
+#include "theme.h"
 #include "validators.h"
 
 #include <boost/range/size.hpp>
@@ -135,9 +136,9 @@ DialogResample::DialogResample(agi::Context *c, ResampleSettings &settings)
 	}
 
 	// Create static box sizers
-	auto source_res_box_sizer = new wxStaticBoxSizer(wxVERTICAL, &d, _("Source Resolution"));
-	auto dest_res_box_sizer = new wxStaticBoxSizer(wxVERTICAL, &d, _("Destination Resolution"));
-	auto margin_box_sizer = new wxStaticBoxSizer(wxVERTICAL, &d, _("Margin offset"));
+	auto source_res_box_sizer = theme::GroupBox(wxVERTICAL, &d, _("Source Resolution"));
+	auto dest_res_box_sizer = theme::GroupBox(wxVERTICAL, &d, _("Destination Resolution"));
+	auto margin_box_sizer = theme::GroupBox(wxVERTICAL, &d, _("Margin offset"));
 
 	wxWindow *source_res_box = source_res_box_sizer->GetStaticBox();
 	wxWindow *dest_res_box = dest_res_box_sizer->GetStaticBox();

@@ -44,6 +44,7 @@
 #include "persist_location.h"
 #include "selection_controller.h"
 #include "subtitle_format.h"
+#include "theme.h"
 
 #include <libaegisub/fs.h>
 #include <libaegisub/path.h>
@@ -270,9 +271,9 @@ DialogStyleManager::DialogStyleManager(agi::Context *context)
 	SetIcons(GETICONS(style_toolbutton));
 
 	// Static box sizers
-	wxStaticBoxSizer *CatalogSizer = new wxStaticBoxSizer(wxHORIZONTAL,this,_("Catalog of available storages"));
-	wxStaticBoxSizer *StorageSizer = new wxStaticBoxSizer(wxVERTICAL, this, _("Storage"));
-	wxStaticBoxSizer *CurrentSizer = new wxStaticBoxSizer(wxVERTICAL, this, _("Current script"));
+	wxStaticBoxSizer *CatalogSizer = theme::GroupBox(wxHORIZONTAL,this,_("Catalog of available storages"));
+	wxStaticBoxSizer *StorageSizer = theme::GroupBox(wxVERTICAL, this, _("Storage"));
+	wxStaticBoxSizer *CurrentSizer = theme::GroupBox(wxVERTICAL, this, _("Current script"));
 
 	wxWindow *CatalogSizerBox = CatalogSizer->GetStaticBox();
 	wxWindow *StorageSizerBox = StorageSizer->GetStaticBox();
@@ -292,7 +293,7 @@ DialogStyleManager::DialogStyleManager(agi::Context *context)
 	wxSizer *StorageListSizer = new wxBoxSizer(wxHORIZONTAL);
 	StorageList = new wxListBox(StorageSizerBox, -1, wxDefaultPosition, wxSize(240,250), 0, nullptr, wxLB_EXTENDED);
 	StorageListSizer->Add(StorageList,1,wxEXPAND,0);
-	StorageListSizer->Add(make_move_buttons(StorageSizerBox, &StorageMoveUp, &StorageMoveDown, &StorageMoveTop, &StorageMoveBottom, &StorageSort), wxSizerFlags().Expand());
+	StorageListSizer->Add(make_move_buttons(StorageSizerBox, &StorageMoveUp, &StorageMoveDown, &StorageMoveTop, &StorageMoveBottom, &StorageSort), wxSizerFlags().Expand().Border(wxLEFT, theme::IsModern() ? 5 : 0));
 
 	StorageSizer->Add(StorageListSizer,1,wxEXPAND | wxBOTTOM,5);
 	StorageSizer->Add(MoveToLocal,0,wxEXPAND | wxBOTTOM,5);
@@ -309,7 +310,7 @@ DialogStyleManager::DialogStyleManager(agi::Context *context)
 	wxSizer *CurrentListSizer = new wxBoxSizer(wxHORIZONTAL);
 	CurrentList = new wxListBox(CurrentSizerBox, -1, wxDefaultPosition, wxSize(240,250), 0, nullptr, wxLB_EXTENDED);
 	CurrentListSizer->Add(CurrentList,1,wxEXPAND,0);
-	CurrentListSizer->Add(make_move_buttons(CurrentSizerBox, &CurrentMoveUp, &CurrentMoveDown, &CurrentMoveTop, &CurrentMoveBottom, &CurrentSort), wxSizerFlags().Expand());
+	CurrentListSizer->Add(make_move_buttons(CurrentSizerBox, &CurrentMoveUp, &CurrentMoveDown, &CurrentMoveTop, &CurrentMoveBottom, &CurrentSort), wxSizerFlags().Expand().Border(wxLEFT, theme::IsModern() ? 5 : 0));
 
 	CurrentSizer->Add(CurrentListSizer,1,wxEXPAND | wxBOTTOM,5);
 	CurrentSizer->Add(MoveImportSizer,0,wxEXPAND | wxBOTTOM,5);

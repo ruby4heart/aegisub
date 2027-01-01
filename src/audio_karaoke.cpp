@@ -25,10 +25,12 @@
 #include "audio_controller.h"
 #include "audio_timing.h"
 #include "compat.h"
+#include "fx_widgets.h"
 #include "libresrc/libresrc.h"
 #include "options.h"
 #include "project.h"
 #include "selection_controller.h"
+#include "theme.h"
 #include "utils.h"
 
 #include <libaegisub/ass/karaoke.h>
@@ -53,8 +55,19 @@ static inline size_t last_lt_or_eq(Container const& c, Value const& v) {
 	return distance(c.begin(), it);
 }
 
+namespace {
+struct Colours { wxColour back, text, line, hover, remove; };
+Colours GetColours() {
+	if (!theme::IsModern())
+		return {wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW), wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOWTEXT),
+			wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHT), wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHT), *wxRED};
+	auto const& p = theme::Get();
+	return {p.window, p.text, theme::Blend(p.window, p.accent, .55), p.accent, p.bad};
+}
+}
+
 AudioKaraoke::AudioKaraoke(wxWindow *parent, agi::Context *c)
-: wxWindow(parent, -1, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL | wxBORDER_SUNKEN)
+: wxWindow(parent, -1, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL | (theme::IsModern() ? wxBORDER_NONE : wxBORDER_SUNKEN))
 , c(c)
 , file_changed(c->ass->AddCommitListener(&AudioKaraoke::OnFileChanged, this))
 , audio_opened(c->project->AddAudioProviderListener(&AudioKaraoke::OnAudioOpened, this))
@@ -75,13 +88,14 @@ AudioKaraoke::AudioKaraoke(wxWindow *parent, agi::Context *c)
 
 	wxSizer *main_sizer = new wxBoxSizer(wxHORIZONTAL);
 	main_sizer->Add(cancel_button);
-	main_sizer->Add(accept_button);
+	main_sizer->Add(accept_button, 0, wxLEFT | wxRIGHT, theme::ButtonGap(this));
 	main_sizer->Add(split_area, wxSizerFlags(1).Expand());
 	SetSizerAndFit(main_sizer);
 
 	SetStyle();
 	BindConnection(OPT_SUB("Audio/Karaoke/Font Face", &AudioKaraoke::SetStyle, this));
 	BindConnection(OPT_SUB("Audio/Karaoke/Font Size", &AudioKaraoke::SetStyle, this));
+	BindConnection(OPT_SUB("App/Theme", &AudioKaraoke::SetStyle, this));
 
 	split_area->Bind(wxEVT_SIZE, &AudioKaraoke::OnSize, this);
 	split_area->Bind(wxEVT_PAINT, &AudioKaraoke::OnPaint, this);
@@ -147,21 +161,22 @@ void AudioKaraoke::OnPaint(wxPaintEvent &) {
 
 	wxPaintDC dc(split_area);
 	wxMemoryDC bmp_dc(rendered_line);
+	auto const colours = GetColours();
 
 	// Draw the text and split lines
 	dc.Blit(-scroll_x, 0, rendered_line.GetWidth(), h, &bmp_dc, 0, 0);
 
 	// Draw the split line under the mouse
 	if (click_will_remove_split)
-		dc.SetPen(*wxRED);
+		dc.SetPen(colours.remove);
 	else
-		dc.SetPen(wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHT));
+		dc.SetPen(colours.hover);
 	dc.DrawLine(mouse_pos, 0, mouse_pos, h);
 
 	dc.SetPen(*wxTRANSPARENT_PEN);
 
 	int width_past_bmp = w + scroll_x - rendered_line.GetWidth();
-	const wxBrush back(wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW)), front(wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOWTEXT));
+	const wxBrush back(colours.back), front(colours.text);
 	dc.SetBrush(back);
 	if (width_past_bmp > 0)
 		dc.DrawRectangle(w - width_past_bmp, 0, width_past_bmp, h);
@@ -191,6 +206,11 @@ void AudioKaraoke::OnPaint(wxPaintEvent &) {
 		dc.SetBrush(front);
 		dc.DrawPolygon(3, triangle);
 	}
+
+	if (theme::IsModern()) {
+		auto const& p = theme::Get();
+		flat::Frame(dc, wxRect(0, 0, w, h), FromDIP(6), p.border, theme::Behind(this));
+	}
 }
 
 void AudioKaraoke::RenderText() {
@@ -204,13 +224,15 @@ void AudioKaraoke::RenderText() {
 
 	wxMemoryDC dc(rendered_line);
 
+	auto const colours = GetColours();
+
 	// Draw background
-	dc.SetBrush(wxBrush(wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW)));
+	dc.SetBrush(wxBrush(colours.back));
 	dc.SetPen(*wxTRANSPARENT_PEN);
 	dc.DrawRectangle(wxPoint(), bmp_size);
 
 	dc.SetFont(split_font);
-	dc.SetTextForeground(wxColour(wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOWTEXT)));
+	dc.SetTextForeground(colours.text);
 
 	// Draw each character in the line
 	int y = (bmp_size.GetHeight() - char_height) / 2;
@@ -218,7 +240,7 @@ void AudioKaraoke::RenderText() {
 		dc.DrawText(spaced_text[i], char_x[i], y);
 
 	// Draw the lines between each syllable
-	dc.SetPen(wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHT));
+	dc.SetPen(colours.line);
 	for (auto syl_line : syl_lines)
 		dc.DrawLine(syl_line, 0, syl_line, bmp_size.GetHeight());
 }
@@ -427,7 +449,8 @@ void AudioKaraoke::SetTagType(std::string_view new_tag) {
 void AudioKaraoke::SetStyle() {
 	wxString fontname = FontFace("Audio/Karaoke");
 	if (!fontname.empty()) split_font.SetFaceName(fontname);
-	split_font.SetPointSize(OPT_GET("Audio/Karaoke/Font Size")->GetInt());
+	// The bitmap with the text doesn't know the resolution of the screen
+	split_font.SetFractionalPointSize(OPT_GET("Audio/Karaoke/Font Size")->GetInt() * FromDIP(96) / 96.);
 
 	// Clear cached character metrics since font changed
 	char_widths.clear();

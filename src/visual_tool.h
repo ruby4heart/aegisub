@@ -29,7 +29,7 @@ class AssDialogue;
 class VideoDisplay;
 class wxMouseCaptureLostEvent;
 class wxMouseEvent;
-class wxToolBar;
+namespace flat { class ToolBar; }
 namespace agi {
 	struct Context;
 	class OptionValue;
@@ -147,7 +147,7 @@ public:
 	virtual void SetCanvasSize(int w, int h);
 	// Called by VideoDisplay to set the video's position and size in the canvas in GL coordinates
 	virtual void SetDisplayArea(int x, int y, int w, int h);
-	virtual void SetToolbar(wxToolBar *) { }
+	virtual void SetToolbar(flat::ToolBar *) { }
 	virtual void SetSubTool([[maybe_unused]] int subtool) { }
 	virtual int GetSubTool() { return 0; }
 	virtual ~VisualToolBase() = default;

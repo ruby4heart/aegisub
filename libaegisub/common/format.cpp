@@ -20,7 +20,7 @@
 #include <libaegisub/endian.h>
 #include <libaegisub/fs.h>
 
-#ifdef _MSC_VER
+#ifdef _WIN32
 constexpr const char *WCharEnc = "utf-16le";
 #else
 constexpr const char *WCharEnc = agi::endian::IsBigEndian ? "utf-32be" : "utf-32le";

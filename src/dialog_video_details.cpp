@@ -32,6 +32,7 @@
 #include "format.h"
 #include "include/aegisub/context.h"
 #include "project.h"
+#include "theme.h"
 
 #include <libaegisub/ass/time.h>
 
@@ -52,7 +53,7 @@ void ShowVideoDetailsDialog(agi::Context *c) {
 	auto fps = provider->GetFPS();
 	boost::rational<int> ar(width, height);
 
-	auto video_sizer = new wxStaticBoxSizer(wxVERTICAL, &d, _("Video"));
+	auto video_sizer = theme::GroupBox(wxVERTICAL, &d, _("Video"));
 	wxWindow *video_sizer_box = video_sizer->GetStaticBox();
 
 	auto fg = new wxFlexGridSizer(2, 5, 10);

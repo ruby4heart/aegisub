@@ -34,6 +34,7 @@
 #include "help_button.h"
 #include "libresrc/libresrc.h"
 #include "subtitle_format.h"
+#include "theme.h"
 #include "utils.h"
 
 #include <libaegisub/charset_conv.h>
@@ -105,7 +106,7 @@ DialogExport::DialogExport(agi::Context *c)
 {
 	d.SetIcons(GETICONS(export_menu));
 
-	wxStaticBoxSizer *top_sizer = new wxStaticBoxSizer(wxVERTICAL, &d, _("Filters"));
+	wxStaticBoxSizer *top_sizer = theme::GroupBox(wxVERTICAL, &d, _("Filters"));
 	wxWindow *top_sizer_box = top_sizer->GetStaticBox();
 
 	std::vector<std::string> filters = exporter.GetAllFilterNames();

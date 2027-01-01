@@ -17,12 +17,14 @@
 
 #pragma once
 
+#include <string>
 #include <string_view>
 #include <wx/colour.h>
+#include <wx/string.h>
 
 class wxDC;
 class wxRect;
-class wxString;
+class wxStaticBoxSizer;
 class wxWindow;
 
 namespace theme {
@@ -37,6 +39,8 @@ namespace theme {
 		wxColour accent;
 		wxColour accent_text; ///< Text on top of accent
 		wxColour accent_soft; ///< Background of selected things
+		wxColour primary;     ///< Background of the most important button
+		wxColour primary_text;
 		wxColour ok;
 		wxColour warn;
 		wxColour bad;
@@ -44,6 +48,15 @@ namespace theme {
 
 	/// Set everything up. Has to be called before the first window is created.
 	void Init();
+	/// Let the program paint the native controls (only for the modern themes)
+	void InitSkin();
+
+	/// Ask for the theme and return its name
+	std::string Choose(std::string const& current);
+	/// Switch to the colours of a theme for the moment
+	void Use(std::string const& name);
+	/// Colours of a theme which doesn't have to be the active one
+	Palette GetPalette(std::string const& name);
 
 	/// False for the classic look
 	bool IsModern();
@@ -61,6 +74,15 @@ namespace theme {
 
 	/// Draw a filled rectangle with smooth round corners
 	void RoundRect(wxDC &dc, wxRect const& rect, int radius, wxColour const& fill, wxColour const& border, wxColour const& outside);
+
+	/// Colour which shows through behind a window
+	wxColour Behind(wxWindow const *window);
+
+	/// Space between neighbouring buttons. The classic look doesn't have any.
+	int ButtonGap(wxWindow const *window);
+
+	/// Frame with a title around other controls
+	wxStaticBoxSizer *GroupBox(int orient, wxWindow *parent, wxString const& label = wxString());
 
 	/// Give a window without native look (plain panels, scrolled windows, ...) the colours of the theme
 	void Apply(wxWindow *window);

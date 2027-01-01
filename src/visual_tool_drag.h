@@ -34,13 +34,13 @@ public:
 
 class wxBitmapButton;
 class wxCommandEvent;
-class wxToolBar;
+namespace flat { class ToolBar; }
 
 /// @class VisualToolDrag
 /// @brief Moveable features for the positions of each visible line
 class VisualToolDrag final : public VisualTool<VisualToolDragDraggableFeature> {
 	/// The subtoolbar for the move/pos conversion button
-	wxToolBar *toolbar;
+	flat::ToolBar *toolbar;
 	/// The feature last clicked on for the double-click handler
 	/// Equal to curFeature during drags; possibly different at all other times
 	/// nullptr if no features have been clicked on or the last clicked on one no
@@ -73,8 +73,8 @@ class VisualToolDrag final : public VisualTool<VisualToolDragDraggableFeature> {
 
 	/// Set the pos/move button to the correct icon based on the active line
 	void UpdateToggleButtons();
-	void OnSubTool(wxCommandEvent &event);
+	void OnSubTool();
 public:
 	VisualToolDrag(VideoDisplay *parent, agi::Context *context);
-	void SetToolbar(wxToolBar *tb) override;
+	void SetToolbar(flat::ToolBar *tb) override;
 };

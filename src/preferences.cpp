@@ -18,6 +18,7 @@
 
 #include "preferences.h"
 
+#include "theme.h"
 #include "ass_style_storage.h"
 #include "audio_provider_factory.h"
 #include "audio_renderer_waveform.h"
@@ -57,6 +58,7 @@
 #include <wx/statbox.h>
 #include <wx/stattext.h>
 #include <wx/treebook.h>
+#include <wx/treectrl.h>
 
 namespace {
 wxArrayString get_registered_commands() {
@@ -121,7 +123,7 @@ void General(wxTreebook *book, Preferences *parent) {
 void General_DefaultStyles(wxTreebook *book, Preferences *parent) {
 	auto p = new OptionPage(book, parent, _("Default styles"), OptionPage::PAGE_SUB);
 
-	auto staticbox = new wxStaticBoxSizer(wxVERTICAL, p, _("Default style catalogs"));
+	auto staticbox = theme::GroupBox(wxVERTICAL, p, _("Default style catalogs"));
 	p->sizer->Add(staticbox, 0, wxEXPAND, 5);
 	p->sizer->AddSpacer(8);
 
@@ -820,6 +822,7 @@ Preferences::Preferences(wxWindow *parent): wxDialog(parent, -1, _("Preferences"
 	Advanced_Audio(book, this);
 	Advanced_Video(book, this);
 
+	if (theme::IsModern()) book->GetTreeCtrl()->SetMinSize(FromDIP(wxSize(140, -1)));
 	book->Fit();
 
 	book->ChangeSelection(OPT_GET("Tool/Preferences/Page")->GetInt());

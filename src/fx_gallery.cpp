@@ -137,7 +137,7 @@ void FxGallery::Forget(std::string const& id) {
 
 void FxGallery::Arrange() {
 	int gap = FromDIP(10), width = GetClientSize().x - gap;
-	int minimum = FromDIP(fx_strip::width + 8);
+	int minimum = FromDIP(190);
 	columns = std::max(1, width / (minimum + gap));
 	card_width = std::max(minimum, width / columns - gap);
 	card_height = FromDIP(4) + (card_width - FromDIP(8)) * fx_strip::height / fx_strip::width + FromDIP(48);
@@ -166,12 +166,12 @@ int FxGallery::Find(wxPoint pos) const {
 
 /// Choose the picture which shows best what an effect does
 static int BestPicture(wxImage const& image, FxItem::Phase phase) {
-	int ink[fx_strip::frames] = {}, most = 0;
-	if (image.GetWidth() < fx_strip::width * fx_strip::frames) return 0;
+	int ink[fx_strip::frames] = {}, most = 0, width = image.GetWidth() / fx_strip::frames;
+	if (width < 8) return 0;
 	for (int n = 0; n < fx_strip::frames; ++n) {
 		for (int y = 0; y < image.GetHeight(); y += 2) {
-			auto row = image.GetData() + (y * image.GetWidth() + n * fx_strip::width) * 3;
-			for (int x = 6; x < fx_strip::width * 3; ++x)
+			auto row = image.GetData() + (y * image.GetWidth() + n * width) * 3;
+			for (int x = 6; x < width * 3; ++x)
 				ink[n] += abs(row[x] - row[x % 3]) > 32;
 		}
 		if (ink[n] > ink[most]) most = n;
@@ -186,7 +186,7 @@ static int BestPicture(wxImage const& image, FxItem::Phase phase) {
 	return most;
 }
 
-FxGallery::Strip const& FxGallery::GetStrip(FxItem const& item) {
+FxGallery::Strip& FxGallery::GetStrip(FxItem const& item) {
 	auto it = strips.find(item.id);
 	if (it != strips.end()) {
 		ages.splice(ages.begin(), ages, it->second.age);
@@ -205,11 +205,23 @@ FxGallery::Strip const& FxGallery::GetStrip(FxItem const& item) {
 		wxMemoryInputStream stream(data.data(), data.size());
 		wxImage image(stream, wxBITMAP_TYPE_JPEG);
 		if (image.IsOk()) {
-			strip.bitmap = wxBitmap(image);
+			strip.image = image;
 			strip.still = BestPicture(image, item.phase);
 		}
 	}
 	return strip;
+}
+
+wxBitmap const& FxGallery::GetPicture(Strip& strip, int n, wxSize size) {
+	if (strip.width != size.x) strip.scaled.clear();
+	strip.width = size.x;
+	auto& bitmap = strip.scaled[n];
+	if (!bitmap.IsOk()) {
+		int width = strip.image.GetWidth() / fx_strip::frames;
+		auto image = strip.image.GetSubImage(wxRect(n * width, 0, width, strip.image.GetHeight()));
+		bitmap = wxBitmap(image.Scale(size.x, size.y, size.x < width ? wxIMAGE_QUALITY_BOX_AVERAGE : wxIMAGE_QUALITY_BICUBIC));
+	}
+	return bitmap;
 }
 
 void FxGallery::OnPaint(wxPaintEvent&) {
@@ -239,11 +251,10 @@ void FxGallery::OnPaint(wxPaintEvent&) {
 		flat::Round(dc, rect, FromDIP(8), active ? p.accent_soft : i == hover ? p.hover : p.raised, active ? p.accent : p.border);
 
 		wxRect image(rect.x + FromDIP(4), rect.y + FromDIP(4), rect.width - FromDIP(8), (rect.width - FromDIP(8)) * fx_strip::height / fx_strip::width);
-		auto const& strip = GetStrip(item);
-		if (strip.bitmap.IsOk()) {
-			wxMemoryDC source(const_cast<wxBitmap&>(strip.bitmap));
-			int n = i == hover ? frame : strip.still;
-			dc.StretchBlit(image.x, image.y, image.width, image.height, &source, n * fx_strip::width, 0, fx_strip::width, fx_strip::height);
+		auto& strip = GetStrip(item);
+		if (strip.image.IsOk()) {
+			dc.DrawBitmap(GetPicture(strip, i == hover ? frame : strip.still, image.GetSize()), image.x, image.y);
+			flat::Corners(dc, image, FromDIP(5), active ? p.accent_soft : i == hover ? p.hover : p.raised);
 		}
 		else {
 			dc.SetPen(*wxTRANSPARENT_PEN);

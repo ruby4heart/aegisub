@@ -262,6 +262,7 @@ public:
 	, c(c), recipe(std::move(r)), scene(std::move(scene))
 	{
 		theme::Apply(this);
+		SetIcons(GETICONS(fx_variants));
 		auto top = new wxBoxSizer(wxHORIZONTAL);
 		auto label = new wxStaticText(this, -1, _("Every picture uses different random numbers. Also change:"));
 		label->SetForegroundColour(theme::Get().text);
@@ -733,7 +734,12 @@ public:
 		gallery->on_menu = [this](FxItem const& item, wxPoint pos) { Menu(item, pos); };
 		left->Add(top, wxSizerFlags().Expand());
 		left->Add(chips, wxSizerFlags().Expand().Border(wxTOP | wxBOTTOM, FromDIP(10)));
-		left->Add(gallery, wxSizerFlags(1).Expand());
+		auto gallery_bar = new flat::ScrollBar(this);
+		gallery_bar->Follow(gallery);
+		auto gallery_sizer = new wxBoxSizer(wxHORIZONTAL);
+		gallery_sizer->Add(gallery, wxSizerFlags(1).Expand());
+		gallery_sizer->Add(gallery_bar, wxSizerFlags().Expand());
+		left->Add(gallery_sizer, wxSizerFlags(1).Expand());
 
 		// Right side: preview and settings
 		auto right = new wxBoxSizer(wxVERTICAL);
@@ -793,7 +799,12 @@ public:
 		right->Add(Label(this, _("Combination"), true), wxSizerFlags().Border(wxTOP, FromDIP(8)));
 		right->Add(list, wxSizerFlags().Expand().Border(wxTOP, FromDIP(6)));
 		right->Add(Label(this, _("Settings of the selected effect"), true), wxSizerFlags().Border(wxTOP, FromDIP(10)));
-		right->Add(params, wxSizerFlags(1).Expand().Border(wxTOP, FromDIP(6)));
+		auto params_bar = new flat::ScrollBar(this);
+		params_bar->Follow(params);
+		auto params_sizer = new wxBoxSizer(wxHORIZONTAL);
+		params_sizer->Add(params, wxSizerFlags(1).Expand());
+		params_sizer->Add(params_bar, wxSizerFlags().Expand());
+		right->Add(params_sizer, wxSizerFlags(1).Expand().Border(wxTOP, FromDIP(6)));
 		right->Add(random, wxSizerFlags().Expand().Border(wxTOP, FromDIP(8)));
 		right->Add(buttons, wxSizerFlags().Expand().Border(wxTOP, FromDIP(8)));
 

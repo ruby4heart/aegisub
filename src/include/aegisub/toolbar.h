@@ -21,16 +21,19 @@
 #include <string>
 
 namespace agi { struct Context; }
-class wxFrame;
-class wxToolBar;
+namespace flat { class ToolBar; }
 class wxWindow;
 
 namespace toolbar {
-	/// Add the named toolbar to a window
-	/// @param frame Frame to attach the toolbar to
+	/// Size of the icons in DIPs
+	int GetIconSize();
+
+	/// Create the named toolbar
+	/// @param parent Parent window
 	/// @param name Name of the toolbar
 	/// @param context Project context
 	/// @param hotkey Hotkey context for the tooltip
-	void AttachToolbar(wxFrame *frame, std::string const& name, agi::Context *context, std::string const& hotkey);
-	wxToolBar *GetToolbar(wxWindow *parent, std::string const& name, agi::Context *context, std::string const& hotkey, bool vertical = false);
+	/// @param vertical Arrange the buttons in a column
+	/// @param shrink Move buttons into a menu if there is not enough space for all of them
+	flat::ToolBar *GetToolbar(wxWindow *parent, std::string const& name, agi::Context *context, std::string const& hotkey, bool vertical = false, bool shrink = false);
 }

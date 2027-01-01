@@ -62,14 +62,14 @@ DialogStyling::DialogStyling(agi::Context *context)
 	wxSizer *bottom_sizer = new wxBoxSizer(wxHORIZONTAL);
 
 	{
-		wxStaticBoxSizer *cur_line_box = new wxStaticBoxSizer(wxHORIZONTAL, this, _("Current line"));
+		wxStaticBoxSizer *cur_line_box = theme::GroupBox(wxHORIZONTAL, this, _("Current line"));
 		current_line_text = new wxTextCtrl(cur_line_box->GetStaticBox(), -1, _("Current line"), wxDefaultPosition, wxSize(300, 60), wxTE_MULTILINE | wxTE_READONLY);
 		cur_line_box->Add(current_line_text, 1, wxEXPAND, 0);
 		main_sizer->Add(cur_line_box, 0, wxEXPAND | wxALL, 5);
 	}
 
 	{
-		wxStaticBoxSizer *styles_box = new wxStaticBoxSizer(wxVERTICAL, this, _("Styles available"));
+		wxStaticBoxSizer *styles_box = theme::GroupBox(wxVERTICAL, this, _("Styles available"));
 		style_list = new wxListBox(styles_box->GetStaticBox(), -1, wxDefaultPosition, wxSize(150, 180), to_wx(context->ass->GetStyles()));
 		styles_box->Add(style_list, 1, wxEXPAND, 0);
 		bottom_sizer->Add(styles_box, 1, wxEXPAND | wxRIGHT, 5);
@@ -77,14 +77,14 @@ DialogStyling::DialogStyling(agi::Context *context)
 
 	wxSizer *right_sizer = new wxBoxSizer(wxVERTICAL);
 	{
-		wxStaticBoxSizer *style_text_box = new wxStaticBoxSizer(wxHORIZONTAL, this, _("Set style"));
+		wxStaticBoxSizer *style_text_box = theme::GroupBox(wxHORIZONTAL, this, _("Set style"));
 		style_name = new wxTextCtrl(style_text_box->GetStaticBox(), -1, "", wxDefaultPosition, wxSize(180, -1), wxTE_PROCESS_ENTER);
 		style_text_box->Add(style_name, 1, wxEXPAND);
 		right_sizer->Add(style_text_box, 0, wxEXPAND | wxBOTTOM, 5);
 	}
 
 	{
-		wxStaticBoxSizer *hotkey_sizer = new wxStaticBoxSizer(wxVERTICAL, this, _("Keys"));
+		wxStaticBoxSizer *hotkey_sizer = theme::GroupBox(wxVERTICAL, this, _("Keys"));
 		wxWindow *hotkey_sizer_box = hotkey_sizer->GetStaticBox();
 
 		wxSizer *hotkey_grid = new wxGridSizer(2, 0, 5);
@@ -108,7 +108,7 @@ DialogStyling::DialogStyling(agi::Context *context)
 	}
 
 	{
-		wxStaticBoxSizer *actions_box = new wxStaticBoxSizer(wxHORIZONTAL, this, _("Actions"));
+		wxStaticBoxSizer *actions_box = theme::GroupBox(wxHORIZONTAL, this, _("Actions"));
 		actions_box->AddStretchSpacer(1);
 
 		play_audio = new wxButton(actions_box->GetStaticBox(), -1, _("Play &Audio"));

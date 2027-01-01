@@ -23,6 +23,7 @@
 #include "include/aegisub/hotkey.h"
 #include "libresrc/libresrc.h"
 #include "options.h"
+#include "fx_widgets.h"
 #include "theme.h"
 
 #include <libaegisub/hotkey.h>
@@ -34,12 +35,6 @@
 #include <boost/interprocess/streams/bufferstream.hpp>
 #include <vector>
 
-#include <wx/frame.h>
-#include <wx/brush.h>
-#include <wx/toolbar.h>
-#ifdef __WXMSW__
-#include <wx/msw/wrapwin.h>
-#endif
 
 namespace {
 	json::Object const& get_root() {
@@ -51,10 +46,7 @@ namespace {
 		return root;
 	}
 
-	class Toolbar final : public wxToolBar {
-		/// Window ID of first toolbar control
-		static const int TOOL_ID_BASE = 5000;
-
+	class Toolbar final : public flat::ToolBar {
 		/// Toolbar name in config file
 		std::string name;
 		/// Project context
@@ -64,37 +56,18 @@ namespace {
 		/// Hotkey context
 		std::string ht_context;
 
-		/// Current icon size
-		int icon_size;
-
-		/// Listener for icon size change signal
-		agi::signal::Connection icon_size_slot;
-
-		/// Listener for theme change signal
-		agi::signal::Connection theme_slot = OPT_SUB("App/Theme", [this](agi::OptionValue const&) { RegenerateToolbar(); });
-
-		/// Listener for hotkey change signal
-		agi::signal::Connection hotkeys_changed_slot;
+		/// Listeners for everything which changes the look of the buttons
+		std::vector<agi::signal::Connection> connections;
 
 		/// Enable/disable the toolbar buttons
 		void OnIdle(wxIdleEvent &) {
+			if (!IsShownOnScreen()) return;
 			for (size_t i = 0; i < commands.size(); ++i) {
 				if (commands[i]->Type() & cmd::COMMAND_VALIDATE)
-					EnableTool(TOOL_ID_BASE + i, commands[i]->Validate(context));
+					EnableTool(i, commands[i]->Validate(context));
 				if (commands[i]->Type() & cmd::COMMAND_TOGGLE || commands[i]->Type() & cmd::COMMAND_RADIO)
-					ToggleTool(TOOL_ID_BASE + i, commands[i]->IsActive(context));
+					ToggleTool(i, commands[i]->IsActive(context));
 			}
-		}
-
-		/// Toolbar button click handler
-		void OnClick(wxCommandEvent &evt) {
-			(*commands[evt.GetId() - TOOL_ID_BASE])(context);
-		}
-
-		/// Regenerate the toolbar when the icon size changes
-		void OnIconSizeChange(agi::OptionValue const& opt) {
-			icon_size = opt.GetInt();
-			RegenerateToolbar();
 		}
 
 		/// Clear the toolbar and recreate it
@@ -103,6 +76,7 @@ namespace {
 			ClearTools();
 			commands.clear();
 			Populate();
+			if (GetParent()->GetSizer()) GetParent()->Layout();
 		}
 
 		/// Populate the toolbar with buttons
@@ -144,11 +118,14 @@ namespace {
 					flags & cmd::COMMAND_TOGGLE ? wxITEM_CHECK :
 					wxITEM_NORMAL;
 
-				AddTool(TOOL_ID_BASE + commands.size(), command->StrDisplay(context), command->Icon(icon_size, GetLayoutDirection()), command->GetTooltip(ht_context), kind);
+				AddTool(commands.size(), command->StrDisplay(context), command->Icon(toolbar::GetIconSize(), GetLayoutDirection()), command->GetTooltip(ht_context), kind);
+				if (theme::IsModern()) SetCaption(GetCaption(command_name));
 
 				commands.push_back(command);
 				needs_onidle = needs_onidle || flags != cmd::COMMAND_NORMAL;
 			}
+
+			on_tool = [this](int i) { (*commands[i])(context); };
 
 			// Only bind the update function if there are actually any dynamic tools
 			if (needs_onidle) {
@@ -158,72 +135,44 @@ namespace {
 			Realize();
 		}
 
-		/// Give the background the colour of the theme
-		void SetThemeColour() {
-#ifdef __WXMSW__
-			if (theme::IsModern())
-				SetBackgroundColour(theme::Get().panel);
-#endif
+		/// Short names for the things this program is about
+		wxString GetCaption(std::string const& command) {
+			if (command == "fx/library") return _("Effects");
+			if (command == "fx/variants") return _("Variants");
+			if (command == "fx/generate") return _("Generate");
+			if (command == "fx/karaoke/auto") return _("Syllables");
+			if (command == "fx/mask") return _("Masks");
+			if (command == "fx/render") return _("Encode");
+			return "";
 		}
-
-#ifdef __WXMSW__
-		/// The native toolbar leaves its background to the parent, which only draws it while
-		/// the toolbar gets painted, so whatever was there before can stay visible
-		WXLRESULT MSWWindowProc(WXUINT message, WXWPARAM w, WXLPARAM l) override {
-			if (message == WM_ERASEBKGND) {
-				RECT rect;
-				::GetClientRect(static_cast<HWND>(GetHWND()), &rect);
-				::FillRect(reinterpret_cast<HDC>(w), &rect, static_cast<HBRUSH>(wxBrush(GetBackgroundColour()).GetResourceHandle()));
-				return 1;
-			}
-			return wxToolBar::MSWWindowProc(message, w, l);
-		}
-#endif
 
 	public:
-		Toolbar(wxWindow *parent, std::string name, agi::Context *c, std::string ht_context, bool vertical)
-		: wxToolBar(parent, -1, wxDefaultPosition, wxDefaultSize, wxTB_NODIVIDER | wxTB_FLAT | (vertical ? wxTB_VERTICAL : wxTB_HORIZONTAL))
+		Toolbar(wxWindow *parent, std::string name, agi::Context *c, std::string ht_context, bool vertical, bool shrink)
+		: flat::ToolBar(parent, vertical)
 		, name(std::move(name))
 		, context(c)
 		, ht_context(std::move(ht_context))
-		, icon_size(OPT_GET("App/Toolbar Icon Size")->GetInt())
-		, icon_size_slot(OPT_SUB("App/Toolbar Icon Size", &Toolbar::OnIconSizeChange, this))
-		, hotkeys_changed_slot(hotkey::inst->AddHotkeyChangeListener(&Toolbar::RegenerateToolbar, this))
+		, connections(agi::signal::make_vector({
+			OPT_SUB("App/Toolbar Icon Size", &Toolbar::RegenerateToolbar, this),
+			OPT_SUB("App/Theme", &Toolbar::RegenerateToolbar, this),
+			hotkey::inst->AddHotkeyChangeListener(&Toolbar::RegenerateToolbar, this),
+		}))
 		{
+			SetShrink(shrink);
 			Populate();
-			Bind(wxEVT_TOOL, &Toolbar::OnClick, this);
-			SetThemeColour();
-			Bind(wxEVT_DPI_CHANGED, [this] (wxDPIChangedEvent &e) { RegenerateToolbar(); e.Skip(); });
-		}
-
-		Toolbar(wxFrame *parent, std::string name, agi::Context *c, std::string ht_context)
-		: wxToolBar(parent, -1, wxDefaultPosition, wxDefaultSize, wxTB_FLAT | wxTB_HORIZONTAL)
-		, name(std::move(name))
-		, context(c)
-		, ht_context(std::move(ht_context))
-#ifndef __WXMAC__
-		, icon_size(OPT_GET("App/Toolbar Icon Size")->GetInt())
-		, icon_size_slot(OPT_SUB("App/Toolbar Icon Size", &Toolbar::OnIconSizeChange, this))
-#else
-		, icon_size(32)
-#endif
-		, hotkeys_changed_slot(hotkey::inst->AddHotkeyChangeListener(&Toolbar::RegenerateToolbar, this))
-		{
-			parent->SetToolBar(this);
-			Populate();
-			Bind(wxEVT_TOOL, &Toolbar::OnClick, this);
-			SetThemeColour();
 			Bind(wxEVT_DPI_CHANGED, [this] (wxDPIChangedEvent &e) { RegenerateToolbar(); e.Skip(); });
 		}
 	};
 }
 
 namespace toolbar {
-	void AttachToolbar(wxFrame *frame, std::string const& name, agi::Context *c, std::string const& hotkey) {
-		new Toolbar(frame, name, c, hotkey);
+	int GetIconSize() {
+		int size = OPT_GET("App/Toolbar Icon Size")->GetInt();
+		// The lines need a bit more space than the original pictures
+		return theme::IsModern() && size == 16 ? 20 : size;
 	}
 
-	wxToolBar *GetToolbar(wxWindow *parent, std::string const& name, agi::Context *c, std::string const& hotkey, bool vertical) {
-		return new Toolbar(parent, name, c, hotkey, vertical);
+	flat::ToolBar *GetToolbar(wxWindow *parent, std::string const& name, agi::Context *c, std::string const& hotkey, bool vertical, bool shrink) {
+		return new Toolbar(parent, name, c, hotkey, vertical, shrink);
 	}
 }

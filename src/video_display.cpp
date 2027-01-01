@@ -41,6 +41,7 @@
 #include "command/command.h"
 #include "compat.h"
 #include "format.h"
+#include "fx_widgets.h"
 #include "include/aegisub/context.h"
 #include "include/aegisub/hotkey.h"
 #include "include/aegisub/menu.h"
@@ -58,7 +59,6 @@
 #include <wx/combobox.h>
 #include <wx/menu.h>
 #include <wx/textctrl.h>
-#include <wx/toolbar.h>
 
 #ifdef HAVE_OPENGL_GL_H
 #include <OpenGL/gl.h>
@@ -97,7 +97,7 @@ enum {
 	NOTHING,
 };
 
-VideoDisplay::VideoDisplay(wxToolBar *toolbar, bool freeSize, wxComboBox *zoomBox, wxWindow *parent, agi::Context *c)
+VideoDisplay::VideoDisplay(flat::ToolBar *toolbar, bool freeSize, wxComboBox *zoomBox, wxWindow *parent, agi::Context *c)
 : wxGLCanvas(parent, buildGLAttributes())
 , autohideTools(OPT_GET("Tool/Visual/Autohide"))
 , con(c)

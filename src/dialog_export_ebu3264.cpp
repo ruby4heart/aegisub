@@ -24,6 +24,7 @@
 #include "compat.h"
 #include "format.h"
 #include "options.h"
+#include "theme.h"
 
 #include <libaegisub/charset_conv.h>
 
@@ -98,9 +99,9 @@ namespace {
 int ShowEbuExportConfigurationDialog(wxWindow *owner, EbuExportSettings &s) {
 	wxDialog d(owner, -1, _("Export to EBU STL format"));
 
-	wxStaticBoxSizer *text_formatting_sizer = new wxStaticBoxSizer(wxVERTICAL, &d, _("Text formatting"));
-	wxStaticBoxSizer *timecode_control_sizer = new wxStaticBoxSizer(wxVERTICAL, &d, _("Time codes"));
-	wxStaticBoxSizer *display_standard_sizer = new wxStaticBoxSizer(wxVERTICAL, &d, _("Display standard"));
+	wxStaticBoxSizer *text_formatting_sizer = theme::GroupBox(wxVERTICAL, &d, _("Text formatting"));
+	wxStaticBoxSizer *timecode_control_sizer = theme::GroupBox(wxVERTICAL, &d, _("Time codes"));
+	wxStaticBoxSizer *display_standard_sizer = theme::GroupBox(wxVERTICAL, &d, _("Display standard"));
 
 	wxWindow *text_formatting_box = text_formatting_sizer->GetStaticBox();
 	wxWindow *timecode_control_box = timecode_control_sizer->GetStaticBox();

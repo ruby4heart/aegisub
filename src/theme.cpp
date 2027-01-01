@@ -19,6 +19,7 @@
 #include "options.h"
 
 #include <libaegisub/color.h>
+#include <libaegisub/exception.h>
 
 #include <map>
 
@@ -27,6 +28,8 @@
 #include <wx/graphics.h>
 #include <wx/dcmemory.h>
 #include <wx/settings.h>
+#include <wx/sizer.h>
+#include <wx/statbox.h>
 #include <wx/window.h>
 #ifdef __WXMSW__
 #include <wx/msw/darkmode.h>
@@ -82,7 +85,8 @@ int ParseKind(std::string const& name) {
 	return CLASSIC;
 }
 
-void SetPalette() {
+theme::Palette MakePalette(int kind) {
+	theme::Palette palette;
 	if (kind == DARK) {
 		palette.window = wxColour(21, 23, 28);
 		palette.panel = wxColour(29, 32, 39);
@@ -128,7 +132,14 @@ void SetPalette() {
 		palette.warn = wxColour(170, 100, 0);
 		palette.bad = wxColour(200, 0, 0);
 	}
+	// White on top of the bright accent of the dark theme is hard to read
+	palette.primary = kind == DARK ? wxColour(92, 107, 238) : palette.accent;
+	palette.primary_text = kind == CLASSIC ? palette.accent_text : *wxWHITE;
+	return palette;
+}
 
+void SetPalette() {
+	palette = MakePalette(kind);
 	libresrc_set_icon_style(kind != CLASSIC,
 		kind == DARK ? wxColour(208, 214, 226) : wxColour(66, 74, 92), palette.accent, palette.panel);
 }
@@ -180,8 +191,27 @@ class DarkSettings final : public wxDarkModeSettings {
 }
 
 namespace theme {
+Palette GetPalette(std::string const& name) { return MakePalette(ParseKind(name)); }
+
+void Use(std::string const& name) {
+	kind = ParseKind(name);
+	SetPalette();
+}
+
 void Init() {
-	kind = ParseKind(OPT_GET("App/Theme")->GetString());
+	auto name = OPT_GET("App/Theme")->GetString();
+#ifdef __WXMSW__
+	if (!OPT_GET("App/Theme Chosen")->GetBool()) {
+		name = Choose(name);
+		OPT_SET("App/Theme")->SetString(name);
+		OPT_SET("App/Theme Chosen")->SetBool(true);
+		try {
+			config::opt->Flush();
+		}
+		catch (agi::Exception const&) { /* asks again the next time */ }
+	}
+#endif
+	kind = ParseKind(name);
 	SetPalette();
 	SetOptions();
 
@@ -194,6 +224,8 @@ void Init() {
 		SetOptions();
 	}
 #endif
+
+	InitSkin();
 
 	static agi::signal::Connection slot = OPT_SUB("App/Theme", [](agi::OptionValue const& opt) {
 		kind = ParseKind(opt.GetString());
@@ -253,6 +285,33 @@ void RoundRect(wxDC &dc, wxRect const& rect, int radius, wxColour const& fill, w
 			dc.DrawPoint(x, y + sy * (radius - 1));
 			dc.DrawPoint(x + sx * (radius - 1), y);
 		}
+}
+
+wxColour Behind(wxWindow const *window) {
+	auto parent = window->GetParent();
+	if (!IsModern()) return (parent ? parent : window)->GetBackgroundColour();
+	for (; parent; parent = parent->IsTopLevel() ? nullptr : parent->GetParent())
+		if (parent->UseBgCol()) return parent->GetBackgroundColour();
+	return palette.panel;
+}
+
+namespace {
+/// Keeps the content away from the frame
+struct Group final : public wxStaticBox {
+	Group(wxWindow *parent, wxString const& label) : wxStaticBox(parent, -1, label) { }
+	void GetBordersForSizer(int *top, int *other) const override {
+		wxStaticBox::GetBordersForSizer(top, other);
+		if (!IsModern()) return;
+		*top += FromDIP(5);
+		*other += FromDIP(4);
+	}
+};
+}
+
+int ButtonGap(wxWindow const *window) { return IsModern() ? window->FromDIP(6) : 0; }
+
+wxStaticBoxSizer *GroupBox(int orient, wxWindow *parent, wxString const& label) {
+	return new wxStaticBoxSizer(new Group(parent, label), orient);
 }
 
 void Apply(wxWindow *window) {

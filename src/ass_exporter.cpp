@@ -40,6 +40,7 @@
 #include "include/aegisub/context.h"
 #include "project.h"
 #include "subtitle_format.h"
+#include "theme.h"
 
 #include <memory>
 #include <wx/sizer.h>
@@ -52,7 +53,7 @@ void AssExporter::DrawSettings(wxWindow *parent, wxSizer *target_sizer) {
 	for (auto& filter : *AssExportFilterChain::GetFilterList()) {
 		// Make sure to construct static box sizer first, so it won't overlap
 		// the controls on wxMac.
-		auto box = new wxStaticBoxSizer(wxVERTICAL, parent, to_wx(filter.GetName()));
+		auto box = theme::GroupBox(wxVERTICAL, parent, to_wx(filter.GetName()));
 		wxWindow *window = filter.GetConfigDialogWindow(box->GetStaticBox(), c);
 		if (window) {
 			box->Add(window, 0, wxEXPAND, 0);

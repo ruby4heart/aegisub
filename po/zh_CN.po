@@ -7522,7 +7522,7 @@ msgid "&Dark theme"
 msgstr "深色(&D)"
 
 msgid "Dark theme"
-msgstr "深色主题"
+msgstr "深色"
 
 msgid "Dark colours and line icons"
 msgstr "深色界面，线条图标"
@@ -7531,7 +7531,7 @@ msgid "&Light theme"
 msgstr "浅色(&L)"
 
 msgid "Light theme"
-msgstr "浅色主题"
+msgstr "浅色"
 
 msgid "Light colours and line icons"
 msgstr "浅色界面，线条图标"
@@ -7540,7 +7540,7 @@ msgid "&Classic theme"
 msgstr "经典(&C)"
 
 msgid "Classic theme"
-msgstr "经典主题"
+msgstr "经典"
 
 msgid "The original look of Aegisub"
 msgstr "Aegisub 原来的样子"
@@ -7894,7 +7894,7 @@ msgid "Strength"
 msgstr "强度"
 
 msgid "Timing"
-msgstr "时间"
+msgstr "打轴"
 
 msgid "Nine others"
 msgstr "换九个"
@@ -8164,3 +8164,53 @@ msgstr "流畅预览可用内存（MB）"
 
 msgid "Smooth preview: draw effects in the background"
 msgstr "流畅预览：在后台提前渲染特效"
+
+msgid "Effects"
+msgstr "特效"
+
+msgid "Variants"
+msgstr "变体"
+
+msgid "Generate"
+msgstr "生成"
+
+msgid "Syllables"
+msgstr "打K"
+
+msgid "Masks"
+msgstr "贴图"
+
+msgid "Encode"
+msgstr "压制"
+
+msgid "Proofreading"
+msgstr "校对"
+
+msgid "More"
+msgstr "更多"
+
+#, c-format
+msgid "%d selected"
+msgstr "选中 %d 行"
+
+#, c-format
+msgid "%d lines"
+msgstr "共 %d 行"
+
+msgid "Choose a look"
+msgstr "选择界面外观"
+
+msgid "You can change it at any time in View > Theme."
+msgstr "以后随时可以在“视图 → 主题”里更换。"
+
+msgid "Easy on the eyes, made for effects"
+msgstr "护眼耐看，适合长时间做特效"
+
+msgid "Bright and clear"
+msgstr "明亮清爽"
+
+msgid "Like the original Aegisub"
+msgstr "和原版 Aegisub 一样"
+
+msgid "Get started"
+msgstr "开始使用"

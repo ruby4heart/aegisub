@@ -33,6 +33,8 @@
 #include "libresrc/libresrc.h"
 #include "options.h"
 #include "persist_location.h"
+#include "fx_widgets.h"
+#include "theme.h"
 #include "utils.h"
 #include "value_event.h"
 #include "xdg_desktop_portal_utils.h"
@@ -275,6 +277,14 @@ class ColorPickerRecent final : public wxControl {
 
 	void OnPaint(wxPaintEvent &) {
 		wxAutoBufferedPaintDC dc(this);
+		if (theme::IsModern()) {
+			auto const& p = theme::Get();
+			dc.SetBackground(wxBrush(theme::Behind(this)));
+			dc.Clear();
+			for (size_t i = 0; i < colors.size(); ++i)
+				flat::Round(dc, wxRect(i % cols * cellsize + 1, i / cols * cellsize + 1, cellsize - 2, cellsize - 2), 4, to_wx(colors[i]), p.border);
+			return;
+		}
 		dc.Clear();
 
 		dc.SetPen(*wxTRANSPARENT_PEN);
@@ -294,7 +304,7 @@ class ColorPickerRecent final : public wxControl {
 
 public:
 	ColorPickerRecent(wxWindow *parent, int cols, int rows, int cellsize)
-	: wxControl(parent, -1, wxDefaultPosition, wxDefaultSize, STATIC_BORDER_FLAG)
+	: wxControl(parent, -1, wxDefaultPosition, wxDefaultSize, theme::IsModern() ? wxBORDER_NONE : STATIC_BORDER_FLAG)
 	, rows(rows)
 	, cols(cols)
 	, cellsize(cellsize)
@@ -538,7 +548,7 @@ DialogColorPicker::DialogColorPicker(wxWindow *parent, agi::Color initial_color,
 	hsv_slider = make_slider([](int y, unsigned char *rgb) { hsv_to_rgb(y, 255, 255, rgb, rgb + 1, rgb + 2); });
 
 	// Create the controls for the dialog
-	wxStaticBoxSizer *spectrum_box_sizer = new wxStaticBoxSizer(wxVERTICAL, this, _("Color spectrum"));
+	wxStaticBoxSizer *spectrum_box_sizer = theme::GroupBox(wxVERTICAL, this, _("Color spectrum"));
 	wxWindow *spectrum_box = spectrum_box_sizer->GetStaticBox();
 
 	spectrum = new ColorPickerSpectrum(spectrum_box, PickerDirection::HorzVert, wxSize(256, 256));
@@ -547,9 +557,9 @@ DialogColorPicker::DialogColorPicker(wxWindow *parent, agi::Color initial_color,
 	wxString modes[] = { _("RGB/R"), _("RGB/G"), _("RGB/B"), _("HSL/L"), _("HSV/H") };
 	colorspace_choice = new wxChoice(spectrum_box, -1, wxDefaultPosition, wxDefaultSize, 5, modes);
 
-	wxStaticBoxSizer *rgb_box_sizer = new wxStaticBoxSizer(wxHORIZONTAL, this, _("RGB color"));
-	wxStaticBoxSizer *hsl_box_sizer = new wxStaticBoxSizer(wxVERTICAL, this, _("HSL color"));
-	wxStaticBoxSizer *hsv_box_sizer = new wxStaticBoxSizer(wxVERTICAL, this, _("HSV color"));
+	wxStaticBoxSizer *rgb_box_sizer = theme::GroupBox(wxHORIZONTAL, this, _("RGB color"));
+	wxStaticBoxSizer *hsl_box_sizer = theme::GroupBox(wxVERTICAL, this, _("HSL color"));
+	wxStaticBoxSizer *hsv_box_sizer = theme::GroupBox(wxVERTICAL, this, _("HSV color"));
 
 	wxWindow *rgb_box = rgb_box_sizer->GetStaticBox();
 	wxWindow *hsl_box = hsl_box_sizer->GetStaticBox();
@@ -561,6 +571,8 @@ DialogColorPicker::DialogColorPicker(wxWindow *parent, agi::Color initial_color,
 	auto dummy = new wxTextCtrl(this, -1);
 	wxSize colorinput_size = dummy->GetSizeFromText("&H000000&");
 	dummy->Destroy();
+	// The round fields have more space at the sides
+	if (theme::IsModern()) colorinput_size.x += FromDIP(16);
 
 	ass_input = new wxTextCtrl(rgb_box, -1, "", wxDefaultPosition, colorinput_size);
 	html_input = new wxTextCtrl(rgb_box, -1, "", wxDefaultPosition, colorinput_size);
@@ -573,7 +585,7 @@ DialogColorPicker::DialogColorPicker(wxWindow *parent, agi::Color initial_color,
 		elem = new wxSpinCtrl(hsv_box, -1, "", wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS, 0, 255);
 
 	preview_box = new wxStaticBitmap(spectrum_box, -1, wxBitmap(40, 40, 24), wxDefaultPosition, wxSize(40, 40), STATIC_BORDER_FLAG);
-	recent_box = new ColorPickerRecent(this, 8, 4, 16);
+	recent_box = new ColorPickerRecent(this, 8, 4, theme::IsModern() ? FromDIP(20) : 16);
 
 	eyedropper_bitmap = GETBUNDLE(eyedropper_tool, 24);
 	if (enable_os_eyedropper) {
@@ -620,9 +632,9 @@ DialogColorPicker::DialogColorPicker(wxWindow *parent, agi::Color initial_color,
 	hsv_box_sizer->Add(MakeColorInputSizer(hsv_box, hsv_labels, hsv_input), 0, wxALL|wxEXPAND, 3);
 
 	wxSizer *hsx_sizer = new wxBoxSizer(wxHORIZONTAL);
-	hsx_sizer->Add(hsl_box_sizer);
+	hsx_sizer->Add(hsl_box_sizer, theme::IsModern() ? 1 : 0);
 	hsx_sizer->AddSpacer(5);
-	hsx_sizer->Add(hsv_box_sizer);
+	hsx_sizer->Add(hsv_box_sizer, theme::IsModern() ? 1 : 0);
 
 	wxSizer *picker_sizer = new wxBoxSizer(wxHORIZONTAL);
 	picker_sizer->AddStretchSpacer();
@@ -645,7 +657,9 @@ DialogColorPicker::DialogColorPicker(wxWindow *parent, agi::Color initial_color,
 	input_sizer->AddSpacer(5);
 	input_sizer->Add(hsx_sizer, 0, wxEXPAND);
 	input_sizer->AddStretchSpacer(1);
+	if (theme::IsModern()) input_sizer->AddSpacer(FromDIP(6));
 	input_sizer->Add(picker_sizer, 0, wxEXPAND);
+	if (theme::IsModern()) input_sizer->AddSpacer(FromDIP(6));
 	input_sizer->AddStretchSpacer(2);
 	input_sizer->Add(button_sizer, 0, wxALIGN_RIGHT);
 

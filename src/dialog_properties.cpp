@@ -35,6 +35,7 @@
 #include "libresrc/libresrc.h"
 #include "project.h"
 #include "resolution_resampler.h"
+#include "theme.h"
 #include "validators.h"
 #include "video_controller.h"
 
@@ -109,7 +110,7 @@ DialogProperties::DialogProperties(agi::Context *c)
 	d.Bind(wxEVT_BUTTON, std::bind(&HelpButton::OpenPage, "Properties"), wxID_HELP);
 
 	// Script details crap
-	wxStaticBoxSizer *TopSizer = new wxStaticBoxSizer(wxHORIZONTAL,&d,_("Script"));
+	wxStaticBoxSizer *TopSizer = theme::GroupBox(wxHORIZONTAL,&d,_("Script"));
 	wxWindow *TopSizerBox = TopSizer->GetStaticBox();
 	auto TopSizerGrid = new wxFlexGridSizer(0,2,5,5);
 
@@ -126,7 +127,7 @@ DialogProperties::DialogProperties(agi::Context *c)
 	TopSizer->Add(TopSizerGrid,1,wxEXPAND,0);
 
 	// Resolution box
-	wxStaticBoxSizer *res_box_sizer = new wxStaticBoxSizer(wxVERTICAL, &d, _("Resolution"));
+	wxStaticBoxSizer *res_box_sizer = theme::GroupBox(wxVERTICAL, &d, _("Resolution"));
 	wxWindow *res_box = res_box_sizer->GetStaticBox();
 
 	ResX = new wxTextCtrl(res_box,-1,"",wxDefaultPosition,wxDefaultSize,0,IntValidator(c->ass->GetScriptInfoAsInt("PlayResX")));
@@ -179,7 +180,7 @@ DialogProperties::DialogProperties(agi::Context *c)
 	res_box_sizer->Add(res_sizer, wxSizerFlags().Expand());
 
 	// Options
-	wxStaticBoxSizer *optionsSizer = new wxStaticBoxSizer(wxHORIZONTAL,&d,_("Options"));
+	wxStaticBoxSizer *optionsSizer = theme::GroupBox(wxHORIZONTAL,&d,_("Options"));
 	wxWindow *optionsBox = optionsSizer->GetStaticBox();
 	auto optionsGrid = new wxFlexGridSizer(3,2,5,5);
 	wxString wrap_opts[] = {

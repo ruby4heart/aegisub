@@ -28,6 +28,7 @@
 class DialogProgressSink;
 class wxButton;
 class wxGauge;
+namespace flat { class Progress; }
 class wxStaticText;
 class wxTextCtrl;
 
@@ -39,7 +40,8 @@ class DialogProgress final : public wxDialog, public agi::BackgroundRunner {
 
 	wxStaticText *title;
 	wxStaticText *text;
-	wxGauge *gauge;
+	wxGauge *gauge = nullptr;
+	flat::Progress *bar = nullptr;
 	wxButton *cancel_button;
 	wxTextCtrl *log_output;
 
@@ -57,6 +59,7 @@ class DialogProgress final : public wxDialog, public agi::BackgroundRunner {
 	void OnIdle(wxIdleEvent&);
 
 	void SetProgress(int target);
+	void ShowProgress(int value);
 
 public:
 	/// Constructor

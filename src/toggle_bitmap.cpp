@@ -34,6 +34,7 @@
 
 #include "toggle_bitmap.h"
 
+#include "fx_widgets.h"
 #include "theme.h"
 
 #include "command/command.h"
@@ -43,7 +44,7 @@
 #include <wx/tglbtn.h>
 
 ToggleBitmap::ToggleBitmap(wxWindow *parent, agi::Context *context, const char *cmd_name, int icon_size, const char *ht_ctx, wxSize const& size)
-: wxControl(parent, -1, wxDefaultPosition, wxDefaultSize, wxSUNKEN_BORDER)
+: wxControl(parent, -1, wxDefaultPosition, wxDefaultSize, theme::IsModern() ? wxBORDER_NONE : wxSUNKEN_BORDER)
 , context(context)
 , command(*cmd::get(cmd_name))
 , imgs(command.Icon(icon_size))
@@ -73,12 +74,12 @@ void ToggleBitmap::OnPaint(wxPaintEvent &) {
 	if (theme::IsModern()) {
 		auto const& palette = theme::Get();
 		bool active = command.IsActive(context);
-		dc.SetBackground(palette.panel);
+		dc.SetBackground(theme::Behind(this));
 		dc.Clear();
 		if (active)
-			theme::RoundRect(dc, GetClientSize(), FromDIP(4), palette.accent_soft, palette.accent, palette.panel);
+			flat::Round(dc, GetClientSize(), FromDIP(5), palette.accent_soft);
 		wxBitmap img = imgs.GetBitmapFor(this);
-		if (!active) img = img.ConvertToDisabled(theme::IsDark() ? 90 : 220);
+		if (!active) img = flat::Faded(img, .6);
 		wxSize excess = (GetClientSize() - img.GetLogicalSize()) / 2;
 		dc.DrawBitmap(img, excess.GetX(), excess.GetY(), true);
 		return;

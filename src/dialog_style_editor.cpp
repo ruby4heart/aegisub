@@ -47,6 +47,7 @@
 #include "persist_location.h"
 #include "selection_controller.h"
 #include "subs_preview.h"
+#include "theme.h"
 #include "utils.h"
 #include "validators.h"
 
@@ -177,13 +178,13 @@ DialogStyleEditor::DialogStyleEditor(wxWindow *parent, AssStyle *style, agi::Con
 	AssStyle::GetEncodings(encodingStrings);
 
 	// Create sizers
-	wxStaticBoxSizer *NameSizer = new wxStaticBoxSizer(wxHORIZONTAL, this, _("Style Name"));
-	wxStaticBoxSizer *FontSizer = new wxStaticBoxSizer(wxVERTICAL, this, _("Font"));
-	wxStaticBoxSizer *ColorsSizer = new wxStaticBoxSizer(wxHORIZONTAL, this, _("Colors"));
-	wxStaticBoxSizer *MarginSizer = new wxStaticBoxSizer(wxHORIZONTAL, this, _("Margins"));
-	wxStaticBoxSizer *OutlineSizer = new wxStaticBoxSizer(wxHORIZONTAL, this, _("Outline"));
-	wxStaticBoxSizer *MiscSizer = new wxStaticBoxSizer(wxVERTICAL, this, _("Miscellaneous"));
-	wxStaticBoxSizer *PreviewSizer = new wxStaticBoxSizer(wxVERTICAL, this, _("Preview"));
+	wxStaticBoxSizer *NameSizer = theme::GroupBox(wxHORIZONTAL, this, _("Style Name"));
+	wxStaticBoxSizer *FontSizer = theme::GroupBox(wxVERTICAL, this, _("Font"));
+	wxStaticBoxSizer *ColorsSizer = theme::GroupBox(wxHORIZONTAL, this, _("Colors"));
+	wxStaticBoxSizer *MarginSizer = theme::GroupBox(wxHORIZONTAL, this, _("Margins"));
+	wxStaticBoxSizer *OutlineSizer = theme::GroupBox(wxHORIZONTAL, this, _("Outline"));
+	wxStaticBoxSizer *MiscSizer = theme::GroupBox(wxVERTICAL, this, _("Miscellaneous"));
+	wxStaticBoxSizer *PreviewSizer = theme::GroupBox(wxVERTICAL, this, _("Preview"));
 
 	wxWindow *NameSizerBox = NameSizer->GetStaticBox();
 	wxWindow *FontSizerBox = FontSizer->GetStaticBox();

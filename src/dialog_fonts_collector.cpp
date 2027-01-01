@@ -23,6 +23,7 @@
 #include "include/aegisub/context.h"
 #include "libresrc/libresrc.h"
 #include "options.h"
+#include "theme.h"
 #include "utils.h"
 #include "value_event.h"
 
@@ -246,7 +247,7 @@ DialogFontsCollector::DialogFontsCollector(agi::Context *c)
 	if (c->path->Decode("?script") == "?script")
 		collection_mode->Enable(2, false);
 
-	wxStaticBoxSizer *destination_sizer = new wxStaticBoxSizer(wxVERTICAL, this, _("Destination"));
+	wxStaticBoxSizer *destination_sizer = theme::GroupBox(wxVERTICAL, this, _("Destination"));
 	wxWindow *destination_box = destination_sizer->GetStaticBox();
 
 	dest_label = new wxStaticText(destination_box, -1, " ");
@@ -260,7 +261,7 @@ DialogFontsCollector::DialogFontsCollector(agi::Context *c)
 	destination_sizer->Add(dest_label, wxSizerFlags().Border(wxBOTTOM));
 	destination_sizer->Add(dest_browse_sizer, wxSizerFlags().Expand());
 
-	wxStaticBoxSizer *log_sizer = new wxStaticBoxSizer(wxVERTICAL, this, _("Log"));
+	wxStaticBoxSizer *log_sizer = theme::GroupBox(wxVERTICAL, this, _("Log"));
 	wxWindow *log_box = log_sizer->GetStaticBox();
 	collection_log = new wxStyledTextCtrl(log_box, -1, wxDefaultPosition, wxSize(600, 300));
 	collection_log->SetWrapMode(wxSTC_WRAP_WORD);

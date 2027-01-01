@@ -29,6 +29,7 @@
 
 #include "help_button.h"
 #include "options.h"
+#include "theme.h"
 
 #include <functional>
 #include <wx/button.h>
@@ -56,7 +57,7 @@ DialogPasteOver::DialogPasteOver(wxWindow *parent)
 : d(parent, -1, _("Select Fields to Paste Over"))
 {
 	// Label and list sizer
-	wxStaticBoxSizer *ListSizer = new wxStaticBoxSizer(wxVERTICAL, &d, _("Fields"));
+	wxStaticBoxSizer *ListSizer = theme::GroupBox(wxVERTICAL, &d, _("Fields"));
 	wxWindow *ListSizerBox = ListSizer->GetStaticBox();
 	ListSizer->Add(new wxStaticText(ListSizerBox, -1, _("Please select the fields that you want to paste over:")), wxSizerFlags());
 
@@ -90,11 +91,11 @@ DialogPasteOver::DialogPasteOver(wxWindow *parent)
 
 	TopButtonSizer->Add(btn = new wxButton(&d, -1, _("&All")), wxSizerFlags(1));
 	btn->Bind(wxEVT_BUTTON, std::bind(&DialogPasteOver::CheckAll, this, true));
-	TopButtonSizer->Add(btn = new wxButton(&d, -1, _("&None")), wxSizerFlags(1));
+	TopButtonSizer->Add(btn = new wxButton(&d, -1, _("&None")), wxSizerFlags(1).Border(wxLEFT, theme::ButtonGap(&d)));
 	btn->Bind(wxEVT_BUTTON, std::bind(&DialogPasteOver::CheckAll, this, false));
-	TopButtonSizer->Add(btn = new wxButton(&d, -1, _("&Times")), wxSizerFlags(1));
+	TopButtonSizer->Add(btn = new wxButton(&d, -1, _("&Times")), wxSizerFlags(1).Border(wxLEFT, theme::ButtonGap(&d)));
 	btn->Bind(wxEVT_BUTTON, &DialogPasteOver::OnTimes, this);
-	TopButtonSizer->Add(btn = new wxButton(&d, -1, _("T&ext")), wxSizerFlags(1));
+	TopButtonSizer->Add(btn = new wxButton(&d, -1, _("T&ext")), wxSizerFlags(1).Border(wxLEFT, theme::ButtonGap(&d)));
 	btn->Bind(wxEVT_BUTTON, &DialogPasteOver::OnText, this);
 
 	// Buttons

@@ -18,7 +18,9 @@
 
 #include "ass_dialogue.h"
 #include "compat.h"
+#include "fx_widgets.h"
 #include "include/aegisub/context.h"
+#include "include/aegisub/toolbar.h"
 #include "libresrc/libresrc.h"
 #include "options.h"
 #include "selection_controller.h"
@@ -26,9 +28,6 @@
 #include <algorithm>
 #include <boost/range/algorithm/copy.hpp>
 #include <boost/range/algorithm/set_algorithm.hpp>
-#include <wx/toolbar.h>
-
-int BUTTON_ID_BASE = 1300;
 
 VisualToolVectorClip::VisualToolVectorClip(VideoDisplay *parent, agi::Context *context)
 : VisualTool<VisualToolVectorClipDraggableFeature>(parent, context)
@@ -38,12 +37,11 @@ VisualToolVectorClip::VisualToolVectorClip(VideoDisplay *parent, agi::Context *c
 
 void VisualToolVectorClip::AddTool(std::string command_name, VisualToolVectorClipMode mode) {
 	cmd::Command *command = cmd::get(command_name);
-	int icon_size = OPT_GET("App/Toolbar Icon Size")->GetInt();
-	toolBar->AddTool(BUTTON_ID_BASE + mode, command->StrDisplay(c), command->Icon(icon_size), command->GetTooltip("Video"), wxITEM_CHECK);
+	toolBar->AddTool(mode, command->StrDisplay(c), command->Icon(toolbar::GetIconSize()), command->GetTooltip("Video"), wxITEM_CHECK);
 }
 
 
-void VisualToolVectorClip::SetToolbar(wxToolBar *toolBar) {
+void VisualToolVectorClip::SetToolbar(flat::ToolBar *toolBar) {
 	this->toolBar = toolBar;
 
 	toolBar->AddSeparator();
@@ -59,10 +57,10 @@ void VisualToolVectorClip::SetToolbar(wxToolBar *toolBar) {
 	AddTool("video/tool/vclip/freehand", VCLIP_FREEHAND);
 	AddTool("video/tool/vclip/freehand_smooth", VCLIP_FREEHAND_SMOOTH);
 
-	toolBar->ToggleTool(BUTTON_ID_BASE + VCLIP_DRAG, true);
+	toolBar->ToggleTool(VCLIP_DRAG, true);
 	toolBar->Realize();
 	toolBar->Show(true);
-	toolBar->Bind(wxEVT_TOOL, [this](wxCommandEvent& e) { SetSubTool((VisualToolVectorClipMode) (e.GetId() - BUTTON_ID_BASE)); });
+	toolBar->on_tool = [this](int id) { SetSubTool(id); };
 	SetSubTool(features.empty() ? VCLIP_LINE : VCLIP_DRAG);
 }
 
@@ -73,7 +71,7 @@ void VisualToolVectorClip::SetSubTool(int subtool) {
 	// Manually enforce radio behavior as we want one selection in the bar
 	// rather than one per group
 	for (int i = 0; i < VCLIP_LAST; i++)
-		toolBar->ToggleTool(BUTTON_ID_BASE + i, i == subtool);
+		toolBar->ToggleTool(i, i == subtool);
 
 	mode = subtool;
 }

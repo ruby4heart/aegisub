@@ -50,7 +50,7 @@ class VideoOutGL;
 class VisualToolBase;
 class wxComboBox;
 class wxTextCtrl;
-class wxToolBar;
+namespace flat { class ToolBar; }
 struct FrameReadyEvent;
 struct VideoFrame;
 
@@ -120,7 +120,7 @@ class VideoDisplay final : public wxGLCanvas {
 	/// The active visual typesetting tool
 	std::unique_ptr<VisualToolBase> tool;
 	/// The toolbar used by individual typesetting tools
-	wxToolBar* toolBar;
+	flat::ToolBar *toolBar;
 
 	/// The OpenGL context for this display
 	std::unique_ptr<wxGLContext> glContext;
@@ -214,7 +214,7 @@ class VideoDisplay final : public wxGLCanvas {
 public:
 	/// @brief Constructor
 	VideoDisplay(
-		wxToolBar *visualSubToolBar,
+		flat::ToolBar *visualSubToolBar,
 		bool isDetached,
 		wxComboBox *zoomBox,
 		wxWindow* parent,

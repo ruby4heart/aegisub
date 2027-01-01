@@ -130,3 +130,6 @@ fx_karaoke wave-sine
 fx_check stethoscope
 fx_theme moon
 fx_workspace layout-dashboard
+fx_zoom_time arrows-horizontal
+fx_zoom_level arrows-vertical
+fx_volume volume

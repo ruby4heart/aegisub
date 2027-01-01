@@ -29,6 +29,7 @@
 
 #pragma once
 
+#include <wx/bmpbndl.h>
 #include <wx/defs.h>
 #include <wx/sashwin.h>
 
@@ -45,9 +46,9 @@ class wxBitmapToggleButton;
 class wxButton;
 class wxCommandEvent;
 class wxPanel;
-class wxScrollEvent;
 class wxSizer;
 class wxSlider;
+namespace flat { class Fader; }
 
 /// @class AudioBox
 /// @brief Panel with audio playback and timing controls, also containing an AudioDisplay
@@ -67,21 +68,32 @@ class AudioBox final : public wxSashWindow, private agi::signal::ConnectionScope
 	/// The audio display in the box
 	AudioDisplay *audioDisplay;
 
-	wxSlider *HorizontalZoom;
-	wxSlider *VerticalZoom;
-	wxSlider *VolumeBar;
+	/// A slider of the system or, with the modern themes, one of our own. The largest value is at the top.
+	struct Level {
+		wxSlider *slider = nullptr;
+		flat::Fader *fader = nullptr;
+		wxWindow *Window() const;
+		int GetValue() const;
+		void SetValue(int value);
+		void Enable(bool enable) { Window()->Enable(enable); }
+		bool IsEnabled() const { return Window()->IsThisEnabled(); }
+	};
+	Level MakeLevel(int value, int minimum, int maximum, wxBitmapBundle const& icon, wxString const& tip, void (AudioBox::*on_change)(int));
+
+	Level HorizontalZoom;
+	Level VerticalZoom;
+	Level VolumeBar;
 
 	// Mouse wheel zoom accumulator
 	int mouse_zoom_accum = 0;
 
 	void SetHorizontalZoom(int new_zoom);
 	void OnAudioOpen();
-	void OnHorizontalZoom(wxScrollEvent &event);
 	void OnMouseWheel(wxMouseEvent &evt);
 	void OnSashDrag(wxSashEvent &event);
 	void OnVerticalLink(agi::OptionValue const& opt);
-	void OnVerticalZoom(wxScrollEvent &event);
-	void OnVolume(wxScrollEvent &event);
+	void OnVerticalZoom(int pos);
+	void OnVolume(int pos);
 
 public:
 	AudioBox(wxWindow *parent, agi::Context *context);
@@ -107,5 +119,4 @@ public:
 	/// @param mode What part of the line shoud be made visible
 	void ScrollToActiveLine(ScrollMode mode = ScrollMode::Range);
 
-	DECLARE_EVENT_TABLE()
 };

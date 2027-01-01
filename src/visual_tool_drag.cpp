@@ -23,7 +23,9 @@
 #include "ass_dialogue.h"
 #include "ass_file.h"
 #include "compat.h"
+#include "fx_widgets.h"
 #include "include/aegisub/context.h"
+#include "include/aegisub/toolbar.h"
 #include "libresrc/libresrc.h"
 #include "options.h"
 #include "selection_controller.h"
@@ -35,7 +37,6 @@
 #include <algorithm>
 #include <boost/range/algorithm/binary_search.hpp>
 
-#include <wx/toolbar.h>
 
 static const DraggableFeatureType DRAG_ORIGIN = DRAG_BIG_TRIANGLE;
 static const DraggableFeatureType DRAG_START = DRAG_BIG_SQUARE;
@@ -49,14 +50,13 @@ VisualToolDrag::VisualToolDrag(VideoDisplay *parent, agi::Context *context)
 	selection.insert(begin(selection), begin(sel_set), end(sel_set));
 }
 
-void VisualToolDrag::SetToolbar(wxToolBar *tb) {
+void VisualToolDrag::SetToolbar(flat::ToolBar *tb) {
 	toolbar = tb;
 	toolbar->AddSeparator();
-	toolbar->AddTool(-1, _("Toggle between \\move and \\pos"), GETBUNDLE(visual_move_conv_move, OPT_GET("App/Toolbar Icon Size")->GetInt()));
+	toolbar->AddTool(0, _("Toggle between \\move and \\pos"), GETBUNDLE(visual_move_conv_move, ::toolbar::GetIconSize()), _("Toggle between \\move and \\pos"));
+	toolbar->on_tool = [this](int) { OnSubTool(); };
 	toolbar->Realize();
 	toolbar->Show(true);
-
-	toolbar->Bind(wxEVT_TOOL, &VisualToolDrag::OnSubTool, this);
 }
 
 void VisualToolDrag::UpdateToggleButtons() {
@@ -69,13 +69,13 @@ void VisualToolDrag::UpdateToggleButtons() {
 
 	if (to_move == button_is_move) return;
 
-	int icon_size = OPT_GET("App/Toolbar Icon Size")->GetInt();
-	toolbar->SetToolNormalBitmap(toolbar->GetToolByPos(1)->GetId(),
+	int icon_size = ::toolbar::GetIconSize();
+	toolbar->SetToolNormalBitmap(0,
 		to_move ? GETBUNDLE(visual_move_conv_move, icon_size) : GETBUNDLE(visual_move_conv_pos, icon_size));
 	button_is_move = to_move;
 }
 
-void VisualToolDrag::OnSubTool(wxCommandEvent &) {
+void VisualToolDrag::OnSubTool() {
 	// Toggle \move <-> \pos
 	VideoController *vc = c->videoController.get();
 	for (auto line : selection) {

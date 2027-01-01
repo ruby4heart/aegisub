@@ -11,6 +11,9 @@ src=$(cd "$(dirname "$0")/.." && pwd)
 build=$1 out=$2 extras=$3
 [ -f "$build/aegisub.exe" ] || { echo "usage: $0 <build dir> <output dir> [extras dir]"; exit 1; }
 
+# Without this the system uses the controls of Windows 2000: black boxes around icons, no transparency
+grep -aq 'Microsoft.Windows.Common-Controls' "$build/aegisub.exe" || { echo "aegisub.exe has no dependency on version 6 of the common controls in its manifest"; exit 1; }
+
 mkdir -p "$out"/{automation,csri,locale,licenses}
 ${STRIP:-x86_64-w64-mingw32-strip} -o "$out/aegisub.exe" "$build/aegisub.exe"
 

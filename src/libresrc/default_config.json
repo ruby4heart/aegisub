@@ -17,6 +17,7 @@
 		"Save UI State" : true,
 		"Show Toolbar" : true,
 		"Theme" : "dark",
+		"Theme Chosen" : false,
 		"Toolbar Icon Size" : 20,
 		"Workspace" : "timing"
 	},

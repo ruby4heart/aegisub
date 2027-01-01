@@ -20,6 +20,8 @@
 #include "dialog_progress.h"
 
 #include "compat.h"
+#include "fx_widgets.h"
+#include "theme.h"
 #include "utils.h"
 
 #include <libaegisub/dispatch.h>
@@ -33,7 +35,7 @@
 #include <wx/stattext.h>
 #include <wx/textctrl.h>
 
-#ifdef _MSC_VER
+#ifdef _WIN32
 #include <shobjidl.h>
 #endif
 
@@ -41,7 +43,7 @@ using agi::dispatch::Main;
 
 namespace {
 	void set_taskbar_progress([[maybe_unused]] int progress) {
-#ifdef _MSC_VER
+#ifdef _WIN32
 		ITaskbarList3 *taskbar;
 		auto hr = ::CoCreateInstance(CLSID_TaskbarList, NULL, CLSCTX_INPROC_SERVER,
 			__uuidof(ITaskbarList3), (LPVOID *)&taskbar);
@@ -108,11 +110,14 @@ public:
 };
 
 DialogProgress::DialogProgress(wxWindow *parent, wxString const& title_text, wxString const& message)
-: wxDialog(parent, -1, title_text, wxDefaultPosition, wxDefaultSize, wxBORDER_RAISED)
+: wxDialog(parent, -1, title_text, wxDefaultPosition, wxDefaultSize, theme::IsModern() ? wxBORDER_SIMPLE : wxBORDER_RAISED)
 , pulse_timer(GetEventHandler())
 {
 	title = new wxStaticText(this, -1, title_text, wxDefaultPosition, wxDefaultSize, wxALIGN_CENTRE | wxST_NO_AUTORESIZE);
-	gauge = new wxGauge(this, -1, 300, wxDefaultPosition, wxSize(300,20));
+	if (theme::IsModern())
+		bar = new flat::Progress(this, 300);
+	else
+		gauge = new wxGauge(this, -1, 300, wxDefaultPosition, wxSize(300,20));
 	text = new wxStaticText(this, -1, message, wxDefaultPosition, wxDefaultSize, wxALIGN_CENTRE | wxST_NO_AUTORESIZE);
 	cancel_button = new wxButton(this, wxID_CANCEL);
 	log_output = new wxTextCtrl(this, -1, "", wxDefaultPosition, wxSize(600, 240), wxTE_MULTILINE | wxTE_READONLY);
@@ -125,10 +130,19 @@ DialogProgress::DialogProgress(wxWindow *parent, wxString const& title_text, wxS
 	title->SetFont(title_font);
 
 	wxSizer *sizer = new wxBoxSizer(wxVERTICAL);
-	sizer->Add(title, wxSizerFlags().Expand());
-	sizer->Add(gauge, wxSizerFlags(1).Expand().Border());
-	sizer->Add(text, wxSizerFlags().Expand());
-	sizer->Add(cancel_button, wxSizerFlags().Center().Border());
+	if (bar) {
+		int space = FromDIP(20);
+		sizer->Add(title, wxSizerFlags().Expand().Border(wxLEFT | wxTOP | wxRIGHT, space));
+		sizer->Add(bar, wxSizerFlags().Expand().Border(wxLEFT | wxTOP | wxRIGHT, space));
+		sizer->Add(text, wxSizerFlags().Expand().Border(wxALL, FromDIP(12)));
+		sizer->Add(cancel_button, wxSizerFlags().Center().Border(wxBOTTOM, space));
+	}
+	else {
+		sizer->Add(title, wxSizerFlags().Expand());
+		sizer->Add(gauge, wxSizerFlags(1).Expand().Border());
+		sizer->Add(text, wxSizerFlags().Expand());
+		sizer->Add(cancel_button, wxSizerFlags().Center().Border());
+	}
 	sizer->Add(log_output, wxSizerFlags().Expand().Border(wxALL & ~wxTOP));
 	sizer->Hide(log_output);
 
@@ -136,7 +150,11 @@ DialogProgress::DialogProgress(wxWindow *parent, wxString const& title_text, wxS
 	CenterOnParent();
 
 	Bind(wxEVT_SHOW, &DialogProgress::OnShow, this);
-	Bind(wxEVT_TIMER, [this](wxTimerEvent&) { gauge->Pulse(); });
+	Bind(wxEVT_TIMER, [this](wxTimerEvent&) { gauge ? gauge->Pulse() : bar->Pulse(); });
+}
+
+void DialogProgress::ShowProgress(int value) {
+	gauge ? gauge->SetValue(value) : bar->SetValue(value);
 }
 
 void DialogProgress::Run(std::function<void(agi::ProgressSink*)> task) {
@@ -173,7 +191,7 @@ void DialogProgress::Run(std::function<void(agi::ProgressSink*)> task) {
 					OnIdle(evt);
 				}
 				cancel_button->SetLabelText(_("Close"));
-				gauge->SetValue(300);
+				ShowProgress(300);
 			}
 			set_taskbar_progress(0);
 		});
@@ -205,7 +223,7 @@ void DialogProgress::OnShow(wxShowEvent& evt) {
 void DialogProgress::OnIdle(wxIdleEvent&) {
 	if (progress_current > progress_target) {
 		progress_current = progress_target;
-		gauge->SetValue(progress_current);
+		ShowProgress(progress_current);
 		set_taskbar_progress(progress_current / 3);
 	}
 	else if (progress_current < progress_target) {
@@ -215,7 +233,7 @@ void DialogProgress::OnIdle(wxIdleEvent&) {
 		int dist = (progress_target - progress_anim_start_value) * ms / progress_anim_duration;
 		if (dist) {
 			progress_current = progress_anim_start_value + dist;
-			gauge->SetValue(progress_current);
+			ShowProgress(progress_current);
 			set_taskbar_progress(progress_current / 3);
 		}
 	}

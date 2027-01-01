@@ -25,7 +25,7 @@
 
 namespace fx_strip {
 	/// Size of one picture and number of pictures next to each other
-	constexpr int width = 176, height = 99, frames = 8;
+	constexpr int width = 240, height = 135, frames = 8;
 
 	/// Sample text with the effect
 	FxScene MakeScene(FxItem const& item);

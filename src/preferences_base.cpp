@@ -22,6 +22,7 @@
 #include "compat.h"
 #include "options.h"
 #include "preferences.h"
+#include "theme.h"
 
 #include <libaegisub/exception.h>
 #include <libaegisub/path.h>
@@ -211,7 +212,7 @@ void OptionPage::OptionChoice(PageSection section, const wxString &name, const w
 }
 
 PageSection OptionPage::PageSizer(wxString name) {
-	auto tmp_sizer = new wxStaticBoxSizer(wxHORIZONTAL, this, name);
+	auto tmp_sizer = theme::GroupBox(wxHORIZONTAL, this, name);
 	sizer->Add(tmp_sizer, 0,wxEXPAND, 5);
 	auto flex = new wxFlexGridSizer(2,5,5);
 	flex->AddGrowableCol(0,1);
@@ -236,7 +237,7 @@ void OptionPage::OptionBrowse(PageSection section, const wxString &name, const c
 
 	auto button_sizer = new wxBoxSizer(wxHORIZONTAL);
 	button_sizer->Add(text, wxSizerFlags(1).CenterVertical());
-	button_sizer->Add(browse, wxSizerFlags().CenterVertical());
+	button_sizer->Add(browse, wxSizerFlags().CenterVertical().Border(wxLEFT, theme::IsModern() ? FromDIP(5) : 0));
 
 	Add(section, name, button_sizer);
 

@@ -30,7 +30,7 @@
 namespace {
 // Everything in the library was made for this size
 constexpr int script_width = 1920, script_height = 1080;
-constexpr int render_width = 1056, render_height = 594;
+constexpr int render_width = 1440, render_height = 810;
 }
 
 std::shared_ptr<VideoFrame> MakeFxBackground(int width, int height) {
@@ -119,23 +119,28 @@ FxShot MakeShot() {
 std::string Join(std::vector<std::shared_ptr<VideoFrame>> const& pictures) {
 	auto background = MakeFxBackground(render_width, render_height);
 
-	// Zoom in if most of the effect is in the middle
-	double zoom = 1;
-	double all = 1;
-	std::vector<double> inside{0, 0};
+	// Zoom in until the effect fills the picture. Single particles may stay outside.
+	constexpr int steps = 100;
+	std::vector<double> ink(steps + 1);
+	double all = 0;
 	for (auto const& picture : pictures)
 		for (int y = 0; y < render_height; y += 3)
 			for (int x = 0; x < render_width; x += 3) {
 				auto a = &picture->data[static_cast<size_t>(y) * picture->pitch + x * 4], b = &background->data[static_cast<size_t>(y) * background->pitch + x * 4];
 				int diff = abs(a[0] - b[0]) + abs(a[1] - b[1]) + abs(a[2] - b[2]);
 				if (diff < 24) continue;
-				double dx = std::abs(x - render_width / 2.) / render_width, dy = std::abs(y - render_height / 2.) / render_height;
+				double dx = std::abs(x * 2. / render_width - 1), dy = std::abs(y * 2. / render_height - 1);
+				ink[static_cast<int>(std::max(dx, dy) * steps)] += diff;
 				all += diff;
-				if (dx < 1 / 6. && dy < 1 / 6.) inside[0] += diff;
-				if (dx < 1 / 3.6 && dy < 1 / 3.6) inside[1] += diff;
 			}
-	if (inside[0] > all * .8) zoom = 3;
-	else if (inside[1] > all * .8) zoom = 1.8;
+	double zoom = 1, sum = 0;
+	for (int i = 0; i <= steps; ++i) {
+		sum += ink[i];
+		if (all > 0 && sum >= all * .93) {
+			zoom = std::clamp(steps / (i * 1.15 + 1), 1., 5.2);
+			break;
+		}
+	}
 
 	wxImage strip(width * frames, height);
 	for (size_t i = 0; i < pictures.size() && i < static_cast<size_t>(frames); ++i) {
@@ -145,7 +150,7 @@ std::string Join(std::vector<std::shared_ptr<VideoFrame>> const& pictures) {
 		image.Rescale(width, height, wxIMAGE_QUALITY_HIGH);
 		strip.Paste(image, width * static_cast<int>(i), 0);
 	}
-	strip.SetOption(wxIMAGE_OPTION_QUALITY, 72);
+	strip.SetOption(wxIMAGE_OPTION_QUALITY, 86);
 	wxMemoryOutputStream stream;
 	if (!strip.SaveFile(stream, wxBITMAP_TYPE_JPEG)) return "";
 	std::string data(stream.GetSize(), '\0');

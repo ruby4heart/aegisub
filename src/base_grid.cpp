@@ -44,6 +44,7 @@
 #include "utils.h"
 #include "selection_controller.h"
 #include "subs_controller.h"
+#include "fx_widgets.h"
 #include "theme.h"
 #include "video_controller.h"
 
@@ -65,17 +66,21 @@ enum {
 
 BaseGrid::BaseGrid(wxWindow* parent, agi::Context *context)
 : wxWindow(parent, -1, wxDefaultPosition, wxDefaultSize, wxWANTS_CHARS | (theme::IsModern() ? wxBORDER_NONE : wxSUNKEN_BORDER))
-, scrollBar(new wxScrollBar(this, GRID_SCROLLBAR, wxDefaultPosition, wxDefaultSize, wxSB_VERTICAL))
 , context(context)
 , columns(GetGridColumns())
 , columns_visible(OPT_GET("Subtitle/Grid/Column")->GetListBool())
 , seek_listener(context->videoController->AddSeekListener(&BaseGrid::OnSeek, this))
 {
-	scrollBar->SetScrollbar(0,10,100,10);
+	if (theme::IsModern())
+		slimBar = new flat::ScrollBar(this, [this](int position) { ScrollFromBar(position); });
+	else {
+		scrollBar = new wxScrollBar(this, GRID_SCROLLBAR, wxDefaultPosition, wxDefaultSize, wxSB_VERTICAL);
+		scrollBar->SetScrollbar(0,10,100,10);
+	}
 
 	auto scrollbarpositioner = new wxBoxSizer(wxHORIZONTAL);
 	scrollbarpositioner->AddStretchSpacer();
-	scrollbarpositioner->Add(scrollBar, 0, wxEXPAND, 0);
+	scrollbarpositioner->Add(ScrollWindow(), 0, wxEXPAND, 0);
 
 	SetSizerAndFit(scrollbarpositioner);
 
@@ -122,6 +127,10 @@ BaseGrid::BaseGrid(wxWindow* parent, agi::Context *context)
 }
 
 BaseGrid::~BaseGrid() { }
+
+wxWindow *BaseGrid::ScrollWindow() const {
+	return slimBar ? static_cast<wxWindow *>(slimBar) : scrollBar;
+}
 
 BEGIN_EVENT_TABLE(BaseGrid,wxWindow)
 	EVT_PAINT(BaseGrid::OnPaint)
@@ -188,7 +197,7 @@ void BaseGrid::UpdateStyle() {
 	dc.SetFont(font);
 
 	// Set line height
-	lineHeight = dc.GetCharHeight() + (theme::IsModern() ? FromDIP(8) : 4);
+	lineHeight = dc.GetCharHeight() + (theme::IsModern() ? FromDIP(10) : 4);
 
 	// Set row brushes
 	row_colors.Default.SetColour(to_wx(OPT_GET("Colour/Subtitle Grid/Background/Background")->GetColor()));
@@ -354,7 +363,7 @@ void BaseGrid::OnPaint(wxPaintEvent &) {
 	int w = 0;
 	int h = 0;
 	GetClientSize(&w,&h);
-	w -= scrollBar->GetSize().GetWidth();
+	w -= ScrollWindow()->GetSize().GetWidth();
 
 	wxAutoBufferedPaintDC dc(this);
 	dc.SetFont(font);
@@ -537,7 +546,10 @@ void BaseGrid::OnSize(wxSizeEvent &) {
 }
 
 void BaseGrid::OnScroll(wxScrollEvent &event) {
-	int newPos = event.GetPosition();
+	ScrollFromBar(event.GetPosition());
+}
+
+void BaseGrid::ScrollFromBar(int newPos) {
 	if (yPos != newPos) {
 		yPos = newPos;
 		context->ass->Properties.scroll_position = view[mid(0, yPos, GetRows() - 1)].line;
@@ -691,27 +703,28 @@ void BaseGrid::ScrollToRow(int y) {
 	if (yPos != nextY) {
 		yPos = nextY;
 		context->ass->Properties.scroll_position = view[yPos].line;
-		scrollBar->SetThumbPosition(yPos);
+		slimBar ? slimBar->SetThumbPosition(yPos) : scrollBar->SetThumbPosition(yPos);
 		Refresh(false);
 	}
 }
 
 void BaseGrid::AdjustScrollbar() {
 	wxSize clientSize = GetClientSize();
-	wxSize scrollbarSize = scrollBar->GetSize();
+	auto bar = ScrollWindow();
+	wxSize scrollbarSize = bar->GetSize();
 
-	scrollBar->Freeze();
-	scrollBar->SetSize(clientSize.GetWidth() - scrollbarSize.GetWidth(), 0, scrollbarSize.GetWidth(), clientSize.GetHeight());
+	bar->Freeze();
+	bar->SetSize(clientSize.GetWidth() - scrollbarSize.GetWidth(), 0, scrollbarSize.GetWidth(), clientSize.GetHeight());
 
 	if (GetRows() <= 1) {
 		yPos = 0;
-		scrollBar->Enable(false);
-		scrollBar->Thaw();
+		bar->Enable(false);
+		bar->Thaw();
 		return;
 	}
 
-	if (!scrollBar->IsEnabled())
-		scrollBar->Enable(true);
+	if (!bar->IsEnabled())
+		bar->Enable(true);
 
 	int drawPerScreen = clientSize.GetHeight() / lineHeight;
 	int rows = GetRows();
@@ -719,8 +732,11 @@ void BaseGrid::AdjustScrollbar() {
 	yPos = mid(0, yPos, rows - 1);
 	context->ass->Properties.scroll_position = view[yPos].line;
 
-	scrollBar->SetScrollbar(yPos, drawPerScreen, rows + drawPerScreen - 1, drawPerScreen - 2, true);
-	scrollBar->Thaw();
+	if (slimBar)
+		slimBar->SetScrollbar(yPos, drawPerScreen, rows + drawPerScreen - 1);
+	else
+		scrollBar->SetScrollbar(yPos, drawPerScreen, rows + drawPerScreen - 1, drawPerScreen - 2, true);
+	bar->Thaw();
 }
 
 void BaseGrid::SetColumnWidths() {

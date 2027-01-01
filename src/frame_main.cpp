@@ -43,7 +43,12 @@
 #include "audio_controller.h"
 #include "audio_box.h"
 #include "base_grid.h"
+#include "ass_dialogue.h"
 #include "compat.h"
+#include "format.h"
+#include "fx_widgets.h"
+#include "selection_controller.h"
+#include "theme.h"
 #include "command/command.h"
 #include "dialog_detached_video.h"
 #include "dialog_manager.h"
@@ -65,8 +70,7 @@
 #include <wx/dnd.h>
 #include <wx/msgdlg.h>
 #include <wx/sizer.h>
-#include <wx/sysopt.h>
-#include <wx/toolbar.h>
+#include <wx/settings.h>
 
 enum {
 	ID_APP_TIMER_STATUSCLEAR = 12002
@@ -123,11 +127,6 @@ FrameMain::FrameMain()
 	StartupLog("Apply saved Maximized state");
 	if (OPT_GET("App/Maximized")->GetBool()) Maximize(true);
 
-	StartupLog("Initialize toolbar");
-	wxSystemOptions::SetOption("msw.remap", 0);
-	BindConnection(OPT_SUB("App/Show Toolbar", &FrameMain::EnableToolBar, this));
-	EnableToolBar(*OPT_GET("App/Show Toolbar"));
-
 	StartupLog("Initialize menu bar");
 	menu::GetMenuBar("main", this, (wxID_HIGHEST + 1) + 10000, context.get());
 
@@ -146,6 +145,15 @@ FrameMain::FrameMain()
 	StartupLog("Create views and inner main window controls");
 	InitContents();
 	BindConnection(OPT_SUB("Video/Detached/Enabled", &FrameMain::OnVideoDetach, this));
+	BindConnection(OPT_SUB("App/Show Toolbar", &FrameMain::EnableToolBar, this));
+	if (theme::IsModern()) {
+		BindConnection(context->ass->AddCommitListener([this](int type, const AssDialogue *) {
+			if (type == AssFile::COMMIT_NEW || type & AssFile::COMMIT_DIAG_ADDREM) UpdateStatus();
+		}));
+		BindConnection(context->selectionController->AddSelectionListener(&FrameMain::UpdateStatus, this));
+		BindConnection(context->project->AddVideoProviderListener([this](AsyncVideoProvider *) { UpdateStatus(); }));
+		BindConnection(context->project->AddTimecodesListener([this](agi::vfr::Framerate const&) { UpdateStatus(); }));
+	}
 
 	StartupLog("Set up drag/drop target");
 	SetDropTarget(new AegisubFileDropTarget(context.get()));
@@ -169,22 +177,45 @@ FrameMain::~FrameMain () {
 }
 
 void FrameMain::EnableToolBar(agi::OptionValue const& opt) {
-	if (opt.GetBool()) {
-		if (!GetToolBar()) {
-			toolbar::AttachToolbar(this, "main", context.get(), "Default");
-			GetToolBar()->Realize();
-		}
-	}
-	else if (wxToolBar *old_tb = GetToolBar()) {
-		SetToolBar(nullptr);
-		delete old_tb;
-		Layout();
-	}
+	topBar->Show(opt.GetBool());
+	contents->Layout();
+}
+
+void FrameMain::UpdateStatus() {
+	size_t lines = context->ass->Events.size(), selected = context->selectionController->GetSelectedSet().size();
+	wxString text = fmt_tl("%d lines", lines);
+	if (selected > 1) text += wxS("  \u00b7  ") + fmt_tl("%d selected", selected);
+	if (auto video = context->project->VideoProvider())
+		text += wxS("  \u00b7  ") + fmt_wx("%d \u00d7 %d", video->GetWidth(), video->GetHeight()) + wxS("  \u00b7  ") + wxString::Format(wxS("%.5g fps"), context->project->Timecodes().FPS());
+	SetStatusText(text);
 }
 
 void FrameMain::InitContents() {
 	StartupLog("Create background panel");
 	contents = new wxPanel(this, -1, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL | wxCLIP_CHILDREN);
+
+	StartupLog("Initialize toolbar");
+	topBar = new wxPanel(contents);
+	auto bar = new wxBoxSizer(wxHORIZONTAL);
+	auto tools = toolbar::GetToolbar(topBar, "main", context.get(), "Default", false, true);
+	bar->Add(tools, wxSizerFlags(1).Expand().Border(wxLEFT, FromDIP(theme::IsModern() ? 4 : 0)));
+	if (theme::IsModern()) {
+		static const std::string names[] = {"timing", "fx", "proof"};
+		auto workspaces = new flat::Segments(topBar, {_("Timing"), _("Effects"), _("Proofreading")},
+			{_("Audio next to the video, as in the original Aegisub"), _("Video on the left, edit box and a tall list of lines on the right"), _("Video and a large edit box, without the audio display")},
+			[](int i) { OPT_SET("App/Workspace")->SetString(names[i]); });
+		auto update = [=](agi::OptionValue const& opt) { workspaces->SetSelection(opt.GetString() == "fx" ? 1 : opt.GetString() == "proof" ? 2 : 0); };
+		update(*OPT_GET("App/Workspace"));
+		BindConnection(OPT_SUB("App/Workspace", update));
+		bar->Add(workspaces, wxSizerFlags().Center().Border(wxLEFT | wxRIGHT, FromDIP(8)));
+	}
+	auto edge = new wxPanel(topBar, -1, wxDefaultPosition, wxSize(-1, 1));
+	edge->SetBackgroundColour(theme::IsModern() ? theme::Get().border : wxSystemSettings::GetColour(wxSYS_COLOUR_3DLIGHT));
+	auto bar_rows = new wxBoxSizer(wxVERTICAL);
+	bar_rows->Add(bar, wxSizerFlags().Expand().Border(wxTOP | wxBOTTOM, FromDIP(theme::IsModern() ? 4 : 1)));
+	bar_rows->Add(edge, wxSizerFlags().Expand());
+	topBar->SetSizer(bar_rows);
+	topBar->Show(OPT_GET("App/Show Toolbar")->GetBool());
 
 	StartupLog("Create subtitles grid");
 	context->subsGrid = new BaseGrid(contents, context.get());
@@ -219,13 +250,16 @@ void FrameMain::ArrangeContents() {
 		// Large video on the left, everything else gets the full height on the right
 		auto left = new wxBoxSizer(wxVERTICAL);
 		left->Add(videoBox, wxSizerFlags().Expand());
-		left->Add(audioBox, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT));
+		left->Add(audioBox, wxSizerFlags(1).Expand().Border(wxLEFT | wxRIGHT));
 		auto right = new wxBoxSizer(wxVERTICAL);
 		right->Add(editBox, wxSizerFlags(2).Expand().Border(wxLEFT | wxRIGHT | wxBOTTOM));
 		right->Add(context->subsGrid, wxSizerFlags(5).Expand());
-		main = new wxBoxSizer(wxHORIZONTAL);
-		main->Add(left, wxSizerFlags().Expand());
-		main->Add(right, wxSizerFlags(1).Expand());
+		auto columns = new wxBoxSizer(wxHORIZONTAL);
+		columns->Add(left, wxSizerFlags().Expand());
+		columns->Add(right, wxSizerFlags(1).Expand());
+		main = new wxBoxSizer(wxVERTICAL);
+		main->Add(topBar, wxSizerFlags().Expand());
+		main->Add(columns, wxSizerFlags(1).Expand());
 	}
 	else {
 		auto tools = new wxBoxSizer(wxVERTICAL);
@@ -235,6 +269,7 @@ void FrameMain::ArrangeContents() {
 		top->Add(videoBox, wxSizerFlags().Expand());
 		top->Add(tools, wxSizerFlags(1).Expand().Border(wxLEFT | wxRIGHT | wxBOTTOM));
 		main = new wxBoxSizer(wxVERTICAL);
+		main->Add(topBar, wxSizerFlags().Expand());
 		main->Add(top, wxSizerFlags().Expand());
 		main->Add(context->subsGrid, wxSizerFlags(1).Expand());
 	}
@@ -244,6 +279,8 @@ void FrameMain::ArrangeContents() {
 	contents->Layout();
 	Layout();
 	contents->Refresh();
+	// Moved controls can bring old contents of the window with them
+	CallAfter([this] { contents->Refresh(); });
 }
 
 void FrameMain::SetDisplayMode(int video, int audio) {

@@ -35,6 +35,7 @@
 #include "include/aegisub/context.h"
 #include "libresrc/libresrc.h"
 #include "options.h"
+#include "theme.h"
 #include "utils.h"
 
 #include <algorithm>
@@ -120,12 +121,13 @@ DialogAttachments::DialogAttachments(agi::Context *c)
 	deleteButton->Enable(false);
 
 	auto buttonSizer = new wxBoxSizer(wxHORIZONTAL);
+	int const gap = theme::ButtonGap(&d);
 	buttonSizer->Add(attachFont, 1);
-	buttonSizer->Add(attachGraphics, 1);
-	buttonSizer->Add(extractButton, 1);
-	buttonSizer->Add(deleteButton, 1);
-	buttonSizer->Add(new HelpButton(&d, "Attachment Manager"), 1, wxLEFT, 5);
-	buttonSizer->Add(new wxButton(&d, wxID_CANCEL, _("&Close")), 1);
+	buttonSizer->Add(attachGraphics, 1, wxLEFT, gap);
+	buttonSizer->Add(extractButton, 1, wxLEFT, gap);
+	buttonSizer->Add(deleteButton, 1, wxLEFT, gap);
+	buttonSizer->Add(new HelpButton(&d, "Attachment Manager"), 1, wxLEFT, 5 + gap);
+	buttonSizer->Add(new wxButton(&d, wxID_CANCEL, _("&Close")), 1, wxLEFT, gap);
 
 	auto mainSizer = new wxBoxSizer(wxVERTICAL);
 	mainSizer->Add(listView, 1, wxTOP | wxLEFT | wxRIGHT | wxEXPAND, 5);

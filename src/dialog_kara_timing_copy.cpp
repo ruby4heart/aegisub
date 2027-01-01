@@ -36,6 +36,7 @@
 #include "include/aegisub/context.h"
 #include "libresrc/libresrc.h"
 #include "options.h"
+#include "theme.h"
 
 #include <libaegisub/ass/karaoke.h>
 #include <libaegisub/karaoke_matcher.h>
@@ -168,6 +169,12 @@ void KaraokeLineMatchDisplay::OnPaint(wxPaintEvent &)
 	wxColour inner_text(wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOWTEXT));
 	wxColour sel_back(wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHT));
 	wxColour sel_text(wxSystemSettings::GetColour(wxSYS_COLOUR_HIGHLIGHTTEXT));
+	if (theme::IsModern()) {
+		auto const& p = theme::Get();
+		outer_frame = p.border;
+		sel_back = p.primary;
+		sel_text = p.primary_text;
+	}
 
 	// Y coordinates of the top and bottom lines
 	int y_line1, y_line2, y_line3;
@@ -388,11 +395,11 @@ DialogKanjiTimer::DialogKanjiTimer(agi::Context *c)
 {
 	SetIcons(GETICONS(kara_timing_copier));
 
-	wxStaticBoxSizer *DisplayBoxSizer = new wxStaticBoxSizer(wxVERTICAL,this,_("Text"));
-	wxStaticBoxSizer *StylesBoxSizer = new wxStaticBoxSizer(wxVERTICAL,this,_("Styles"));
+	wxStaticBoxSizer *DisplayBoxSizer = theme::GroupBox(wxVERTICAL,this,_("Text"));
+	wxStaticBoxSizer *StylesBoxSizer = theme::GroupBox(wxVERTICAL,this,_("Styles"));
 	auto StylesGridSizer = new wxFlexGridSizer(2, 2, 6, 6);
-	wxStaticBoxSizer *HelpBoxSizer = new wxStaticBoxSizer(wxVERTICAL,this,_("Shortcut Keys"));
-	wxStaticBoxSizer *ButtonsBoxSizer = new wxStaticBoxSizer(wxVERTICAL,this,_("Commands"));
+	wxStaticBoxSizer *HelpBoxSizer = theme::GroupBox(wxVERTICAL,this,_("Shortcut Keys"));
+	wxStaticBoxSizer *ButtonsBoxSizer = theme::GroupBox(wxVERTICAL,this,_("Commands"));
 	wxSizer *MainStackSizer = new wxBoxSizer(wxVERTICAL);
 	wxSizer *BottomShelfSizer = new wxBoxSizer(wxHORIZONTAL);
 	wxSizer *BottomLeftStackSizer = new wxBoxSizer(wxVERTICAL);

@@ -23,6 +23,7 @@
 #include <unordered_map>
 #include <vector>
 #include <wx/bitmap.h>
+#include <wx/image.h>
 #include <wx/scrolwin.h>
 #include <wx/timer.h>
 
@@ -46,7 +47,10 @@ public:
 private:
 	struct Strip {
 		int still = 0; ///< Picture to show while it doesn't move
-		wxBitmap bitmap;
+		wxImage image;
+		/// Pictures in the size of the cards
+		std::map<int, wxBitmap> scaled;
+		int width = 0;
 		std::list<std::string>::iterator age;
 	};
 	std::vector<FxItem const *> items;
@@ -57,7 +61,8 @@ private:
 	std::list<std::string> ages; ///< Most recently used first
 	wxTimer timer;
 
-	Strip const& GetStrip(FxItem const& item);
+	Strip& GetStrip(FxItem const& item);
+	wxBitmap const& GetPicture(Strip& strip, int n, wxSize size);
 	void Arrange();
 	wxRect CardRect(int index) const;
 	int Find(wxPoint pos) const;

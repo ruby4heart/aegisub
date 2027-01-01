@@ -37,6 +37,7 @@
 #include "project.h"
 #include "subs_edit_ctrl.h"
 #include "selection_controller.h"
+#include "fx_widgets.h"
 #include "theme.h"
 #include "video_controller.h"
 
@@ -76,39 +77,56 @@ DialogTranslation::DialogTranslation(agi::Context *c)
 
 	wxSizer *translation_sizer = new wxBoxSizer(wxVERTICAL);
 	{
-		wxStaticBoxSizer *original_box = new wxStaticBoxSizer(wxVERTICAL, this, _("Original"));
+		wxStaticBoxSizer *original_box = theme::GroupBox(wxVERTICAL, this, _("Original"));
 
 		line_number_display = new wxStaticText(original_box->GetStaticBox(), -1, "");
 		original_box->Add(line_number_display, 0, wxBOTTOM, 5);
 
-		original_text = new wxStyledTextCtrl(original_box->GetStaticBox(), -1, wxDefaultPosition, wxSize(320, 80));
+		auto field = theme::IsModern() ? new flat::Field(original_box->GetStaticBox()) : nullptr;
+		original_text = new wxStyledTextCtrl(field ? static_cast<wxWindow *>(field) : original_box->GetStaticBox(), -1, wxDefaultPosition, wxSize(320, 80), field ? wxBORDER_NONE : 0);
+		if (field) {
+			auto const& p = theme::Get();
+			original_text->SetBackgroundColour(p.window);
+			original_text->StyleSetBackground(wxSTC_STYLE_DEFAULT, p.window);
+			original_text->StyleSetForeground(wxSTC_STYLE_DEFAULT, p.text);
+			original_text->StyleSetFont(wxSTC_STYLE_DEFAULT, *wxNORMAL_FONT);
+			original_text->StyleClearAll();
+			original_text->SetCaretForeground(p.text);
+			original_text->SetSelBackground(true, p.accent_soft);
+			field->SetChild(original_text);
+		}
 		original_text->SetWrapMode(wxSTC_WRAP_WORD);
 		original_text->SetMarginWidth(1, 0);
 		original_text->StyleSetForeground(1, theme::IsDark() ? wxColour(150, 170, 255) : wxColour(10, 60, 200));
 		original_text->SetReadOnly(true);
-		original_box->Add(original_text, 1, wxEXPAND, 0);
+		original_box->Add(field ? static_cast<wxWindow *>(field) : original_text, 1, wxEXPAND, 0);
 
 		translation_sizer->Add(original_box, 1, wxEXPAND, 0);
 	}
 
 	{
-		wxStaticBoxSizer *translated_box = new wxStaticBoxSizer(wxVERTICAL, this, _("Translation"));
+		wxStaticBoxSizer *translated_box = theme::GroupBox(wxVERTICAL, this, _("Translation"));
 
-		translated_text = new SubsTextEditCtrl(translated_box->GetStaticBox(), wxSize(320, 80), 0, nullptr);
+		auto field = theme::IsModern() ? new flat::Field(translated_box->GetStaticBox()) : nullptr;
+		translated_text = new SubsTextEditCtrl(field ? static_cast<wxWindow *>(field) : translated_box->GetStaticBox(), wxSize(320, 80), field ? wxBORDER_NONE : 0, nullptr);
+		if (field) {
+			translated_text->SetBackgroundColour(to_wx(OPT_GET("Colour/Subtitle/Background")->GetColor()));
+			field->SetChild(translated_text);
+		}
 		translated_text->SetWrapMode(wxSTC_WRAP_WORD);
 		translated_text->SetMarginWidth(1, 0);
 		translated_text->SetFocus();
 		translated_text->Bind(wxEVT_CHAR_HOOK, &DialogTranslation::OnKeyDown, this);
 		translated_text->CmdKeyAssign(wxSTC_KEY_RETURN, wxSTC_KEYMOD_SHIFT, wxSTC_CMD_NEWLINE);
 
-		translated_box->Add(translated_text, 1, wxEXPAND, 0);
+		translated_box->Add(field ? static_cast<wxWindow *>(field) : translated_text, 1, wxEXPAND, 0);
 		translation_sizer->Add(translated_box, 1, wxTOP|wxEXPAND, 5);
 	}
 	main_sizer->Add(translation_sizer, 1, wxALL | wxEXPAND, 5);
 
 	wxSizer *right_box = new wxBoxSizer(wxHORIZONTAL);
 	{
-		wxStaticBoxSizer *hotkey_sizer = new wxStaticBoxSizer(wxVERTICAL, this, _("Keys"));
+		wxStaticBoxSizer *hotkey_sizer = theme::GroupBox(wxVERTICAL, this, _("Keys"));
 		wxWindow *hotkey_sizer_box = hotkey_sizer->GetStaticBox();
 
 		wxSizer *hotkey_grid = new wxGridSizer(2, 0, 5);
@@ -130,7 +148,7 @@ DialogTranslation::DialogTranslation(agi::Context *c)
 	}
 
 	{
-		wxStaticBoxSizer *actions_box = new wxStaticBoxSizer(wxVERTICAL, this, _("Actions"));
+		wxStaticBoxSizer *actions_box = theme::GroupBox(wxVERTICAL, this, _("Actions"));
 
 		wxButton *play_audio = new wxButton(actions_box->GetStaticBox(), -1, _("Play &Audio"));
 		play_audio->Enable(!!c->project->AudioProvider());

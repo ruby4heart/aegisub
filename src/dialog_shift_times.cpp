@@ -26,6 +26,7 @@
 #include "project.h"
 #include "selection_controller.h"
 #include "subs_controller.h"
+#include "theme.h"
 #include "timeedit_ctrl.h"
 
 #include <libaegisub/ass/time.h>
@@ -141,8 +142,8 @@ DialogShiftTimes::DialogShiftTimes(agi::Context *context)
 	SetIcons(GETICONS(shift_times_toolbutton));
 
 	// Create static box sizers
-	wxStaticBoxSizer *shift_by_sizer = new wxStaticBoxSizer(wxVERTICAL, this, _("Shift by"));
-	wxStaticBoxSizer *history_sizer = new wxStaticBoxSizer(wxVERTICAL, this, _("Load from history"));
+	wxStaticBoxSizer *shift_by_sizer = theme::GroupBox(wxVERTICAL, this, _("Shift by"));
+	wxStaticBoxSizer *history_sizer = theme::GroupBox(wxVERTICAL, this, _("Load from history"));
 	wxWindow *shift_by_static_box = shift_by_sizer->GetStaticBox();
 	wxWindow *history_static_box = history_sizer->GetStaticBox();
 

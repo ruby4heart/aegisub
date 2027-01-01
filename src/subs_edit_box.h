@@ -59,6 +59,7 @@ class wxStyledTextCtrl;
 class wxStyledTextEvent;
 class wxTextCtrl;
 struct AssDialogueBase;
+namespace flat { class ColourDot; }
 
 template<class Base> class Placeholder;
 
@@ -92,6 +93,8 @@ class SubsEditBox final : public wxPanel {
 	wxCheckBox *comment_box;
 	wxComboBox *style_box;
 	wxButton *style_edit_button;
+	/// Buttons with the four colours of the style, only for the modern themes
+	std::array<flat::ColourDot *, 4> colour_dots = {};
 	Placeholder<wxComboBox> *actor_box;
 	TimeEdit *start_time;
 	TimeEdit *end_time;
@@ -202,7 +205,12 @@ class SubsEditBox final : public wxPanel {
 
 	void SetDurationField();
 
+	/// Show the colours of the current style
+	void UpdateColours();
+
 	SubsTextEditCtrl *edit_ctrl;
+	/// Window which has to be resized with the text
+	wxWindow *edit_area;
 	wxTextCtrl *secondary_editor;
 
 public:

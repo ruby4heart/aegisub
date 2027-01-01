@@ -41,6 +41,8 @@
 #include "include/aegisub/hotkey.h"
 #include "options.h"
 #include "project.h"
+#include "fx_widgets.h"
+#include "theme.h"
 #include "utils.h"
 #include "video_controller.h"
 
@@ -106,6 +108,16 @@ public:
 	/// @param name Name of the colour scheme
 	void SetColourScheme(std::string const& name)
 	{
+		if (theme::IsModern())
+		{
+			auto const& p = theme::Get();
+			light_colour = p.dim;
+			light_focused_colour = theme::Blend(p.dim, p.text, .5);
+			dark_colour = dark_focused_colour = p.panel;
+			sel_colour = sel_focused_colour = theme::Blend(p.panel, p.accent, .55);
+			return;
+		}
+
 		std::string opt_prefix = "Colour/Schemes/" + name + "/UI/";
 		light_colour = to_wx(OPT_GET(opt_prefix + "Light")->GetColor());
 		dark_colour = to_wx(OPT_GET(opt_prefix + "Dark")->GetColor());
@@ -239,6 +251,22 @@ public:
 	void Paint(wxDC &dc, bool has_focus, int load_progress)
 	{
 		colours.SetFocused(has_focus);
+
+		if (theme::IsModern())
+		{
+			auto const& p = theme::Get();
+			dc.SetPen(*wxTRANSPARENT_PEN);
+			dc.SetBrush(wxBrush(p.panel));
+			dc.DrawRectangle(bounds);
+			wxRect track(bounds.x, bounds.y + 5, bounds.width, bounds.height - 7);
+			flat::Round(dc, track, track.height / 2., theme::Blend(p.panel, p.border, .6));
+			if (load_progress > 0 && load_progress < data_length)
+				flat::Round(dc, wxRect(track.x, track.y, std::max<int>(track.height, (int64_t)track.width * load_progress / data_length), track.height), track.height / 2., p.accent_soft);
+			flat::Round(dc, wxRect(thumb.x, track.y, std::max(thumb.width, track.height), track.height), track.height / 2., theme::Blend(p.panel, p.dim, dragging || has_focus ? .75 : .5));
+			if (sel_length > 0 && sel_start >= 0)
+				flat::Round(dc, wxRect(sel_start, track.y, std::max(3, sel_length), track.height), 2, p.accent);
+			return;
+		}
 
 		dc.SetPen(wxPen(colours.Light()));
 		dc.SetBrush(wxBrush(colours.Dark()));
@@ -574,7 +602,7 @@ public:
 };
 
 AudioDisplay::AudioDisplay(wxWindow *parent, AudioController *controller, agi::Context *context)
-: wxWindow(parent, -1, wxDefaultPosition, wxDefaultSize, wxWANTS_CHARS|wxBORDER_SIMPLE)
+: wxWindow(parent, -1, wxDefaultPosition, wxDefaultSize, wxWANTS_CHARS | (theme::IsModern() ? wxBORDER_NONE : wxBORDER_SIMPLE))
 , audio_open_connection(context->project->AddAudioProviderListener(&AudioDisplay::OnAudioOpen, this))
 , context(context)
 , audio_renderer(std::make_unique<AudioRenderer>())

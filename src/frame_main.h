@@ -41,6 +41,7 @@ class AudioBox;
 class SubsEditBox;
 class VideoBox;
 class wxPanel;
+namespace flat { class Segments; }
 namespace agi { class AudioProvider; }
 namespace agi { struct Context; class OptionValue; }
 
@@ -64,6 +65,8 @@ class FrameMain : public wxFrame, private agi::signal::ConnectionScope {
 	void ArrangeContents();
 
 	void UpdateTitle();
+	/// Show what is open in the status bar
+	void UpdateStatus();
 
 	void OnKeyDown(wxKeyEvent &event);
 	void OnMouseWheel(wxMouseEvent &evt);
@@ -81,7 +84,8 @@ class FrameMain : public wxFrame, private agi::signal::ConnectionScope {
 	AudioBox *audioBox;      ///< The audio area
 	VideoBox *videoBox;      ///< The video area
 
-	wxPanel *contents;       ///< Parent of everything below the toolbar
+	wxPanel *contents;       ///< Parent of everything below the menu
+	wxPanel *topBar;         ///< Toolbar and everything next to it
 	SubsEditBox *editBox;    ///< The edit box
 
 public:

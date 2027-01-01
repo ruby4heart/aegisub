@@ -36,11 +36,13 @@
 
 #include "ass_dialogue.h"
 #include "ass_file.h"
+#include "ass_style.h"
 #include "base_grid.h"
 #include "command/command.h"
 #include "compat.h"
 #include "dialog_style_editor.h"
 #include "flyweight_hash.h"
+#include "fx_widgets.h"
 #include "include/aegisub/context.h"
 #include "include/aegisub/hotkey.h"
 #include "initial_line_state.h"
@@ -109,6 +111,10 @@ SubsEditBox::SubsEditBox(wxWindow *parent, agi::Context *context)
 {
 	using std::bind;
 
+	const bool modern = theme::IsModern();
+	/// Space between controls and between groups of controls
+	const int gap = FromDIP(modern ? 6 : 5), group = FromDIP(modern ? 14 : 5), row = FromDIP(modern ? 8 : 3), side = FromDIP(modern ? 8 : 3);
+
 	// Top controls
 	top_sizer = new wxBoxSizer(wxHORIZONTAL);
 
@@ -118,7 +124,7 @@ SubsEditBox::SubsEditBox(wxWindow *parent, agi::Context *context)
 	// Only supported in wxgtk
 	comment_box->SetCanFocus(false);
 #endif
-	top_sizer->Add(comment_box, 0, wxRIGHT | wxALIGN_CENTER, 5);
+	top_sizer->Add(comment_box, 0, wxRIGHT | wxALIGN_CENTER, modern ? FromDIP(4) : 5);
 
 	style_box = MakeComboBox("Default", wxCB_READONLY, &SubsEditBox::OnStyleChange, _("Style for this line"));
 
@@ -141,10 +147,10 @@ SubsEditBox::SubsEditBox(wxWindow *parent, agi::Context *context)
 	effect_box = new Placeholder<wxComboBox>(this, _("Effect"), wxSize(80,-1), wxCB_DROPDOWN | wxTE_PROCESS_ENTER, _("Effect for this line. This can be used to store extra information for karaoke scripts, or for the effects supported by the renderer."));
 	Bind(wxEVT_TEXT, &SubsEditBox::OnEffectChange, this, effect_box->GetId());
 	Bind(wxEVT_COMBOBOX, &SubsEditBox::OnEffectChange, this, effect_box->GetId());
-	top_sizer->Add(effect_box, 3, wxALIGN_CENTER, 0);
+	top_sizer->Add(effect_box, 3, wxALIGN_CENTER | (modern ? wxRIGHT : 0), gap);
 
 	char_count = new wxTextCtrl(this, -1, "0", wxDefaultPosition, wxDefaultSize, wxTE_READONLY | wxTE_CENTER);
-	char_count->SetInitialSize(char_count->GetSizeFromText(wxS("000")));
+	char_count->SetInitialSize(char_count->GetSizeFromText(modern ? wxS("00000") : wxS("000")));
 	char_count->SetToolTip(_("Number of characters in the longest line of this subtitle."));
 	top_sizer->Add(char_count, 0, wxALIGN_CENTER, 0);
 
@@ -154,18 +160,21 @@ SubsEditBox::SubsEditBox(wxWindow *parent, agi::Context *context)
 	layer = new wxSpinCtrl(this,-1,"",wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS | wxTE_PROCESS_ENTER,0,999,0);
 	layer->SetToolTip(_("Layer number"));
 	middle_left_sizer->Add(layer, wxSizerFlags().Center());
-	middle_left_sizer->AddSpacer(5);
+	middle_left_sizer->AddSpacer(group);
 
 	start_time = MakeTimeCtrl(_("Start time"), TIME_START);
+	if (modern) middle_left_sizer->AddSpacer(FromDIP(4));
 	end_time   = MakeTimeCtrl(_("End time"), TIME_END);
-	middle_left_sizer->AddSpacer(5);
+	middle_left_sizer->AddSpacer(gap);
 	duration   = MakeTimeCtrl(_("Line duration"), TIME_DURATION);
-	middle_left_sizer->AddSpacer(5);
+	middle_left_sizer->AddSpacer(group);
 
 	margin[0] = MakeMarginCtrl(_("Left Margin (0 = default from style)"), 0, _("left margin change"));
+	if (modern) middle_left_sizer->AddSpacer(FromDIP(4));
 	margin[1] = MakeMarginCtrl(_("Right Margin (0 = default from style)"), 1, _("right margin change"));
+	if (modern) middle_left_sizer->AddSpacer(FromDIP(4));
 	margin[2] = MakeMarginCtrl(_("Vertical Margin (0 = default from style)"), 2, _("vertical margin change"));
-	middle_left_sizer->AddSpacer(5);
+	middle_left_sizer->AddSpacer(group);
 
 	// Middle-bottom controls
 	middle_right_sizer = new wxBoxSizer(wxHORIZONTAL);
@@ -174,14 +183,20 @@ SubsEditBox::SubsEditBox(wxWindow *parent, agi::Context *context)
 	MakeButton("edit/style/underline");
 	MakeButton("edit/style/strikeout");
 	MakeButton("edit/font");
-	middle_right_sizer->AddSpacer(5);
-	MakeButton("edit/color/primary");
-	MakeButton("edit/color/secondary");
-	MakeButton("edit/color/outline");
-	MakeButton("edit/color/shadow");
-	middle_right_sizer->AddSpacer(5);
+	middle_right_sizer->AddSpacer(modern ? FromDIP(8) : 5);
+	const char *colours[] = {"edit/color/primary", "edit/color/secondary", "edit/color/outline", "edit/color/shadow"};
+	for (size_t i = 0; i < 4; ++i) {
+		if (!modern) {
+			MakeButton(colours[i]);
+			continue;
+		}
+		colour_dots[i] = new flat::ColourDot(this, std::to_wstring(i + 1), "", [=, this] { CallCommand(colours[i]); });
+		tool_tip_bindings.emplace_back(colour_dots[i], cmd::get(colours[i])->StrHelp(), "Subtitle Edit Box", colours[i]);
+		middle_right_sizer->Add(colour_dots[i], wxSizerFlags().Center());
+	}
+	middle_right_sizer->AddSpacer(modern ? FromDIP(8) : 5);
 	MakeButton("grid/line/next/create");
-	middle_right_sizer->AddSpacer(10);
+	middle_right_sizer->AddSpacer(modern ? group : 10);
 
 	by_time = MakeRadio(_("T&ime"), true, _("Time by h:mm:ss.cs"));
 	by_frame = MakeRadio(_("F&rame"), false, _("Time by frame number"));
@@ -194,18 +209,27 @@ SubsEditBox::SubsEditBox(wxWindow *parent, agi::Context *context)
 
 	// Main sizer
 	wxSizer *main_sizer = new wxBoxSizer(wxVERTICAL);
-	main_sizer->Add(top_sizer,0,wxEXPAND | wxALL,3);
-	main_sizer->Add(middle_left_sizer,0,wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM,3);
-	main_sizer->Add(middle_right_sizer,0,wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM,3);
+	if (modern) main_sizer->AddSpacer(row);
+	main_sizer->Add(top_sizer, 0, wxEXPAND | (modern ? wxLEFT | wxRIGHT : wxALL), side);
+	if (modern) main_sizer->AddSpacer(row);
+	main_sizer->Add(middle_left_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, side);
+	main_sizer->Add(middle_right_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, side);
 
 	// Text editor
-	edit_ctrl = new SubsTextEditCtrl(this, FromDIP(wxSize(300,50)), theme::IsModern() ? wxBORDER_SIMPLE : wxBORDER_SUNKEN, c);
+	auto field = modern ? new flat::Field(this) : nullptr;
+	edit_ctrl = new SubsTextEditCtrl(modern ? static_cast<wxWindow *>(field) : this, FromDIP(wxSize(300,50)), modern ? wxBORDER_NONE : wxBORDER_SUNKEN, c);
+	edit_area = edit_ctrl;
+	if (field) {
+		edit_ctrl->SetBackgroundColour(to_wx(OPT_GET("Colour/Subtitle/Background")->GetColor()));
+		field->SetChild(edit_ctrl);
+		edit_area = field;
+	}
 	edit_ctrl->Bind(wxEVT_CHAR_HOOK, &SubsEditBox::OnKeyDown, this);
 
 	secondary_editor = new wxTextCtrl(this, -1, "", wxDefaultPosition, FromDIP(wxSize(300,50)), wxBORDER_SUNKEN | wxTE_MULTILINE | wxTE_READONLY);
 
-	main_sizer->Add(secondary_editor,1,wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM,3);
-	main_sizer->Add(edit_ctrl,1,wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM,3);
+	main_sizer->Add(secondary_editor, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, side);
+	main_sizer->Add(edit_area, 1, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, side);
 	main_sizer->Hide(secondary_editor);
 
 	bottom_sizer = new wxBoxSizer(wxHORIZONTAL);
@@ -213,7 +237,7 @@ SubsEditBox::SubsEditBox(wxWindow *parent, agi::Context *context)
 	bottom_sizer->Add(MakeBottomButton("edit/clear"), wxSizerFlags().Border(wxRIGHT));
 	bottom_sizer->Add(MakeBottomButton("edit/clear/text"), wxSizerFlags().Border(wxRIGHT));
 	bottom_sizer->Add(MakeBottomButton("edit/insert_original"));
-	main_sizer->Add(bottom_sizer);
+	main_sizer->Add(bottom_sizer, 0, modern ? wxLEFT | wxBOTTOM : 0, side);
 	main_sizer->Hide(bottom_sizer);
 
 	SetSizerAndFit(main_sizer);
@@ -282,8 +306,16 @@ TimeEdit *SubsEditBox::MakeTimeCtrl(wxString const& tooltip, TimeField field) {
 
 void SubsEditBox::MakeButton(const char *cmd_name) {
 	cmd::Command *command = cmd::get(cmd_name);
-	wxBitmapButton *btn = new wxBitmapButton(this, -1, command->Icon(), wxDefaultPosition, wxDefaultSize,
-		theme::IsModern() ? wxBORDER_NONE : 0);
+	if (theme::IsModern()) {
+		auto btn = new flat::Button(this, "", flat::Button::GHOST, command->Icon());
+		btn->SetMinSize(FromDIP(wxSize(28, 28)));
+		tool_tip_bindings.emplace_back(btn, command->StrHelp(), "Subtitle Edit Box", cmd_name);
+		middle_right_sizer->Add(btn, wxSizerFlags().Center());
+		btn->Bind(wxEVT_BUTTON, std::bind(&SubsEditBox::CallCommand, this, cmd_name));
+		return;
+	}
+
+	wxBitmapButton *btn = new wxBitmapButton(this, -1, command->Icon(), wxDefaultPosition, wxDefaultSize, 0);
 	tool_tip_bindings.emplace_back(btn, command->StrHelp(), "Subtitle Edit Box", cmd_name);
 
 	middle_right_sizer->Add(btn, wxSizerFlags().Expand());
@@ -313,7 +345,7 @@ wxRadioButton *SubsEditBox::MakeRadio(wxString const& text, bool start, wxString
 	ctrl->SetValue(start);
 	ctrl->SetToolTip(tooltip);
 	Bind(wxEVT_RADIOBUTTON, &SubsEditBox::OnFrameTimeRadio, this, ctrl->GetId());
-	middle_right_sizer->Add(ctrl, wxSizerFlags().Expand().Border(wxRIGHT));
+	middle_right_sizer->Add(ctrl, theme::IsModern() ? wxSizerFlags().Center().Border(wxRIGHT, FromDIP(8)) : wxSizerFlags().Expand().Border(wxRIGHT));
 	return ctrl;
 }
 
@@ -328,6 +360,7 @@ void SubsEditBox::OnCommit(int type) {
 		style_box->Append(to_wx(c->ass->GetStyles()));
 		style_box->Select(style_box->FindString(style));
 		active_style = line ? c->ass->GetStyle(line->Style) : nullptr;
+		UpdateColours();
 	}
 
 	if (type == AssFile::COMMIT_NEW) {
@@ -366,6 +399,7 @@ void SubsEditBox::UpdateFields(int type, bool repopulate_lists) {
 		style_box->Select(style_box->FindString(to_wx(line->Style)));
 		active_style = line ? c->ass->GetStyle(line->Style) : nullptr;
 		style_edit_button->Enable(active_style != nullptr);
+		UpdateColours();
 
 		if (repopulate_lists) PopulateList(effect_box, AssDialogue_Effect);
 		effect_box->ChangeValue(to_wx(line->Effect));
@@ -552,7 +586,7 @@ void SubsEditBox::OnSize(wxSizeEvent &evt) {
 	else {
 		if (availableWidth < midMin) {
 			middle_left_sizer->Detach(middle_right_sizer);
-			GetSizer()->Insert(2,middle_right_sizer,0,wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM,3);
+			GetSizer()->Insert(theme::IsModern() ? 4 : 2, middle_right_sizer, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, FromDIP(theme::IsModern() ? 8 : 3));
 			button_bar_split = true;
 		}
 	}
@@ -606,6 +640,14 @@ void SubsEditBox::DoOnSplit(bool show_original) {
 void SubsEditBox::OnStyleChange(wxCommandEvent &evt) {
 	SetSelectedRows(&AssDialogue::Style, new_value(style_box, evt), _("style change"), AssFile::COMMIT_DIAG_META);
 	active_style = c->ass->GetStyle(line->Style);
+	UpdateColours();
+}
+
+void SubsEditBox::UpdateColours() {
+	if (!colour_dots[0] || !active_style) return;
+	const agi::Color *colours[] = {&active_style->primary, &active_style->secondary, &active_style->outline, &active_style->shadow};
+	for (size_t i = 0; i < 4; ++i)
+		colour_dots[i]->SetColour(to_wx(agi::Color(colours[i]->r, colours[i]->g, colours[i]->b)));
 }
 
 void SubsEditBox::OnActorChange(wxCommandEvent &evt) {

@@ -18,6 +18,7 @@
 #include "format.h"
 #include "libresrc/libresrc.h"
 #include "options.h"
+#include "theme.h"
 
 #include <libaegisub/path.h>
 
@@ -68,12 +69,12 @@ DialogAutosave::DialogAutosave(wxWindow *parent)
 {
 	d.SetIcons(GETICONS(open_toolbutton));
 
-	wxStaticBoxSizer *files_box = new wxStaticBoxSizer(wxVERTICAL, &d, _("Files"));
+	wxStaticBoxSizer *files_box = theme::GroupBox(wxVERTICAL, &d, _("Files"));
 	file_list = new wxListBox(files_box->GetStaticBox(), -1);
 	file_list->Bind(wxEVT_LISTBOX, &DialogAutosave::OnSelectFile, this);
 	files_box->Add(file_list, wxSizerFlags(1).Expand().Border());
 
-	wxStaticBoxSizer *versions_box = new wxStaticBoxSizer(wxVERTICAL, &d, _("Versions"));
+	wxStaticBoxSizer *versions_box = theme::GroupBox(wxVERTICAL, &d, _("Versions"));
 	version_list = new wxListBox(versions_box->GetStaticBox(), -1);
 	version_list->Bind(wxEVT_LISTBOX_DCLICK, [this](wxCommandEvent&) { d.EndModal(wxID_OK); });
 	versions_box->Add(version_list, wxSizerFlags(1).Expand().Border());

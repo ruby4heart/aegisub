@@ -38,6 +38,7 @@
 #include "options.h"
 #include "project.h"
 #include "selection_controller.h"
+#include "theme.h"
 #include "utils.h"
 
 #include <libaegisub/address_of_adaptor.h>
@@ -154,7 +155,7 @@ DialogTimingProcessor::DialogTimingProcessor(agi::Context *c)
 	adjOverlap = OPT_GET("Tool/Timing Post Processor/Threshold/Adjacent Overlap")->GetInt();
 
 	// Styles box
-	auto LeftSizer = new wxStaticBoxSizer(wxVERTICAL,&d,_("Apply to styles"));
+	auto LeftSizer = theme::GroupBox(wxVERTICAL,&d,_("Apply to styles"));
 	wxWindow *LeftSizerBox = LeftSizer->GetStaticBox();
 	StyleList = new wxCheckListBox(LeftSizerBox, -1, wxDefaultPosition, wxSize(150,150), to_wx(c->ass->GetStyles()));
 	StyleList->SetToolTip(_("Select styles to process. Unchecked ones will be ignored."));
@@ -166,13 +167,13 @@ DialogTimingProcessor::DialogTimingProcessor(agi::Context *c)
 	none->SetToolTip(_("Deselect all styles"));
 
 	// Options box
-	auto optionsSizer = new wxStaticBoxSizer(wxHORIZONTAL,&d,_("Options"));
+	auto optionsSizer = theme::GroupBox(wxHORIZONTAL,&d,_("Options"));
 	onlySelection = new wxCheckBox(optionsSizer->GetStaticBox(),-1,_("Affect &selection only"));
 	onlySelection->SetValue(OPT_GET("Tool/Timing Post Processor/Only Selection")->GetBool());
 	optionsSizer->Add(onlySelection,1,0,0);
 
 	// Lead-in/out box
-	auto LeadSizer = new wxStaticBoxSizer(wxHORIZONTAL, &d, _("Lead-in/Lead-out"));
+	auto LeadSizer = theme::GroupBox(wxHORIZONTAL, &d, _("Lead-in/Lead-out"));
 
 	hasLeadIn = make_check(LeadSizer, _("Add lead &in:"),
 		"Tool/Timing Post Processor/Enable/Lead/IN",
@@ -187,7 +188,7 @@ DialogTimingProcessor::DialogTimingProcessor(agi::Context *c)
 	LeadSizer->AddStretchSpacer(1);
 
 	// Adjacent subs sizer
-	auto AdjacentSizer = new wxStaticBoxSizer(wxHORIZONTAL, &d, _("Make adjacent subtitles continuous"));
+	auto AdjacentSizer = theme::GroupBox(wxHORIZONTAL, &d, _("Make adjacent subtitles continuous"));
 	wxWindow *AdjacentSizerBox = AdjacentSizer->GetStaticBox();
 	adjsEnable = make_check(AdjacentSizer, _("&Enable"),
 		"Tool/Timing Post Processor/Enable/Adjacent",
@@ -213,7 +214,7 @@ DialogTimingProcessor::DialogTimingProcessor(agi::Context *c)
 	AdjacentSizer->Add(adjRightSizer);
 
 	// Keyframes sizer
-	auto KeyframesSizer = new wxStaticBoxSizer(wxHORIZONTAL, &d, _("Keyframe snapping"));
+	auto KeyframesSizer = theme::GroupBox(wxHORIZONTAL, &d, _("Keyframe snapping"));
 	wxWindow *KeyframesSizerBox = KeyframesSizer->GetStaticBox();
 	auto KeyframesFlexSizer = new wxFlexGridSizer(2,5,5,0);
 
@@ -263,7 +264,7 @@ DialogTimingProcessor::DialogTimingProcessor(agi::Context *c)
 	// Style buttons sizer
 	auto StyleButtonsSizer = new wxBoxSizer(wxHORIZONTAL);
 	StyleButtonsSizer->Add(all,1,0,0);
-	StyleButtonsSizer->Add(none,1,0,0);
+	StyleButtonsSizer->Add(none,1,wxLEFT,theme::ButtonGap(&d));
 
 	// Left sizer
 	LeftSizer->Add(StyleList, wxSizerFlags(1).Border(wxBOTTOM));

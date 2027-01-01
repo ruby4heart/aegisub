@@ -46,6 +46,7 @@ namespace agi {
 class AssDialogue;
 class GridColumn;
 class WidthHelper;
+namespace flat { class ScrollBar; }
 
 class BaseGrid final : public wxWindow {
 	std::vector<agi::signal::Connection> connections;
@@ -53,7 +54,10 @@ class BaseGrid final : public wxWindow {
 	bool holding = false;   ///< Is a drag selection in process?
 	int scrollWheelProgress  = 0;	///< How close we are to reaching a full mouse wheel step
 	wxFont font;            ///< Current grid font
-	wxScrollBar *scrollBar; ///< The grid's scrollbar
+	/// The grid's scrollbar. Only one of them exists, depending on the theme.
+	wxScrollBar *scrollBar = nullptr;
+	flat::ScrollBar *slimBar = nullptr;
+	wxWindow *ScrollWindow() const;
 	bool byFrame = false;   ///< Should times be displayed as frame numbers
 
 	/// Row from which the selection shrinks/grows from when selecting via the
@@ -116,6 +120,7 @@ class BaseGrid final : public wxWindow {
 	void OnMouseEvent(wxMouseEvent &event);
 	void OnPaint(wxPaintEvent &event);
 	void OnScroll(wxScrollEvent &event);
+	void ScrollFromBar(int position);
 	void OnShowColMenu(wxCommandEvent &event);
 	void OnSize(wxSizeEvent &event);
 	void OnSubtitlesCommit(int type);

@@ -26,6 +26,7 @@
 #include "options.h"
 #include "search_replace_engine.h"
 #include "selection_controller.h"
+#include "theme.h"
 
 #include <boost/range/algorithm/set_algorithm.hpp>
 
@@ -115,7 +116,7 @@ wxDialog (c->parent, -1, _("Select"), wxDefaultPosition, wxDefaultSize, wxCAPTIO
 
 	wxRadioButton *select_matching_lines = nullptr;
 	{
-		wxStaticBoxSizer *match_sizer = new wxStaticBoxSizer(wxVERTICAL, this, _("Match"));
+		wxStaticBoxSizer *match_sizer = theme::GroupBox(wxVERTICAL, this, _("Match"));
 		wxWindow *match_sizer_box = match_sizer->GetStaticBox();
 		{
 			wxSizerFlags radio_flags = wxSizerFlags().Border(wxLEFT | wxRIGHT);
@@ -141,7 +142,7 @@ wxDialog (c->parent, -1, _("Select"), wxDefaultPosition, wxDefaultSize, wxCAPTIO
 	}
 
 	{
-		wxStaticBoxSizer *comment_sizer = new wxStaticBoxSizer(wxHORIZONTAL, this, _("Match dialogues/comments"));
+		wxStaticBoxSizer *comment_sizer = theme::GroupBox(wxHORIZONTAL, this, _("Match dialogues/comments"));
 		wxWindow *comment_sizer_box = comment_sizer->GetStaticBox();
 		comment_sizer->Add(apply_to_dialogue = new wxCheckBox(comment_sizer_box, -1, _("D&ialogues")), wxSizerFlags().Border());
 		comment_sizer->Add(apply_to_comments = new wxCheckBox(comment_sizer_box, -1, _("Comme&nts")), wxSizerFlags().Border());
