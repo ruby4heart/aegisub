@@ -141,6 +141,41 @@ class Program:
         return alive
 
 
+def starts(folder, out, count):
+    """Start and close the program many times, as some problems only happen now and then"""
+    user = os.path.join(out, 'user-starts')
+    os.makedirs(user, exist_ok=True)
+    codes = {}
+    for n in range(count):
+        with open(os.path.join(user, 'config.json'), 'w') as f:
+            json.dump({'App': {'Language': 'zh_CN', 'First Start': False, 'Theme Chosen': True, 'Simple': n % 4 != 3}}, f)
+        files = [[], ['speech.wav', 'speech.lrc'], ['speech.txt'], ['demo.ass']][n % 4]
+        p = subprocess.Popen([os.path.join(folder, 'aegisub.exe'), *(os.path.join(out, file) for file in files)], cwd=folder, env={**os.environ, 'AEGISUB_USER_DIR': user})
+        handle = None
+        for _ in range(100):
+            time.sleep(.1)
+            handle = next((h for h, title, _ in windows(p.pid) if 'Aegisub' in title), None)
+            if handle or p.poll() is not None:
+                break
+        time.sleep(1)
+        # Close it in the usual way
+        if p.poll() is None and handle:
+            user32.PostMessageW(handle, 0x10, 0, 0)
+            try:
+                p.wait(5)
+            except subprocess.TimeoutExpired:
+                pass
+        code = p.poll()
+        if code is None:
+            # The one with new words asks whether to save them
+            code = 'asks' if n % 4 in (1, 2) else 'hangs'
+            p.kill()
+            p.wait()
+        codes[code] = codes.get(code, 0) + 1
+    print('starts', codes)
+    return not set(codes) - {0, 'asks'}
+
+
 def everything(folder, out, sound, effect):
     """Search for an effect, play it, and make all kinds of videos"""
     words = os.path.join(out, 'speech.lrc')
@@ -249,6 +284,7 @@ def main():
         good = p.save(os.path.join(out, 'result.mp4'), 'made') and good
         good = p.close() and good
         good = everything(folder, out, sound, 'yinghua' if os.path.exists(os.path.join(folder, 'fxlib')) else 'daziji') and good
+        good = starts(folder, out, 100) and good
     sys.exit(0 if good else 1)
 
 

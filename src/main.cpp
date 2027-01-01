@@ -192,6 +192,18 @@ static void ImportOfficialFiles() {
 }
 #endif
 
+#ifdef __MINGW32__
+// GCC keeps thread_local objects in memory which is freed by the destructor of
+// one thread specific key, and destroys the objects with the one of another
+// key. Keys are destroyed in the order they were made in. Without this the
+// memory is always the first one, so that the destructors use memory which may
+// already belong to another thread, and some of the starts end with a crash.
+extern "C" int __cxa_thread_atexit(void (*)(void *), void *, void *);
+__attribute__((constructor(101))) static void DestroyObjectsBeforeTheirMemory() {
+	__cxa_thread_atexit([](void *) { }, nullptr, nullptr);
+}
+#endif
+
 namespace {
 wxDEFINE_EVENT(EVT_CALL_THUNK, ValueEvent<agi::dispatch::Thunk>);
 }
