@@ -115,6 +115,21 @@ class Program:
         print(self.name, name, 'running' if alive else f'ended with {self.process.returncode}', [(t, r) for _, t, r in windows(self.process.pid)][:4])
         ImageGrab.grab().save(os.path.join(self.out, f'{self.name}-{name}.png'))
 
+    def save(self, target, name):
+        """Answer the question for the name of a file and wait until it is there"""
+        self.key(0x11, ord('A'))
+        self.type(target)
+        self.key(0x0D, wait=3)
+        for _ in range(90):
+            if self.process.poll() is not None or os.path.exists(target):
+                break
+            time.sleep(1)
+        time.sleep(2)
+        self.picture(name)
+        size = os.path.exists(target) and os.path.getsize(target)
+        print(os.path.basename(target), size)
+        return bool(size)
+
     def close(self):
         alive = self.process.poll() is None
         self.process.kill()
@@ -124,6 +139,42 @@ class Program:
                 for file in files:
                     shutil.copy(os.path.join(folder, file), os.path.join(self.out, f'{self.name}-{file}'))
         return alive
+
+
+def finished(folder, out, sound):
+    """What is only in the finished package: the library of effects, VSFilterMod, other kinds of videos"""
+    words = os.path.join(out, 'speech.lrc')
+    with open(words, 'w', encoding='utf-8') as f:
+        f.write('[00:00.70]\u5f00\u653e\u65f6\u95f4\n[00:01.90]\u65e9\u4e0a\u4e5d\u70b9\u81f3\u4e0b\u5348\u4e94\u70b9\n[00:05.00]\n')
+    p = Program(folder, out, 'full', {'Theme': 'light'}, [sound, words])
+    p.picture('open')
+    p.key(0x11, ord('F'), wait=1)
+    p.type('yinghua')
+    p.picture('search')
+    p.key(0x0D, wait=10)
+    p.picture('effect')
+    p.click(45, 833, 2)
+    p.picture('playing')
+    p.click(45, 833, 1)
+    p.click(885, 57, 2)
+    p.click(1340, 332, 3)
+    good = p.save(os.path.join(out, 'library.mp4'), 'video')
+    p.key(0x1B, wait=2)
+    p.click(1240, 500, 3)
+    p.picture('transparent-question')
+    p.key(0x0D, wait=3)
+    good = p.save(os.path.join(out, 'transparent.mov'), 'transparent') and good
+    p.key(0x1B, wait=2)
+    p.click(1470, 500, 3)
+    p.picture('clip-question')
+    p.key(0x0D, wait=3)
+    good = p.save(os.path.join(out, 'clip.gif'), 'clip') and good
+    good = p.close() and good
+
+    p = Program(folder, out, 'studio', {'Theme': 'light', 'Simple': False}, [os.path.join(out, 'demo.ass')])
+    p.click(226, 70, 8)
+    p.picture('effects')
+    return p.close() and good
 
 
 def main():
@@ -195,18 +246,10 @@ def main():
         p.click(885, 57, 2)
         p.click(1340, 332, 3)
         p.picture('save')
-        target = os.path.join(out, 'result.mp4')
-        p.key(0x11, ord('A'))
-        p.type(target)
-        p.key(0x0D, wait=5)
-        p.picture('making')
-        for _ in range(60):
-            if p.process.poll() is not None or any('\u89c6\u9891\u505a\u597d\u4e86' in title for _, title, _ in windows(p.process.pid)):
-                break
-            time.sleep(1)
-        p.picture('made')
-        print('video', os.path.exists(target) and os.path.getsize(target))
-        good = p.close() and good and os.path.exists(target)
+        good = p.save(os.path.join(out, 'result.mp4'), 'made') and good
+        good = p.close() and good
+    if os.path.exists(os.path.join(folder, 'fxlib')):
+        good = finished(folder, out, sound) and good
     sys.exit(0 if good else 1)
 
 

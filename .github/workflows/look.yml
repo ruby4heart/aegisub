@@ -63,4 +63,6 @@ jobs:
           path: |
             pictures/*.png
             pictures/*.json
-            pictures/result.mp4
+            pictures/*.mp4
+            pictures/*.mov
+            pictures/*.gif
