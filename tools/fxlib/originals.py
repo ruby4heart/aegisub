@@ -175,11 +175,13 @@ add('双色渐变', 'line', 'text', '渐变,淡入淡出',
     (SYL, 1, r'!retime("line",0,0)!' + P + r'\1vc(&HFFFFFF&,&HFFFFFF&,&HFFB45A&,&HFFB45A&)\fad(250,250)}'), mod=True)
 
 # ------------------------------------------------------------ complete effects
+RECIPES = {}
 def combine(title, tags, *names):
     rows, mod, rnd = [], False, False
     for n in names:
         e = next(e for e in E if e[0] == n)
         rows += [r for r in e[6] if r not in rows]; mod |= e[4]; rnd |= e[5]
+    RECIPES[title] = names
     add(title, 'whole', 'particle', tags, *rows, mod=mod, rnd=rnd)
 combine('整套 · 清新', '移动,模糊,淡入淡出', '轻落', '亮起回落', '光圈扩散', '上升飘散')
 combine('整套 · 星夜', '移动,缩放,发光', '烟雾凝聚', '星点汇聚', '辉光脉冲', '十字星闪', '溶解', '灰烬')
@@ -187,6 +189,77 @@ combine('整套 · 热血', '缩放,抖动', '弹出', '重击', '星火迸发',
 combine('整套 · 恋歌', '移动,旋转,淡入淡出', '翻牌', '轻跳', '爱心升起', '樱瓣旋落', '上升飘散')
 combine('整套 · 冬日', '移动,模糊,淡入淡出', '光尘飘入', '轻落', '描边呼吸', '飘雪', '溶解')
 combine('整套 · 电子', '频闪,移动,缩放', '霓虹点亮', '扫光填色', '像素弹开', '切片滑散')
+
+# ------------------------------------------------------------ more pieces
+# They are here because every effect keeps its number forever, files refer to it
+add('淡入', 'in', 'text', '淡入淡出', (SYL, 0, '!retime("start2syl",-250,0)!' + P + r'\fad(250,0)}'))
+add('左侧滑入', 'in', 'text', '移动,淡入淡出',
+    (SYL, 0, IN + r'{\an5\move(!$center-u(90)!,$middle,$center,$middle,0,360)\fad(220,0)\blur3\t(200,360,\blur0)}'))
+add('高处落下', 'in', 'text', '移动,缩放,淡入淡出',
+    (SYL, 0, IN + r'{\an5\move($center,!$middle-u(85)!,$center,$middle,0,270)\fad(120,0)\fscy125\t(260,330,\fscx114\fscy82)\t(330,420,\fscx100\fscy100)}'))
+add('放大落定', 'in', 'text', '缩放,模糊,淡入淡出',
+    (SYL, 0, IN + P + r'\fad(200,0)\fscx260\fscy260\blur6\t(0,300,.5,\fscx94\fscy94\blur0)\t(300,400,\fscx100\fscy100)}'))
+add('旋转登场', 'in', 'text', '旋转,缩放,淡入淡出',
+    (SYL, 0, IN + P + r'\fad(160,0)\fscx40\fscy40\frz200\t(0,420,.5,\fscx100\fscy100\frz0)}'))
+add('波浪涌入', 'in', 'text', '移动,淡入淡出',
+    (SYL, 0, IN + r'{\an5\move($center,!$middle+($si%2==0 and -1 or 1)*u(42)!,$center,$middle,0,420)\fad(260,0)}'))
+add('唱到变大', 'sing', 'text', '缩放,变色', (SYL, 1, SING + P + r'\1c&H5AD2FF&\fscx100\fscy100\t(0,!math.min(160,$dur*.4)!,.6,\fscx138\fscy138)'
+    r'\t(!$dur*.5!,$dur,\fscx100\fscy100\1c!line.styleref.color1!)}'))
+add('左右摇摆', 'sing', 'text', '旋转',
+    (SYL, 1, SING + P + r'\t(0,!$dur*.2!,\frz12)\t(!$dur*.2!,!$dur*.5!,\frz-10)\t(!$dur*.5!,!$dur*.75!,\frz5)\t(!$dur*.75!,$dur,\frz0)}'))
+add('彩虹闪过', 'sing', 'text', '变色',
+    (SYL, 1, SING + P + r'\t(0,!$dur*.2!,\1c&H6A6AFF&)\t(!$dur*.2!,!$dur*.4!,\1c&H4AD8FF&)\t(!$dur*.4!,!$dur*.6!,\1c&H7BE08A&)\t(!$dur*.6!,!$dur*.8!,\1c&HFFB060&)\t(!$dur*.8!,$dur,\1c!line.styleref.color1!)}'))
+add('心跳', 'sing', 'text', '缩放',
+    (SYL, 1, SING + P + r'\t(0,!$dur*.15!,\fscx122\fscy122)\t(!$dur*.15!,!$dur*.35!,\fscx100\fscy100)\t(!$dur*.35!,!$dur*.5!,\fscx114\fscy114)\t(!$dur*.5!,!$dur*.8!,\fscx100\fscy100)}'))
+add('光斑掠过', 'sing', 'text', '裁剪,发光',
+    (SYL, 1, SING + P + '}'),
+    (SYL, 2, SING + P + r'\1c&HFFFFFF&\3c&HFFFFFF&\bord!u(1.5)!\shad0\blur3\clip(!$left-u(22)!,0,!$left-u(6)!,20000)\t(0,$dur,\clip(!$right+u(6)!,0,!$right+u(22)!,20000))}'))
+add('淡出', 'out', 'text', '淡入淡出', (SYL, 0, '!retime("syl2end",0,250)!' + P + r'\fad(0,250)}'))
+add('右侧滑走', 'out', 'text', '移动,淡入淡出',
+    (SYL, 0, out(r'\fad(0,300)\t(T0,T1,\blur4)', r'\move($center,$middle,!$center+u(90)!,$middle,' + T0 + ',' + T1 + ')')))
+add('放大散开', 'out', 'text', '缩放,模糊,淡入淡出',
+    (SYL, 0, out(r'\fad(0,360)\t(T0,T1,.7,\fscx210\fscy210\blur8)')))
+add('旋转离开', 'out', 'text', '旋转,缩放,淡入淡出',
+    (SYL, 0, out(r'\fad(0,260)\t(T0,T1,1.4,\frz-180\fscx30\fscy30)')))
+add('跳一下再落', 'out', 'text', '移动,淡入淡出',
+    (SYL, 0, out(r'\org(!$center-10000!,$middle)\fad(0,200)\t(T0,!$ldur-$end+($si-1)*35+150!,.6,\frz!u(20)*.00573!)\t(!$ldur-$end+($si-1)*35+150!,T1,1.6,\frz!-u(60)*.00573!)')))
+add('整行光晕', 'line', 'text', '发光,模糊,淡入淡出',
+    U, ('template pre-line', 0, '!retime("line",-200,200)!' + r'{\an5\pos($lcenter,$lmiddle)\1a&HFF&\4a&HFF&\3c&HFFA05A&\3a&H40&\bord!u(6)!\blur12\fad(250,250)}'))
+add('彩虹光晕', 'line', 'text', '发光,变色,模糊',
+    U, ('template pre-line', 0, '!retime("line",-200,200)!' + r'{\an5\pos($lcenter,$lmiddle)\1a&HFF&\4a&HFF&\3c&H7A7AFF&\3a&H40&\bord!u(5)!\blur10\fad(250,250)\t(0,!$ldur*.25!,\3c&H5AD8FF&)\t(!$ldur*.25!,!$ldur*.5!,\3c&H8CE69A&)\t(!$ldur*.5!,!$ldur*.75!,\3c&HFFB45A&)\t(!$ldur*.75!,$ldur,\3c&HE07AFF&)}'))
+add('扫过的光', 'line', 'text', '裁剪,发光',
+    U, ('template pre-line', 5, '!retime("line",0,0)!' + r'{\an5\pos($lcenter,$lmiddle)\1c&HFFFFFF&\3c&HFFFFFF&\3a&H60&\4a&HFF&\bord!u(1)!\blur2\clip(!$lleft-u(70)!,0,!$lleft-u(30)!,20000)\t(!$ldur*.15!,!math.min($ldur*.85,$ldur*.15+1600)!,\clip(!$lright+u(30)!,0,!$lright+u(70)!,20000))}'))
+add('书名框', 'line', 'shape', '移动,淡入淡出',
+    U, ('template pre-line notext', 0, '!retime("line",-250,250)!' + r'{\an7\move(!$lleft+u(10)!,$lmiddle,!$lleft-u(26)!,$lmiddle,0,350)\bord0\shad0\1c&HFFFFFF&\fad(250,250)\fscx!u(100)!\fscy!u(100)!\p1}m 0 -38 l 14 -38 l 14 -33 l 5 -33 l 5 33 l 14 33 l 14 38 l 0 38'),
+    ('template pre-line notext', 0, '!retime("line",-250,250)!' + r'{\an7\move(!$lright-u(10)!,$lmiddle,!$lright+u(26)!,$lmiddle,0,350)\bord0\shad0\1c&HFFFFFF&\fad(250,250)\fscx!u(100)!\fscy!u(100)!\p1}m 0 -38 l -14 -38 l -14 -33 l -5 -33 l -5 33 l -14 33 l -14 38 l 0 38'))
+add('上下双线', 'line', 'shape', '缩放,淡入淡出',
+    U, ('template pre-line notext', 0, '!retime("line",-250,250)!' + r'{\an7\pos($lcenter,!$ltop-u(5)!)\bord0\shad0\1c&HFFE0B4&\fad(200,250)\fscx0\fscy!u(7)!\t(0,400,.5,\fscx!($lwidth+u(40))/30*100!)\p1}' + SQUARE),
+    ('template pre-line notext', 0, '!retime("line",-250,250)!' + r'{\an7\pos($lcenter,!$lbottom+u(5)!)\bord0\shad0\1c&HFFE0B4&\fad(200,250)\fscx0\fscy!u(7)!\t(0,400,.5,\fscx!($lwidth+u(40))/30*100!)\p1}' + SQUARE))
+add('彩色底条', 'line', 'shape', '缩放,淡入淡出',
+    U, ('template pre-line notext', 0, '!retime("line",-250,250)!' + r'{\an7\move(!$lleft-u(20)!,$lmiddle,$lcenter,$lmiddle,0,350)\bord0\shad0\1c&HC8643C&\1a&H50&\blur1\fad(150,250)\fscx0\fscy!$lheight/30*100!\t(0,350,.5,\fscx!($lwidth+u(44))/30*100!)\p1}' + SQUARE))
+add('彩纸飞舞', 'sing', 'particle', '移动,旋转,变色',
+    U, (fx(7), 2, r'!retime("syl",0,0)!!retime("set",line.start_time,line.start_time+math.random(900,1500))!'
+     r'{\an7\move(!$center+u(r(-14,14))!,!$top+u(r(-6,10))!,!$center+u(r(-90,90))!,!$middle+u(r(40,100))!)\bord0\shad0\1c!({"&H5A7AFF&","&H50D2FF&","&H8CE06E&","&HFFB45A&","&HE678DC&"})[math.random(5)]!\fscx!u(r(20,45))!\fscy!u(r(35,60))!\frz!r(0,360)!\fad(60,400)\t(\frx!r(200,700)!\fry!r(200,700)!\frz!r(-200,200)!)\p1}' + SQUARE), rnd=True)
+add('萤火虫', 'line', 'particle', '移动,发光,淡入淡出',
+    U, (line(14), 2, r'!maxloop(math.ceil($ldur/300)+4)!!retime("line",math.random(-300,math.max(0,$ldur-900)),0)!!retime("set",line.start_time,line.start_time+math.random(1400,2200))!!set_x(r(-.03,1.03))!'
+     r'{\an7\move(!$lleft+snow_x*$lwidth!,!$lmiddle+u(r(-50,50))!,!$lleft+snow_x*$lwidth+u(r(-60,60))!,!$lmiddle+u(r(-60,60))!)\bord!u(2)!\3c&H50E6FF&\3a&H60&\shad0\blur4\1c&HC8FFFF&\fscx!u(r(10,22))!\fscy!u(r(10,22))!\fad(450,500)\p1}' + DOT), rnd=True)
+add('小流星', 'sing', 'shape', '移动,发光,淡入淡出',
+    U, ('template syl noblank notext', 2, r'!retime("syl",-60,0)!!retime("set",line.start_time,line.start_time+520)!'
+     r'{\an7\move(!$center+u(120)!,!$middle-u(110)!,!$center-u(40)!,!$middle+u(20)!)\bord0\shad0\blur2\1c&HFFF0C8&\frz-42\fad(80,260)\fscx!u(110)!\fscy!u(110)!\p1}m -4 0 b -4 -4 2 -4 60 0 b 2 4 -4 4 -4 0'))
+add('入场光圈', 'in', 'particle', '缩放,旋转,淡入淡出',
+    U, (fx(6), 1, r'!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!!retime("set",line.start_time+150,line.start_time+650)!'
+     r'{\an7\move($center,$middle,!$center+u(58)*math.cos(j*math.pi/3)!,!$middle+u(58)*math.sin(j*math.pi/3)!)\bord0\shad0\blur.8\1c&HA0E6FF&\fscx!u(45)!\fscy!u(45)!\fad(60,260)\t(\fscx!u(10)!\fscy!u(10)!)\p1}' + DOT))
+add('泡泡破裂', 'out', 'particle', '缩放,淡入淡出',
+    U, (fx(5), 1, END + r'{\an7\pos(!$center+r(-.5,.5)*$width!,!$middle+u(r(-30,26))!)\1a&HFF&\3c&HFFF0DC&\bord!u(1.4)!\shad0\blur.5\fscx!u(r(10,25))!\fscy!u(r(10,25))!\fad(60,300)\t(0,600,.5,\fscx!u(r(60,130))!\fscy!u(r(60,130))!)\p1}' + DOT), rnd=True)
+
+# Nothing is there at all. Without them the plain text is shown wherever no piece is.
+add('唱到才出现', 'in', 'text', '', ('code once', 0, 'hidden = true'))
+add('唱到时藏起来', 'sing', 'text', '', ('code once', 0, 'hidden = true'))
+add('唱完就消失', 'out', 'text', '', ('code once', 0, 'hidden = true'))
+
+add('敲出来', 'sing', 'text', '淡入淡出', (SYL, 0, SING + P + r'\fad(50,0)}'))
+KTV = ('template line', 0, r'!retime("set",$lstart-250,$lend+250)!{\1c&HFF9E3C&!$si>1 and "" or "\\an5\\pos($lcenter,$lmiddle)\\fad(250,250)\\2c"..line.styleref.color1.."\\k25"!\kf$kdur}')
+add('KTV 变色', 'line', 'text', '变色', KTV)
 
 # ------------------------------------------------------------ one click effects of the simple view
 # Every one of them has text for the entrance, for the time while it's sung and for the end
@@ -200,6 +273,7 @@ PARTS = {
 }
 def preset(group, title, tags, *names, rows=()):
     rows, rnd = list(rows), False
+    RECIPES[title] = names
     for n in names:
         if n in PARTS:
             rows += PARTS[n]
@@ -210,9 +284,10 @@ def preset(group, title, tags, *names, rows=()):
 
 preset('常用', '淡入淡出', '淡入淡出', rows=[('template pre-line', 0, WHOLE + LP + r'\fad(250,250)}')])
 # In one row, because rows which belong together by name are mixed up when two styles use them
-preset('常用', 'KTV 变色', '变色', rows=[
-    ('template line', 0, r'!retime("set",$lstart-250,$lend+250)!{\1c&HFF9E3C&!$si>1 and "" or "\\an5\\pos($lcenter,$lmiddle)\\fad(250,250)\\2c"..line.styleref.color1.."\\k25"!\kf$kdur}')])
+preset('常用', 'KTV 变色', '变色', rows=[KTV])
 preset('常用', '打字机', '淡入淡出', rows=[(SYL, 0, '!retime("set",$lstart+$start,$lend+250)!' + P + r'\fad(50,250)}')])
+# Made of other pieces they look the same
+RECIPES.update({'淡入淡出': ('淡入', '淡出'), 'KTV 变色': ('KTV 变色',), '打字机': ('唱到才出现', '敲出来', '淡出')})
 preset('常用', '唱到就变大', '缩放,变色', '淡入', '变大', '淡出')
 preset('常用', '唱到就亮起', '变色', '淡入', '亮起回落', '淡出')
 preset('温柔', '轻轻飘落', '移动,模糊', '轻落', '轻跳', '上升飘散')
@@ -242,7 +317,8 @@ preset('梦幻', '星尘坠落', '移动,缩放', '弹出', '亮起回落', '星
 X = ('code once', 0, 'function set_x(x) snow_x = x return "" end')
 target = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../automation/fxstudio/originals.txt')
 with open(target, 'w', encoding='utf-8', newline='\n') as f:
-    ids = []
+    ids, names = [], {}
+    SAME = {'变大': '唱到变大'}
     for title, phase, kind, tags, mod, rnd, rows, group in E:
         ids.append(('p%d' if group else 'n%d') % (1 + sum(i[0] == ('p' if group else 'n') for i in ids)))
         rows = list(rows)
@@ -253,7 +329,11 @@ with open(target, 'w', encoding='utf-8', newline='\n') as f:
         for n, (effect, layer, text) in enumerate(rows, 1):
             word, _, rest = effect.partition(' ')
             f.write('R\t%d\t%s\t%d\t%s\t%s\n' % (n, word, layer, effect, text))
-        f.write('P\t%s\t%s\t%s\t%s\t%s%s\t\t1\t1\t1\t*\n' % (ids[-1], phase, kind, tags, 'm' * mod, 'r' * rnd))
+        f.write('P\t%s\t%s\t%s\t%s\t%s%s\t\t1\t1\t1\t*' % (ids[-1], phase, kind, tags, 'm' * mod, 'r' * rnd))
+        # The places are written by judge.py
+        if phase == 'whole' and RECIPES[title]: f.write('\t\t' + '+'.join(names[SAME.get(n, n)] for n in RECIPES[title]))
+        f.write('\n')
+        names[title] = ids[-1]
 print(len(E), 'effects')
 if len(sys.argv) > 1:
     pictures.write(target[:-4] + '.bin', sys.argv[1], ids)

@@ -46,7 +46,16 @@ struct FxItem {
 	int index = 1, count = 1; ///< Number among the parts of the template with the same phase and kind
 	int used = 1;             ///< Number of templates which contain it
 	std::string style;        ///< Style the template was made with
+	/// Times in which it shows the text by itself: i(n), s(ing), o(ut), l(ead-in,
+	/// until the line starts), r(est, when the line is over), or - if it only
+	/// adds something to the text. Measured by tools/fxlib.
+	std::string places;
+	/// 2: fits to everything, 1: the text jumps or can't be read for a moment, 0: doesn't work by itself
+	int quality = 1;
+	std::string recipe;       ///< Pieces it can be taken apart into, see FxRecipe
 	std::vector<FxRow> rows;
+
+	bool Shows(char place) const { return places.find(place) != places.npos; }
 };
 
 class FxLibrary {

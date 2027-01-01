@@ -41,7 +41,17 @@
 		"replace": {
 			"cfg_res,config=_G.aegisub.dialog.display(handwritting_conf)": "cfg_res,config=true,{font_size=500,fq=3,thickness=5,border=0,border_color=\"#000000\",text_color=\"#FFFFFF\"}"
 		},
-		"note": "用固定参数代替每次弹出的设置窗口"
+		"note": "用固定参数代替每次弹出的设置窗口",
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			],
+			[
+				"a = {...} if #a == 5",
+				"a = {...} a[5] = a[5] or \"m 0 0 l 1 1 \" if #a == 5"
+			]
+		]
 	},
 	"Avanzado charkleons 文字单向拉伸+频闪": {
 		"add": [
@@ -77,6 +87,10 @@
 			[
 				"shape[3]",
 				"shape[2]"
+			],
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
 			]
 		],
 		"note": "原模板引用了不存在的第 3 个爱心图形"
@@ -84,13 +98,24 @@
 	"彩虹泡泡拱形跳 - Bọt màu (Jump)": {
 		"hide": [
 			14
-		]
+		],
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
 	},
 	"爱心+振动文字 - Trái tim (Nhỏ)": {
 		"sub": [
 			[
 				"shape[3]",
 				"shape[2]"
+			],
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
 			]
 		],
 		"note": "原模板引用了不存在的第 3 个爱心图形"
@@ -107,5 +132,197 @@
 			]
 		],
 		"note": "原来固定在屏幕中间偏上，现在跟随字幕的位置"
+	},
+	"Efek bola permen warna warni 最后一字多动几下 - FX3": {
+		"sub": [
+			[
+				"line.kara[4].",
+				"(line.kara[4] or line.kara[#line.kara])."
+			],
+			[
+				"line.kara[5].",
+				"(line.kara[5] or line.kara[#line.kara])."
+			],
+			[
+				"line.kara[8].",
+				"(line.kara[8] or line.kara[#line.kara])."
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
+	},
+	"七彩飞线轨迹+沿轨迹化作星光1 - newBezier Move(update)": {
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
+	},
+	"七彩飞线轨迹+沿轨迹化作星光2 - newBezier Move(update)": {
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
+	},
+	"FX (Đẹp) PJDancefloor2012 - Copy": {
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
+	},
+	"FX - Rainbow - FX1": {
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
+	},
+	"FX - Rainbow - FX2": {
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
+	},
+	"Jumpin japanese ver[update] - FX1": {
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
+	},
+	"Jumpin japanese ver[update] - FX3": {
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
+	},
+	"beauty and the beast effect (Đẹp) 彩色飞线+十字星光（X状）": {
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
+	},
+	"七彩飞线轨迹+沿轨迹化作星光1 - newBezier_Move(ControlPointGenerator)": {
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
+	},
+	"七彩飞线轨迹+沿轨迹化作星光2 - newBezier_Move(ControlPointGenerator)": {
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
+	},
+	"七彩飞线轨迹+沿轨迹化作星光3 - newBezier Move(update)": {
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
+	},
+	"七彩飞线轨迹+沿轨迹化作星光3 - newBezier_Move(ControlPointGenerator)": {
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
+	},
+	"爱心曲线绘制+按轮廓消失的星光 - (PJDancefloor2012) FX (Đẹp)": {
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
+	},
+	"盘旋的七彩星光 - Jumpin japanese ver[update] - FX4": {
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
+	},
+	"闪耀星河效果 - Jumpin japanese ver[update] - FX2": {
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
+	},
+	"Aegisub Karaoke Effect [27] Version 2 文字底部粒子生成+向两边上方飞散": {
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
+	},
+	"Aegisub Karaoke Effect [27] 文字顶部粒子生成+向左下方飞散": {
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
+	},
+	"Aegisub Karaoke Effect [30] Version 2 闪光缩小旋转+向下落的星光": {
+		"sub": [
+			[
+				"math.random(800-800*t,",
+				"math.random(800-800*(t or 0),"
+			]
+		],
+		"note": "修正了短句和闪光里的算式"
+	},
+	"Aegisub Effect - ParticleWriting": {
+		"sub": [
+			[
+				"a = {...} if #a == 5",
+				"a = {...} a[5] = a[5] or \"m 0 0 l 1 1 \" if #a == 5"
+			],
+			[
+				"cfg_res,config=_G.aegisub.dialog.display(handwritting_conf)",
+				"cfg_res,config=false,{}"
+			]
+		],
+		"note": "用固定参数代替每次弹出的设置窗口"
 	}
 }

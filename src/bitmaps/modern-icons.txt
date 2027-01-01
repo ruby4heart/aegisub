@@ -161,3 +161,5 @@ easy_plus plus
 easy_minus minus
 easy_text typography
 easy_fix wand
+easy_puzzle puzzle
+easy_save bookmark

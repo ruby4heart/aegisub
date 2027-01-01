@@ -113,7 +113,8 @@ aegisub = {
 			t = t + d
 		end
 		if #r == 0 then
-			r[1] = {duration = line.duration or 0, start_time = 0, end_time = line.duration or 0, tag = "", text = line.text,
+			local d = line.end_time - line.start_time
+			r[1] = {duration = d, start_time = 0, end_time = d, tag = "", text = line.text,
 				text_stripped = (line.text:gsub("{.-}", ""))}
 		end
 		return r

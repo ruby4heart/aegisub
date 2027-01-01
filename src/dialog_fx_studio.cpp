@@ -22,10 +22,12 @@
 #include "dialog_manager.h"
 #include "dialogs.h"
 #include "fx_apply.h"
+#include "fx_board.h"
 #include "fx_gallery.h"
 #include "fx_library.h"
 #include "fx_params.h"
 #include "fx_preview.h"
+#include "fx_recipe.h"
 #include "fx_strips.h"
 #include "fx_widgets.h"
 #include "include/aegisub/context.h"
@@ -74,24 +76,13 @@ struct Recipe {
 
 	std::vector<FxRow> Rows() const {
 		std::vector<FxRow> rows;
-		bool in = false, sing = false, out = false, any = false;
+		std::vector<FxItem const *> items;
 		for (auto const& layer : layers) {
 			if (!layer.enabled) continue;
-			any = true;
-			for (auto& row : ApplyFxParams(layer.item.rows, layer.params))
-				// Parts of the same template often share their code
-				if (!row.code || std::none_of(rows.begin(), rows.end(), [&](FxRow const& r) { return r.code && r.effect == row.effect && r.text == row.text; }))
-					rows.push_back(std::move(row));
-			if (layer.item.phase == FxItem::Whole || (layer.item.kind == FxItem::Text && layer.item.phase == FxItem::Line)) in = sing = out = true;
-			if (layer.item.kind != FxItem::Text) continue;
-			in = in || layer.item.phase == FxItem::In;
-			sing = sing || layer.item.phase == FxItem::Sing;
-			out = out || layer.item.phase == FxItem::Out;
+			AddFxRows(rows, ApplyFxParams(layer.item.rows, layer.params));
+			items.push_back(&layer.item);
 		}
-		if (fill && any) {
-			auto more = MakeFillRows(in, sing, out);
-			rows.insert(rows.begin(), more.begin(), more.end());
-		}
+		if (fill && !items.empty()) FillFxRows(rows, items);
 		int n = 0;
 		for (auto& row : rows) row.number = ++n;
 		return rows;
@@ -316,76 +307,6 @@ public:
 // ------------------------------------------------------------------------
 
 /// The effects which are combined, from bottom to top
-class LayerList final : public flat::Control {
-	std::vector<Layer>& layers;
-	int hover_row = -1;
-	int RowHeight() const { return FromDIP(30); }
-	wxSize DoGetBestSize() const override { return wxSize(FromDIP(200), RowHeight() * std::max<int>(1, layers.size())); }
-
-	void Paint(wxDC& dc) override {
-		auto const& p = theme::Get();
-		if (layers.empty()) {
-			dc.SetTextForeground(p.dim);
-			dc.DrawLabel(_("Double-click effects on the left to combine them"), GetClientRect(), wxALIGN_CENTER_VERTICAL);
-			return;
-		}
-		int width = GetClientSize().x, h = RowHeight();
-		for (size_t i = 0; i < layers.size(); ++i) {
-			auto const& layer = layers[i];
-			wxRect rect(0, static_cast<int>(i) * h, width, h - FromDIP(3));
-			bool active = static_cast<int>(i) == current;
-			flat::Round(dc, rect, FromDIP(6), active ? p.accent_soft : static_cast<int>(i) == hover_row && hovered ? p.hover : p.raised, active ? p.accent : p.border);
-			int middle = rect.y + rect.height / 2, text = middle - dc.GetCharHeight() / 2;
-
-			// Eye: filled when the layer is shown
-			int r = FromDIP(5);
-			flat::Round(dc, wxRect(FromDIP(9), middle - r, 2 * r, 2 * r), r, layer.enabled ? p.accent : wxColour(), layer.enabled ? p.accent : p.dim);
-			dc.SetTextForeground(layer.enabled ? p.text : p.dim);
-			auto name = wxControl::Ellipsize(FxItemName(layer.item), dc, wxELLIPSIZE_END, width - FromDIP(60));
-			dc.DrawText(name, FromDIP(28), text);
-			dc.SetPen(wxPen(p.dim, FromDIP(1) + 1));
-			int x = width - FromDIP(17), s = FromDIP(4);
-			dc.DrawLine(x - s, middle - s, x + s + 1, middle + s + 1);
-			dc.DrawLine(x - s, middle + s, x + s + 1, middle - s - 1);
-		}
-	}
-
-	void Click(wxPoint pos) override {
-		int row = pos.y / RowHeight();
-		if (row < 0 || row >= static_cast<int>(layers.size())) return;
-		if (pos.x > GetClientSize().x - FromDIP(32)) {
-			layers.erase(layers.begin() + row);
-			if (current >= static_cast<int>(layers.size())) current = static_cast<int>(layers.size()) - 1;
-			on_change(true);
-		}
-		else if (pos.x < FromDIP(26)) {
-			layers[row].enabled = !layers[row].enabled;
-			on_change(true);
-		}
-		else {
-			current = row;
-			on_change(false);
-		}
-	}
-
-public:
-	int current = -1;
-	std::function<void(bool effect)> on_change;
-
-	LayerList(wxWindow *parent, std::vector<Layer>& layers) : Control(parent), layers(layers) {
-		Bind(wxEVT_MOTION, [this](wxMouseEvent& evt) {
-			int row = evt.GetY() / RowHeight();
-			if (row != hover_row) { hover_row = row; Refresh(); }
-		});
-		SetToolTip(_("Dot: show or hide, cross: remove"));
-		Update();
-	}
-	void Update() {
-		SetMinSize(DoGetBestSize());
-		Refresh();
-	}
-};
-
 // ------------------------------------------------------------------------
 
 class FxStudioDialog final : public wxDialog {
@@ -409,8 +330,10 @@ class FxStudioDialog final : public wxDialog {
 
 	flat::Film *film;
 	wxStaticText *preview_title, *status;
-	flat::Button *play, *add, *fill, *zoom, *reroll, *variants, *apply, *save;
-	LayerList *list;
+	flat::Button *play, *add, *fill, *zoom, *reroll, *variants, *apply, *save, *apart;
+	FxBoard *board;
+	FxPlace place = FxPlace::In;
+	int current = -1;               ///< Chosen layer
 	wxScrolledWindow *params;
 	wxStaticText *seed_label;
 
@@ -425,11 +348,12 @@ class FxStudioDialog final : public wxDialog {
 		std::vector<FxItem const *> items;
 		int origin = origins->GetSelection(), phase = phases->GetSelection(), kind = kinds->GetSelection();
 		wxString words = search->GetValue().Lower();
-		static constexpr FxItem::Phase phase_order[] = {FxItem::Whole, FxItem::In, FxItem::Sing, FxItem::Out, FxItem::Line};
 		for (auto const& item : FxLibrary::Get().Items()) {
 			if (origin == 1 && item->origin != FxItem::Original) continue;
 			if (origin == 2 && item->origin != FxItem::Mine) continue;
-			if (phase > 0 && item->phase != phase_order[phase - 1]) continue;
+			bool whole = item->phase == FxItem::Whole;
+			if (phase == 1 && !whole) continue;
+			if (phase > 1 && (whole || static_cast<int>(GetFxPlace(*item)) != phase - 2)) continue;
 			if (kind > 0 && item->kind != kind - 1) continue;
 			if (similar->IsActive() && !item->like.empty()) continue;
 			bool ok = true;
@@ -472,7 +396,7 @@ class FxStudioDialog final : public wxDialog {
 		worker.Clear();
 		auto r = Previewed();
 		auto rows = r.Rows();
-		preview_title->SetLabel(trying ? _("Trying: ") + FxItemName(*trying) : recipe.layers.empty() ? _("Preview") : _("Combination"));
+		preview_title->SetLabel(trying ? _("Trying: ") + FxItemName(*trying) : _("Preview"));
 		add->Enable(trying != nullptr);
 		variants->Enable(!rows.empty());
 		save->Enable(!recipe.layers.empty());
@@ -533,21 +457,95 @@ class FxStudioDialog final : public wxDialog {
 	}
 
 	void Add(FxItem const& item) {
-		// Only one complete template or one text effect per phase makes sense
 		auto& layers = recipe.layers;
-		layers.erase(std::remove_if(layers.begin(), layers.end(), [&](Layer const& l) {
-			if (l.item.id == item.id) return true;
-			if (item.phase == FxItem::Whole || l.item.phase == FxItem::Whole) return item.phase == l.item.phase;
-			return item.kind == FxItem::Text && l.item.kind == FxItem::Text && item.phase == l.item.phase;
-		}), layers.end());
-		layers.push_back({item, true, FindFxParams(item.rows)});
-		list->current = static_cast<int>(layers.size()) - 1;
+		auto added = item; // May be one of those which are removed
+		std::erase_if(layers, [&](Layer const& l) { return l.item.id == added.id || FxCollide(added, l.item); });
+		layers.push_back({added, true, FindFxParams(added.rows)});
+		current = static_cast<int>(layers.size()) - 1;
+		place = GetFxPlace(added);
 		trying = nullptr;
 		LayersChanged(true);
 	}
 
+	/// Use the pieces of a complete effect instead of it
+	void TakeApart(FxItem const& item) {
+		auto pieces = FxRecipe::Read(item.recipe).pieces;
+		std::vector<Layer> parts;
+		for (auto const& piece : pieces) {
+			auto part = piece.Item();
+			if (!part) continue;
+			Layer layer{*part, true, {}};
+			layer.item.rows = piece.Rows();
+			layer.params = FindFxParams(layer.item.rows);
+			parts.push_back(std::move(layer));
+		}
+		if (parts.empty()) return;
+		auto& layers = recipe.layers;
+		auto id = item.id;
+		std::erase_if(layers, [&](Layer const& l) {
+			return l.item.id == id || std::any_of(parts.begin(), parts.end(), [&](Layer const& part) { return part.item.id == l.item.id || FxCollide(part.item, l.item); });
+		});
+		current = static_cast<int>(layers.size());
+		place = GetFxPlace(parts.front().item);
+		layers.insert(layers.end(), parts.begin(), parts.end());
+		trying = nullptr;
+		LayersChanged(true);
+	}
+
+	void ShowBoard() {
+		std::vector<FxBoard::Piece> pieces;
+		bool taken[4] = {};
+		for (size_t i = 0; i < recipe.layers.size(); ++i) {
+			auto const& layer = recipe.layers[i];
+			FxBoard::Piece shown;
+			shown.id = static_cast<int>(i);
+			shown.place = GetFxPlace(layer.item);
+			shown.length = std::max(1, GetFxLength(layer.item));
+			shown.name = FxItemTitle(layer.item);
+			shown.enabled = layer.enabled;
+			shown.trouble = layer.item.phase != FxItem::Whole && layer.item.quality < 2;
+			board->Fit(shown, taken);
+			pieces.push_back(std::move(shown));
+		}
+		board->Set(std::move(pieces), place, current);
+		apart->Enable(current >= 0 && current < static_cast<int>(recipe.layers.size()) && IsDivisible(recipe.layers[current].item));
+	}
+
+	static bool IsDivisible(FxItem const& item) { return item.phase == FxItem::Whole && !item.recipe.empty(); }
+
+	void ChoosePlace(FxPlace chosen, int id) {
+		place = chosen;
+		current = id;
+		if (id < 0) {
+			phases->SetSelection(static_cast<int>(place) + 2);
+			Filter();
+		}
+		LayersChanged(false);
+	}
+
+	void RemoveLayer(int id) {
+		if (id < 0 || id >= static_cast<int>(recipe.layers.size())) return;
+		place = GetFxPlace(recipe.layers[id].item);
+		recipe.layers.erase(recipe.layers.begin() + id);
+		current = -1;
+		LayersChanged(true);
+	}
+
+	void LayerMenu(int id, wxPoint pos) {
+		auto& layer = recipe.layers[id];
+		wxMenu menu;
+		menu.Append(1, layer.enabled ? _("Switch off") : _("Switch on"));
+		if (IsDivisible(layer.item)) menu.Append(2, _("Take apart"));
+		menu.Append(3, _("Remove"));
+		switch (board->GetPopupMenuSelectionFromUser(menu, pos)) {
+			case 1: layer.enabled = !layer.enabled; LayersChanged(true); break;
+			case 2: TakeApart(FxItem(layer.item)); break;
+			case 3: RemoveLayer(id); break;
+		}
+	}
+
 	void LayersChanged(bool effect) {
-		list->Update();
+		ShowBoard();
 		ShowParams();
 		Layout();
 		if (effect || trying) {
@@ -560,8 +558,8 @@ class FxStudioDialog final : public wxDialog {
 		params->Freeze();
 		params->DestroyChildren();
 		auto sizer = new wxBoxSizer(wxVERTICAL);
-		if (list->current >= 0 && list->current < static_cast<int>(recipe.layers.size())) {
-			size_t n = list->current;
+		if (current >= 0 && current < static_cast<int>(recipe.layers.size())) {
+			size_t n = current;
 			auto& layer = recipe.layers[n];
 			auto colours = new wxFlexGridSizer(2, FromDIP(2), FromDIP(8));
 			colours->AddGrowableCol(0, 1);
@@ -586,10 +584,12 @@ class FxStudioDialog final : public wxDialog {
 			}
 			sizer->Insert(0, colours, wxSizerFlags().Expand().Border(wxBOTTOM, FromDIP(6)));
 			if (layer.params.empty()) sizer->Add(Label(params, _("This effect has nothing to adjust")));
+			if (layer.item.phase != FxItem::Whole && layer.item.quality < 2)
+				sizer->Add(Label(params, _("This piece doesn't fit smoothly to the others")));
 			if (!layer.item.note.empty()) sizer->Add(Label(params, wxString::Format(_("Note: %s"), to_wx(layer.item.note))));
 		}
 		else
-			sizer->Add(Label(params, _("Add an effect to adjust its colours, times and amounts")));
+			sizer->Add(Label(params, _("Double-click effects on the left to put them together")));
 		params->SetSizer(sizer);
 		params->FitInside();
 		params->Layout();
@@ -620,8 +620,23 @@ class FxStudioDialog final : public wxDialog {
 		wxTextEntryDialog dialog(this, _("Name of your effect:"), _("Save effect"), FxItemName(recipe.layers.front().item));
 		if (dialog.ShowModal() != wxID_OK || dialog.GetValue().Strip().empty()) return;
 		FxItem item = recipe.layers.front().item;
+		// It can be taken apart again if nothing was adjusted
+		FxRecipe pieces;
+		bool plain = recipe.fill;
+		for (auto const& layer : recipe.layers) {
+			auto known = FxLibrary::Get().Find(layer.item.id);
+			auto rows = ApplyFxParams(layer.item.rows, layer.params);
+			plain = plain && layer.enabled && known && known->origin != FxItem::Mine && known->phase != FxItem::Whole &&
+				std::equal(rows.begin(), rows.end(), known->rows.begin(), known->rows.end(), [](FxRow const& a, FxRow const& b) { return a.effect == b.effect && a.text == b.text; });
+			FxPiece piece;
+			piece.id = layer.item.id;
+			pieces.pieces.push_back(std::move(piece));
+		}
+		item.recipe = "";
 		if (recipe.layers.size() > 1) {
+			if (plain) item.recipe = pieces.Write();
 			item.phase = FxItem::Whole;
+			item.places = "iso";
 			for (auto const& layer : recipe.layers) {
 				item.kind = std::max(item.kind, layer.item.kind);
 				item.mod = item.mod || layer.item.mod;
@@ -656,10 +671,12 @@ class FxStudioDialog final : public wxDialog {
 	void Menu(FxItem const& item, wxPoint pos) {
 		wxMenu menu;
 		menu.Append(1, _("Add to the combination"));
+		if (IsDivisible(item)) menu.Append(4, _("Add its pieces"));
 		menu.Append(2, _("Copy the template lines"));
 		if (item.origin == FxItem::Mine) menu.Append(3, _("Delete"));
 		switch (gallery->GetPopupMenuSelectionFromUser(menu, pos)) {
 			case 1: Add(item); break;
+			case 4: TakeApart(FxItem(item)); break;
 			case 2: {
 				auto lines = GetFxLines(c);
 				std::string text, style = lines.empty() ? "Default" : lines[0]->Style.get();
@@ -685,10 +702,12 @@ class FxStudioDialog final : public wxDialog {
 		if (std::none_of(rows.begin(), rows.end(), [](FxRow const& r) { return !r.code; })) return;
 		file_item = FxItem{};
 		file_item.id = "file";
+		file_item.phase = FxItem::Whole;
+		file_item.places = "iso";
 		file_item.title = from_wx(_("Templates of this file"));
 		file_item.rows = std::move(rows);
 		recipe.layers.push_back({file_item, true, FindFxParams(file_item.rows)});
-		list->current = 0;
+		current = 0;
 	}
 
 public:
@@ -726,7 +745,7 @@ public:
 		top->Add(similar, wxSizerFlags().Center());
 		top->Add(count, wxSizerFlags().Center().Border(wxLEFT, FromDIP(8)));
 
-		phases = new flat::Chips(this, {_("All"), _("Complete"), _("Entrance"), _("While sung"), _("Disappearing"), _("Whole line")}, false, [this] { Filter(); });
+		phases = new flat::Chips(this, {_("All"), _("Complete"), FxPlaceName(FxPlace::In), FxPlaceName(FxPlace::Sing), FxPlaceName(FxPlace::Out), FxPlaceName(FxPlace::Line), FxPlaceName(FxPlace::Extra)}, false, [this] { Filter(); });
 		kinds = new flat::Chips(this, {_("All"), _("Characters"), _("Shapes"), _("Particles"), _("Images")}, false, [this] { Filter(); });
 		for (auto name : {"模糊", "淡入淡出", "缩放", "移动", "旋转", "变色", "发光", "抖动", "曲线", "渐变", "裁剪", "频闪", "变形"})
 			tag_names.push_back(wxString::FromUTF8(name));
@@ -780,8 +799,14 @@ public:
 		bar->Add(zoom, wxSizerFlags().Center().Border(wxLEFT, FromDIP(4)));
 		bar->Add(status, wxSizerFlags(1).Center().Border(wxLEFT, FromDIP(8)));
 
-		list = new LayerList(this, recipe.layers);
-		list->on_change = [this](bool effect) { LayersChanged(effect); };
+		board = new FxBoard(this, film->GetMinSize().x);
+		board->on_select = [this](FxPlace chosen, int id) { CallAfter([=, this] { ChoosePlace(chosen, id); }); };
+		board->on_remove = [this](int id) { CallAfter([=, this] { RemoveLayer(id); }); };
+		board->on_menu = [this](int id, wxPoint pos) { LayerMenu(id, pos); };
+		apart = new Button(this, _("Take apart"), Button::GHOST, GETBUNDLE(easy_puzzle, 18), _("Replace the complete effect with its pieces, so that you can change them"));
+		apart->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
+			if (current >= 0 && current < static_cast<int>(recipe.layers.size())) TakeApart(FxItem(recipe.layers[current].item));
+		});
 		params = new wxScrolledWindow(this, -1, wxDefaultPosition, wxDefaultSize, wxVSCROLL | wxBORDER_NONE);
 		params->SetScrollRate(0, FromDIP(14));
 		theme::Apply(params);
@@ -807,8 +832,11 @@ public:
 		right->Add(head, wxSizerFlags().Expand());
 		right->Add(film, wxSizerFlags().Border(wxTOP, FromDIP(6)));
 		right->Add(bar, wxSizerFlags().Expand().Border(wxTOP, FromDIP(4)));
-		right->Add(Label(this, _("Combination"), true), wxSizerFlags().Border(wxTOP, FromDIP(8)));
-		right->Add(list, wxSizerFlags().Expand().Border(wxTOP, FromDIP(6)));
+		auto combination = new wxBoxSizer(wxHORIZONTAL);
+		combination->Add(Label(this, _("Puzzle"), true), wxSizerFlags(1).Center());
+		combination->Add(apart, wxSizerFlags().Center());
+		right->Add(combination, wxSizerFlags().Expand().Border(wxTOP, FromDIP(4)));
+		right->Add(board, wxSizerFlags().Expand().Border(wxTOP, FromDIP(4)));
 		right->Add(Label(this, _("Settings of the selected effect"), true), wxSizerFlags().Border(wxTOP, FromDIP(10)));
 		auto params_bar = new flat::ScrollBar(this);
 		params_bar->Follow(params);
@@ -836,7 +864,7 @@ public:
 		connections.push_back(c->selectionController->AddActiveLineListener([this](AssDialogue *) { Changed(); }));
 
 		LoadFileRows();
-		list->Update();
+		ShowBoard();
 		recipe.seed = RandomSeed();
 		SetSeed(recipe.seed);
 		ShowParams();
@@ -860,8 +888,8 @@ public:
 		if (dialog.ShowModal() == wxID_OK) {
 			recipe = dialog.GetResult();
 			trying = nullptr;
-			list->current = 0;
-			list->Update();
+			current = 0;
+			ShowBoard();
 			ShowParams();
 			Layout();
 			SetSeed(recipe.seed);

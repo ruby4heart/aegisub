@@ -213,6 +213,10 @@ void SimpleTour::MakeSteps() {
 	page = 2;
 	add({"gallery", _("Click on any effect"), _("It's used for all sentences and played right away. Try a few of them. Move the mouse over a picture to see it move."),
 		"", [&] { return model.HasEffects(); }, {}, {}, ""});
+	add({"tabs", _("Every effect is a puzzle"), _("Click on \"Build your own\" up here. The effect you have just chosen is taken apart into its pieces there."),
+		"", [this] { return view.Find("board") != nullptr; }, {}, [this] { view.Find("tab puzzle"); Go(current + 1); }, _("Show me")});
+	add({"board", _("Make your own effect"), _("Click on a place of the board, then on one of the pieces below. Whatever you put together fits. \"Surprise me\" puts one together for you, and \"Keep it\" saves it for other songs."),
+		_("Go on"), [&] { return model.Sentences().size() > 0 && model.GetEffect(0).id.starts_with("="); }, {}, {}, ""});
 	add({"tabs", _("Looks good, doesn't it?"), _("Under \"Font and colours\" you find ready-made looks, all your fonts, the size and the position. Try it if you like."),
 		_("Go on"), {}, {}, {}, ""});
 	add({"next", _("Nearly there"), _("The last step makes a video out of it."), "", [this] { return view.Step() == 3; }, {}, {}, ""});

@@ -202,11 +202,13 @@ SimplePage::SimplePage(wxWindow *parent, SimpleView& view)
 	SetSizer(rows);
 }
 
-void SimplePage::AddHead(wxString const& title, wxString const& text) {
+flat::Text *SimplePage::AddHead(wxString const& title, wxString const& text) {
 	int pad = FromDIP(18);
 	rows->Add(new flat::Text(this, title, flat::Text::TITLE), wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT | wxTOP, pad));
 	rows->AddSpacer(FromDIP(4));
-	rows->Add(new flat::Text(this, text, flat::Text::DIM), wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, pad));
+	auto explanation = new flat::Text(this, text, flat::Text::DIM);
+	rows->Add(explanation, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, pad));
+	return explanation;
 }
 
 void SimplePage::AddFoot(wxString const& label) {

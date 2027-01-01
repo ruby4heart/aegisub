@@ -378,6 +378,11 @@ bool AegisubApp::OnInit() {
 			fx_strip::BuildLibrary(from_wx(strips));
 			return false;
 		}
+		// Used to find out which pieces fit together
+		if (wxGetEnv("AEGISUB_FX_CHECK", &strips)) {
+			CheckFxPieces(from_wx(strips));
+			return false;
+		}
 
 		StartupLog("Load theme");
 		theme::Init();

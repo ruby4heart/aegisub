@@ -81,6 +81,8 @@ def rename_effect(effect, names):
 
 # Parts whose functions are called in a way which split.lua doesn't see
 NEED_ALL_CODE = {(18, 19), (18, 20)}
+# Only one more row, which fills a table
+NEED_CODE = {(108, 13): {2}}
 
 PHASE = {'start2syl': 'in', 'starl2syl': 'in', 'presyl': 'in', 'preline': 'in', 'syl': 'sing', 'sylpct': 'sing',
          'syl2end': 'out', 'postsyl': 'out', 'postline': 'out', 'line': 'line', None: 'line'}
@@ -115,6 +117,32 @@ def plain(text):
     text = re.sub(r'm (?:-?[\d.]+ -?[\d.]+ ?|[mlbsc] ?)+', 'm # ', text)
     text = re.sub(r'&H[0-9A-Fa-f]*&?', 'C', text)
     return re.sub(r'-?\d+\.?\d*', '#', text)
+
+
+DEFINES = re.compile(r'\bfunction\s+([A-Za-z_]\w*)\s*\(|\b([A-Za-z_]\w*)\s*=\s*\{')
+
+
+def complete(rows, used):
+    """Add code which a function only needs for some lines
+
+    The rows a piece needs were found by running it, so the ones for other
+    branches of a function can be missing.
+    """
+    where = {}
+    for i, r in enumerate(rows, 1):
+        if r['kind'] == 'code' and 'once' in r['effect'].split():
+            for m in DEFINES.finditer(r['text']):
+                where.setdefault(m[1] or m[2], []).append(i)
+    used, todo = set(used), list(used)
+    while todo:
+        text = rows[todo.pop() - 1]
+        if text['kind'] != 'code' or 'function' not in text['text']:
+            continue
+        for word in sorted(set(re.findall(r'[A-Za-z_]\w*', text['text']))):
+            if word in where and not used & set(where[word]):
+                used.add(where[word][0])
+                todo.append(where[word][0])
+    return used
 
 
 def main(split, names_file, fixes_file, out_file):
@@ -177,6 +205,7 @@ def main(split, names_file, fixes_file, out_file):
             phase, kind, unit = g['what']
             if (num, g['rows'][0]) in NEED_ALL_CODE:
                 g['uses'] |= {i for i, r in enumerate(rows, 1) if r['kind'] == 'code'}
+            g['uses'] = complete(rows, g['uses'] | NEED_CODE.get((num, g['rows'][0]), set()))
             used = sorted(set(g['rows']) | g['uses'])
             text = ' '.join(rows[u - 1]['text'] for u in g['rows'])
             alltext = ' '.join(rows[u - 1]['text'] for u in used)

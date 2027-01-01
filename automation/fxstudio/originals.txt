@@ -1,189 +1,189 @@
 T	轻落	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\move($center,!$middle-u(26)!,$center,$middle,0,420)\blur8\fad(260,0)\t(0,420,.6,\blur0)}
-P	n1	in	text	移动,模糊,淡入淡出			1	1	1	*
+P	n1	in	text	移动,模糊,淡入淡出			1	1	1	*	i2
 T	弹出	原创		
 R	1	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(80,0)\fscx20\fscy20\t(0,190,\fscx122\fscy122)\t(190,310,\fscx93\fscy93)\t(310,420,\fscx100\fscy100)}
-P	n2	in	text	缩放,淡入淡出			1	1	1	*
+P	n2	in	text	缩放,淡入淡出			1	1	1	*	i2
 T	翻牌	原创		
 R	1	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(120,0)\fry-100\t(0,430,.5,\fry0)}
-P	n3	in	text	旋转,淡入淡出			1	1	1	*
+P	n3	in	text	旋转,淡入淡出			1	1	1	*	i2
 T	烟雾凝聚	原创		
 R	1	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(300,0)\blur18\fscx150\fscy150\t(0,430,.5,\blur0\fscx100\fscy100)}
-P	n4	in	text	模糊,缩放,淡入淡出			1	1	1	*
+P	n4	in	text	模糊,缩放,淡入淡出			1	1	1	*	i2
 T	四面归位	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\move(!$center+u(r(-130,130))!,!$middle+u(r(-90,90))!,$center,$middle,0,430)\fad(150,0)\frz!r(-120,120)!\t(0,430,.6,\frz0)}
-P	n5	in	text	移动,旋转,淡入淡出	r		1	1	1	*
+P	n5	in	text	移动,旋转,淡入淡出	r		1	1	1	*	i2
 T	上下拼合	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank loop 2	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\move(!$center+(j==1 and -1 or 1)*u(40)!,$middle,$center,$middle,0,400)\fad(200,0)\clip(0,!j==1 and 0 or $middle!,20000,!j==1 and $middle or 20000!)}
-P	n6	in	text	裁剪,移动			1	1	1	*
+P	n6	in	text	裁剪,移动			1	1	1	*	i2
 T	霓虹点亮	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\alpha&HFF&\t(!r(20,60)!,!r(61,80)!,\alpha&H30&)\t(!r(100,130)!,!r(131,150)!,\alpha&HD0&)\t(!r(190,230)!,!r(231,250)!,\alpha&H20&)\t(!r(270,290)!,!r(291,300)!,\alpha&HA0&)\t(360,380,\alpha&H00&)}
 R	3	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\1a&HFF&\4a&HFF&\3c&HFFC060&\bord6\blur10\3a&HFF&\t(360,380,\3a&H40&)\t(380,$dur,\3a&HFF&)}
-P	n7	in	text	频闪,发光	r		1	1	1	*
+P	n7	in	text	频闪,发光	r		1	1	1	*	i2
 T	卷帘升起	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\move($center,!$middle+$height!,$center,$middle,0,430)\clip(0,!$top-u(12)!,20000,!$bottom+u(6)!)}
-P	n8	in	text	裁剪,移动			1	1	1	*
+P	n8	in	text	裁剪,移动			1	1	1	*	i2
 T	拉伸入场	原创		
 R	1	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(150,0)\fscx320\fscy30\blur6\t(0,300,.5,\fscx92\fscy108\blur0)\t(300,430,\fscx100\fscy100)}
-P	n9	in	text	缩放,模糊,淡入淡出			1	1	1	*
+P	n9	in	text	缩放,模糊,淡入淡出			1	1	1	*	i2
 T	星点汇聚	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	1	template syl noblank notext loop 8	!retime("start2syl",-450+math.min(($si-1)*40,$start)+math.random(0,120),0)!!retime("set",line.start_time,line.start_time+450)!{\an7\move(!$center+u(r(-80,80))!,!$middle+u(r(-80,80))!,!$center+u(r(-14,14))!,!$middle+u(r(-14,14))!)\bord0\shad0\blur1\1c&HFFFFFF&\fscx!u(r(35,75))!\fscy!u(r(35,75))!\fad(120,160)\t(\fscx0\fscy0\frz90)\p1}m 0 -40 b 3 -7 7 -3 40 0 b 7 3 3 7 0 40 b -3 7 -7 3 -40 0 b -7 -3 -3 -7 0 -40
-P	n10	in	particle	移动,缩放,淡入淡出	r		1	1	1	*
+P	n10	in	particle	移动,缩放,淡入淡出	r		1	1	1	*	-2
 T	光环收拢	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	1	template syl noblank notext	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!!retime("set",line.start_time,line.start_time+450)!{\an7\pos($center,$middle)\1a&HFF&\3c&HFFD28A&\bord!u(2)!\shad0\blur2\fad(150,120)\fscx!u(420)!\fscy!u(420)!\t(0,450,.6,\fscx!u(60)!\fscy!u(60)!)\p1}m -20 0 b -20 -11 -11 -20 0 -20 b 11 -20 20 -11 20 0 b 20 11 11 20 0 20 b -11 20 -20 11 -20 0
-P	n11	in	shape	缩放,模糊,淡入淡出			1	1	1	*
+P	n11	in	shape	缩放,模糊,淡入淡出			1	1	1	*	-2
 T	光尘飘入	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank notext loop 10	!retime("start2syl",-450+math.min(($si-1)*40,$start)+math.random(0,200),0)!!retime("set",line.start_time,line.start_time+math.random(500,900))!{\an7\move(!$center+u(r(-60,20))!,!$middle+u(r(10,60))!,!$center+u(r(-10,50))!,!$middle-u(r(5,55))!)\bord0\shad0\blur!r(1,4)!\1c&H8FE3FF&\fscx!u(r(15,45))!\fscy!u(r(15,45))!\fad(200,300)\p1}m -20 0 b -20 -11 -11 -20 0 -20 b 11 -20 20 -11 20 0 b 20 11 11 20 0 20 b -11 20 -20 11 -20 0
-P	n12	in	particle	移动,模糊,淡入淡出	r		1	1	1	*
+P	n12	in	particle	移动,模糊,淡入淡出	r		1	1	1	*	-2
 T	亮起回落	原创		
 R	1	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!$dur*.3!,\1c&H5AD2FF&\fscx118\fscy118)\t(!$dur*.3!,$dur,\1c!line.styleref.color1!\fscx100\fscy100)}
-P	n13	sing	text	变色,缩放			1	1	1	*
+P	n13	sing	text	变色,缩放			1	1	1	*	s2
 T	轻跳	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\org(!$center-10000!,$middle)\t(0,!$dur*.35!,.6,\frz!u(16)*.00573!)\t(!$dur*.35!,$dur,1.6,\frz0)}
-P	n14	sing	text	移动			1	1	1	*
+P	n14	sing	text	移动			1	1	1	*	s2
 T	扫光填色	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)}
 R	3	template	2	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\1c&H4FC3FF&\clip(!$left-u(6)!,0,!$left-u(6)!,20000)\t(0,!$dur*.9!,\clip(!$left-u(6)!,0,!$right+u(6)!,20000))\fad(0,!math.min(120,$dur*.3)!)}
-P	n15	sing	text	裁剪,变色			1	1	1	*
+P	n15	sing	text	裁剪,变色			1	1	1	*	s2
 T	辉光脉冲	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	2	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)}
 R	3	template	1	template syl noblank	!retime("syl",0,250)!{\an5\pos($center,$middle)\1c&HFFB45A&\3c&HFFB45A&\shad0\bord!u(5)!\blur12\fad(60,300)\t(0,!$dur*.4!,\bord!u(9)!)}
-P	n16	sing	text	发光,模糊			1	1	1	*
+P	n16	sing	text	发光,模糊			1	1	1	*	s2
 T	重击	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\fscx165\fscy165\t(0,90,\fscx96\fscy96)\t(90,160,\fscx100\fscy100)\t(60,95,\frz!r(3,7)!)\t(95,130,\frz!r(-7,-3)!)\t(130,170,\frz!r(1,3)!)\t(170,210,\frz0)}
-P	n17	sing	text	缩放,抖动	r		1	1	1	*
+P	n17	sing	text	缩放,抖动	r		1	1	1	*	s2
 T	残影扩散	原创		
 R	1	template	2	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)}
 R	2	template	1	template syl noblank loop 3	!retime("syl",(j-1)*70,350)!{\an5\pos($center,$middle)\bord0\shad0\1c&HFFD9A0&\1a&H90&\fad(0,300)\t(0,!350+$dur*.5!,.7,\fscx!150+j*18!\fscy!150+j*18!)}
-P	n18	sing	text	缩放,淡入淡出			1	1	1	*
+P	n18	sing	text	缩放,淡入淡出			1	1	1	*	s2
 T	转体	原创		
 R	1	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!math.min($dur,500)!,.7,\fry360)\t(0,!math.min($dur,500)*.5!,\1c&HB57BFF&)\t(!math.min($dur,500)*.5!,!math.min($dur,500)!,\1c!line.styleref.color1!)}
-P	n19	sing	text	旋转,变色			1	1	1	*
+P	n19	sing	text	旋转,变色			1	1	1	*	s2
 T	果冻	原创		
 R	1	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!$dur*.18!,\fscx125\fscy78)\t(!$dur*.18!,!$dur*.4!,\fscx86\fscy118)\t(!$dur*.4!,!$dur*.65!,\fscx107\fscy95)\t(!$dur*.65!,$dur,\fscx100\fscy100)}
-P	n20	sing	text	缩放,变形			1	1	1	*
+P	n20	sing	text	缩放,变形			1	1	1	*	s2
 T	描边呼吸	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!$dur*.4!,\3c&H3C7DFF&\bord!line.styleref.outline+u(3)!\blur3)\t(!$dur*.4!,$dur,\3c!line.styleref.color3!\bord!line.styleref.outline!\blur0)}
-P	n21	sing	text	变色,发光			1	1	1	*
+P	n21	sing	text	变色,发光			1	1	1	*	s2
 T	星火迸发	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	2	template syl noblank notext loop 14	!retime("syl",0,0)!!retime("set",line.start_time,line.start_time+math.random(400,800))!{\an7\move(!$center+u(r(-10,10))!,!$middle+u(r(-10,10))!,!$center+u(r(-85,85))!,!$middle+u(r(-75,60))!)\bord0\shad0\blur1\1c&H7FD8FF&\fscx!u(r(35,85))!\fscy!u(r(35,85))!\frz!r(0,90)!\fad(0,250)\t(.7,\fscx0\fscy0\frz!r(-180,180)!)\p1}m 0 -40 b 3 -7 7 -3 40 0 b 7 3 3 7 0 40 b -3 7 -7 3 -40 0 b -7 -3 -3 -7 0 -40
-P	n22	sing	particle	移动,缩放,淡入淡出	r		1	1	1	*
+P	n22	sing	particle	移动,缩放,淡入淡出	r		1	1	1	*	-2
 T	光圈扩散	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank notext	!retime("syl",0,0)!!retime("set",line.start_time,line.start_time+650)!{\an7\pos($center,$middle)\1a&HFF&\3c&HFFC864&\bord!u(3)!\shad0\blur2\fscx!u(60)!\fscy!u(60)!\fad(40,400)\t(0,650,.5,\fscx!u(380)!\fscy!u(380)!\bord!u(.5)!)\p1}m -20 0 b -20 -11 -11 -20 0 -20 b 11 -20 20 -11 20 0 b 20 11 11 20 0 20 b -11 20 -20 11 -20 0
-P	n23	sing	shape	缩放,模糊,淡入淡出			1	1	1	*
+P	n23	sing	shape	缩放,模糊,淡入淡出			1	1	1	*	-2
 T	爱心升起	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	2	template syl noblank notext loop 4	!retime("syl",math.random(0,200),0)!!retime("set",line.start_time,line.start_time+math.random(800,1300))!{\an7\move(!$center+u(r(-24,24))!,!$middle-u(r(0,20))!,!$center+u(r(-40,40))!,!$middle-u(r(70,110))!)\bord0\shad0\blur.6\1c&HA078FF&\fscx!u(r(18,36))!\fscy!u(r(18,36))!\frz!r(-15,15)!\fad(150,450)\t(\frz!r(-25,25)!)\p1}m 0 32 b -40 0 -40 -32 -20 -32 b -8 -32 0 -24 0 -16 b 0 -24 8 -32 20 -32 b 40 -32 40 0 0 32
-P	n24	sing	particle	移动,旋转,淡入淡出	r		1	1	1	*
+P	n24	sing	particle	移动,旋转,淡入淡出	r		1	1	1	*	-2
 T	音符飘起	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	2	template syl noblank notext loop 2	!retime("syl",math.random(0,150),0)!!retime("set",line.start_time,line.start_time+math.random(800,1200))!{\an7\move(!$center+u(r(-20,20))!,!$middle-u(r(20,30))!,!$center+u(r(-45,45))!,!$middle-u(r(80,115))!)\bord0\shad0\1c&HFFE0B0&\blur.5\fscx!u(r(38,60))!\fscy!u(r(38,60))!\frz!r(-20,20)!\fad(120,500)\t(0,400,\frz!r(-20,20)!)\t(400,900,\frz!r(-20,20)!)\p1}m -6 26 b -26 32 -30 10 -8 10 l -8 -32 l 22 -24 l 22 -10 l -2 -17 l -2 16 b -2 22 -4 25 -6 26
-P	n25	sing	particle	移动,旋转,淡入淡出	r		1	1	1	*
+P	n25	sing	particle	移动,旋转,淡入淡出	r		1	1	1	*	-2
 T	光柱	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank notext	!retime("syl",0,350)!{\an7\pos($center,$middle)\bord0\shad0\blur10\1c&HFFD08A&\1a&H50&\fscx!$width/30*100!\fscy!u(100)!\fad(80,350)\t(0,250,.5,\fscy!u(900)!)\t(!$dur*.5!,!$dur+350!,\fscx20)\p1}m -15 -15 l 15 -15 l 15 15 l -15 15
-P	n26	sing	shape	缩放,模糊,淡入淡出			1	1	1	*
+P	n26	sing	shape	缩放,模糊,淡入淡出			1	1	1	*	-2
 T	樱瓣旋落	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	2	template syl noblank notext loop 5	!retime("syl",math.random(0,200),0)!!retime("set",line.start_time,line.start_time+math.random(1200,2000))!{\an7\move(!$center+u(r(-40,20))!,!$middle-u(r(20,50))!,!$center+u(r(20,110))!,!$middle+u(r(40,90))!)\bord0\shad0\1c&HCBB4FF&\blur.6\fscx!u(r(35,60))!\fscy!u(r(35,60))!\frz!r(0,360)!\fad(200,500)\t(\frz!r(-300,300)!\frx!r(100,400)!\fry!r(100,400)!)\p1}m 0 -30 b 24 -18 20 14 0 30 b -20 14 -24 -18 0 -30
-P	n27	sing	particle	移动,旋转,淡入淡出	r		1	1	1	*
+P	n27	sing	particle	移动,旋转,淡入淡出	r		1	1	1	*	-2
 T	像素弹开	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	2	template syl noblank notext loop 12	!retime("syl",0,0)!!retime("set",line.start_time,line.start_time+math.random(350,650))!{\an7\move(!$center+r(-.5,.5)*$width!,!$middle+u(r(-24,24))!,!$center+u(r(-70,70))!,!$middle+u(r(-70,70))!)\bord0\shad0\1c!({"&HFFC85A&","&H7A5CFF&","&H78E6B4&","&H50B4FF&"})[math.random(4)]!\fscx!u(r(30,75))!\fscy!u(r(30,75))!\t(.8,\fscx0\fscy0\frz!r(-180,180)!)\p1}m -15 -15 l 15 -15 l 15 15 l -15 15
-P	n28	sing	particle	移动,缩放,旋转	r		1	1	1	*
+P	n28	sing	particle	移动,缩放,旋转	r		1	1	1	*	-2
 T	十字星闪	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	2	template syl noblank notext	!retime("syl",0,0)!!retime("set",line.start_time,line.start_time+500)!{\an7\pos(!$right-u(6)!,!$top+u(14)!)\bord0\shad0\blur1.5\1c&HFFFFFF&\fscx0\fscy0\t(0,170,.6,\fscx!u(90)!\fscy!u(90)!\frz25)\t(170,500,\fscx0\fscy0\frz60)\p1}m 0 -40 b 3 -7 7 -3 40 0 b 7 3 3 7 0 40 b -3 7 -7 3 -40 0 b -7 -3 -3 -7 0 -40
-P	n29	sing	shape	缩放,旋转,发光			1	1	1	*
+P	n29	sing	shape	缩放,旋转,发光			1	1	1	*	-2
 T	水波	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank notext loop 3	!retime("syl",(j-1)*130,0)!!retime("set",line.start_time,line.start_time+700)!{\an7\pos($center,!$bottom-u(8)!)\1a&HFF&\3c&HFFE6B4&\bord!u(1.5)!\shad0\blur1\fscx!u(20)!\fscy!u(6)!\fad(60,450)\t(0,700,.6,\fscx!u(300)!\fscy!u(75)!)\p1}m -20 0 b -20 -11 -11 -20 0 -20 b 11 -20 20 -11 20 0 b 20 11 11 20 0 20 b -11 20 -20 11 -20 0
-P	n30	sing	shape	缩放,淡入淡出			1	1	1	*
+P	n30	sing	shape	缩放,淡入淡出			1	1	1	*	-2
 T	上升飘散	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\move($center,$middle,!$center+u(8)!,!$middle-u(32)!,!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!)\fad(0,400)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,\blur10)}
-P	n31	out	text	移动,模糊,淡入淡出			1	1	1	*
+P	n31	out	text	移动,模糊,淡入淡出			1	1	1	*	o2
 T	缩小消失	原创		
 R	1	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.6,\fscx0\fscy0\frz-40)}
-P	n32	out	text	缩放,旋转			1	1	1	*
+P	n32	out	text	缩放,旋转			1	1	1	*	o2
 T	坠落	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\move($center,$middle,!$center+u(r(-15,15))!,!$middle+u(r(60,90))!,!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!)\fad(0,300)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,\frz!r(-45,45)!)}
-P	n33	out	text	移动,旋转,淡入淡出	r		1	1	1	*
+P	n33	out	text	移动,旋转,淡入淡出	r		1	1	1	*	o2
 T	溶解	原创		
 R	1	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,420)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.4,\blur22\fscx115\fscy115)}
-P	n34	out	text	模糊,淡入淡出			1	1	1	*
+P	n34	out	text	模糊,淡入淡出			1	1	1	*	o2
 T	横向拉断	原创		
 R	1	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,260)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.8,\fscx420\fscy6\blur5)}
-P	n35	out	text	缩放,模糊,淡入淡出			1	1	1	*
+P	n35	out	text	缩放,模糊,淡入淡出			1	1	1	*	o2
 T	翻走	原创		
 R	1	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,150)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.6,\frx100)}
-P	n36	out	text	旋转,淡入淡出			1	1	1	*
+P	n36	out	text	旋转,淡入淡出			1	1	1	*	o2
 T	切片滑散	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank loop 4	!retime("syl2end",0,450+($si-1)*35)!{\an5\move($center,$middle,!$center+(j%2==0 and 1 or -1)*u(45)!,$middle,!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!)\fad(0,300)\clip(0,!$top-u(20)+(j-1)*($height+u(40))/4!,20000,!$top-u(20)+j*($height+u(40))/4!)}
-P	n37	out	text	裁剪,移动,淡入淡出			1	1	1	*
+P	n37	out	text	裁剪,移动,淡入淡出			1	1	1	*	o2
 T	灰烬	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	1	template syl noblank notext loop 14	!retime("postline",($si-1)*35+math.random(0,150),0)!!retime("set",line.start_time,line.start_time+math.random(700,1300))!{\an7\move(!$center+r(-.5,.5)*$width!,!$middle+u(r(-26,26))!,!$center+u(r(10,100))!,!$middle-u(r(20,90))!)\bord0\shad0\blur!r(.5,2)!\1c&HDCE6F0&\fscx!u(r(10,32))!\fscy!u(r(10,32))!\fad(60,500)\p1}m -20 0 b -20 -11 -11 -20 0 -20 b 11 -20 20 -11 20 0 b 20 11 11 20 0 20 b -11 20 -20 11 -20 0
-P	n38	out	particle	移动,模糊,淡入淡出	r		1	1	1	*
+P	n38	out	particle	移动,模糊,淡入淡出	r		1	1	1	*	-2
 T	星尘坠落	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	1	template syl noblank notext loop 8	!retime("postline",($si-1)*35+math.random(0,150),0)!!retime("set",line.start_time,line.start_time+math.random(700,1300))!{\an7\move(!$center+r(-.5,.5)*$width!,!$middle+u(r(-20,20))!,!$center+u(r(-40,40))!,!$middle+u(r(50,110))!)\bord0\shad0\blur1\1c&H96E1FF&\fscx!u(r(30,65))!\fscy!u(r(30,65))!\fad(60,400)\t(\fscx0\fscy0\frz!r(-180,180)!)\p1}m 0 -40 b 3 -7 7 -3 40 0 b 7 3 3 7 0 40 b -3 7 -7 3 -40 0 b -7 -3 -3 -7 0 -40
-P	n39	out	particle	移动,缩放,旋转	r		1	1	1	*
+P	n39	out	particle	移动,缩放,旋转	r		1	1	1	*	-2
 T	流光底线	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template pre-line notext	!retime("line",-300,300)!{\an7\pos($lcenter,!$lbottom+u(4)!)\bord0\shad0\1c&HFFC878&\blur1\fscx0\fscy!u(6)!\t(0,500,.5,\fscx!$lwidth/30*106!)\t(!$ldur+100!,!$ldur+600!,1.5,\fscx0)\p1}m -15 -15 l 15 -15 l 15 15 l -15 15
 R	3	template	1	template pre-line notext	!retime("line",-300,300)!{\an7\move(!$lleft-u(40)!,!$lbottom+u(4)!,!$lright+u(40)!,!$lbottom+u(4)!,200,!200+math.min($ldur,1800)!)\bord0\shad0\1c&HFFFFFF&\blur6\fscx!u(180)!\fscy!u(16)!\fad(300,300)\p1}m -20 0 b -20 -11 -11 -20 0 -20 b 11 -20 20 -11 20 0 b 20 11 11 20 0 20 b -11 20 -20 11 -20 0
-P	n40	line	shape	裁剪,模糊,移动			1	1	1	*
+P	n40	line	shape	裁剪,模糊,移动			1	1	1	*	-2
 T	柔光底板	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template pre-line notext	!retime("line",-300,300)!{\an7\pos($lcenter,$lmiddle)\bord0\shad0\1c&H201810&\1a&H60&\blur14\fscx!($lwidth+u(90))/30*100!\fscy0\fad(300,300)\t(0,350,.5,\fscy!($lheight+u(10))/30*100!)\p1}m -15 -15 l 15 -15 l 15 15 l -15 15
-P	n41	line	shape	模糊,缩放,淡入淡出			1	1	1	*
+P	n41	line	shape	模糊,缩放,淡入淡出			1	1	1	*	-2
 T	漫天星点	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template pre-line notext loop 28	!maxloop(math.ceil($ldur/120)+6)!!retime("line",math.random(-300,math.max(0,$ldur-600)),0)!!retime("set",line.start_time,line.start_time+math.random(700,1500))!{\an7\pos(!$lleft+r(-.05,1.05)*$lwidth!,!$lmiddle+u(r(-60,60))!)\bord0\shad0\blur.8\1c&HFFF0D2&\fscx0\fscy0\t(0,350,\fscx!u(r(25,80))!\fscy!u(r(25,80))!)\t(350,1100,\fscx0\fscy0\frz60)\p1}m 0 -40 b 3 -7 7 -3 40 0 b 7 3 3 7 0 40 b -3 7 -7 3 -40 0 b -7 -3 -3 -7 0 -40
-P	n42	line	particle	移动,缩放,淡入淡出	r		1	1	1	*
+P	n42	line	particle	移动,缩放,淡入淡出	r		1	1	1	*	-2
 T	飘雪	原创		
 R	1	code	0	code once	function set_x(x) snow_x = x return "" end
 R	2	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	3	template	0	template pre-line notext loop 24	!maxloop(math.ceil($ldur/160)+6)!!retime("line",math.random(-600,math.max(0,$ldur-900)),0)!!retime("set",line.start_time,line.start_time+math.random(1500,2300))!!set_x(r(-.08,1.08))!{\an7\move(!$lleft+snow_x*$lwidth!,!$lmiddle-u(r(70,90))!,!$lleft+snow_x*$lwidth+u(r(-30,50))!,!$lmiddle+u(r(50,80))!)\bord0\shad0\blur.6\1c&HFFFFFF&\1a&H30&\fscx!u(r(16,40))!\fscy!u(r(16,40))!\fad(350,600)\t(\frz!r(-200,200)!)\p1}m -2 -30 l 2 -30 l 2 -4 l 24 -17 l 26 -13 l 4 0 l 26 13 l 24 17 l 2 4 l 2 30 l -2 30 l -2 4 l -24 17 l -26 13 l -4 0 l -26 -13 l -24 -17 l -2 -4
-P	n43	line	particle	移动,旋转,淡入淡出	r		1	1	1	*
+P	n43	line	particle	移动,旋转,淡入淡出	r		1	1	1	*	-2
 T	气泡上浮	原创		
 R	1	code	0	code once	function set_x(x) snow_x = x return "" end
 R	2	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	3	template	0	template pre-line notext loop 16	!maxloop(math.ceil($ldur/250)+4)!!retime("line",math.random(-400,math.max(0,$ldur-900)),0)!!retime("set",line.start_time,line.start_time+math.random(1500,2400))!!set_x(r(-.03,1.03))!{\an7\move(!$lleft+snow_x*$lwidth!,!$lbottom+u(r(5,20))!,!$lleft+snow_x*$lwidth+u(r(-20,20))!,!$ltop-u(r(10,50))!)\1a&HC0&\1c&HFFE6C8&\3c&HFFF0DC&\3a&H50&\bord!u(1.2)!\shad0\blur.6\fscx!u(r(20,70))!\fscy!u(r(20,70))!\fad(300,300)\p1}m -20 0 b -20 -11 -11 -20 0 -20 b 11 -20 20 -11 20 0 b 20 11 11 20 0 20 b -11 20 -20 11 -20 0
-P	n44	line	particle	移动,缩放,淡入淡出	r		1	1	1	*
+P	n44	line	particle	移动,缩放,淡入淡出	r		1	1	1	*	-2
 T	呼吸辉光	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template pre-line	!retime("line",0,0)!{\an5\pos($lcenter,$lmiddle)\1a&HFF&\4a&HFF&\3c&HFFB464&\3a&H50&\bord!u(5)!\blur10\fad(300,300)\t(0,!$ldur*.25!,\bord!u(9)!)\t(!$ldur*.25!,!$ldur*.5!,\bord!u(5)!)\t(!$ldur*.5!,!$ldur*.75!,\bord!u(9)!)\t(!$ldur*.75!,$ldur,\bord!u(5)!)}
 R	3	template	1	template syl noblank	!retime("line",0,0)!{\an5\pos($center,$middle)\fad(300,300)}
-P	n45	line	text	发光,模糊			1	1	1	*
+P	n45	line	text	发光,模糊			1	1	1	*	iso2
 T	双色渐变	原创		
 R	1	template	1	template syl noblank	!retime("line",0,0)!{\an5\pos($center,$middle)\1vc(&HFFFFFF&,&HFFFFFF&,&HFFB45A&,&HFFB45A&)\fad(250,250)}
-P	n46	line	text	渐变,淡入淡出	m		1	1	1	*
+P	n46	line	text	渐变,淡入淡出	m		1	1	1	*	iso2
 T	整套 · 清新	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\move($center,!$middle-u(26)!,$center,$middle,0,420)\blur8\fad(260,0)\t(0,420,.6,\blur0)}
 R	3	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!$dur*.3!,\1c&H5AD2FF&\fscx118\fscy118)\t(!$dur*.3!,$dur,\1c!line.styleref.color1!\fscx100\fscy100)}
 R	4	template	0	template syl noblank notext	!retime("syl",0,0)!!retime("set",line.start_time,line.start_time+650)!{\an7\pos($center,$middle)\1a&HFF&\3c&HFFC864&\bord!u(3)!\shad0\blur2\fscx!u(60)!\fscy!u(60)!\fad(40,400)\t(0,650,.5,\fscx!u(380)!\fscy!u(380)!\bord!u(.5)!)\p1}m -20 0 b -20 -11 -11 -20 0 -20 b 11 -20 20 -11 20 0 b 20 11 11 20 0 20 b -11 20 -20 11 -20 0
 R	5	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\move($center,$middle,!$center+u(8)!,!$middle-u(32)!,!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!)\fad(0,400)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,\blur10)}
-P	n47	whole	particle	移动,模糊,淡入淡出			1	1	1	*
+P	n47	whole	particle	移动,模糊,淡入淡出			1	1	1	*		n1+n13+n23+n31
 T	整套 · 星夜	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(300,0)\blur18\fscx150\fscy150\t(0,430,.5,\blur0\fscx100\fscy100)}
@@ -193,14 +193,14 @@ R	5	template	1	template syl noblank	!retime("syl",0,250)!{\an5\pos($center,$midd
 R	6	template	2	template syl noblank notext	!retime("syl",0,0)!!retime("set",line.start_time,line.start_time+500)!{\an7\pos(!$right-u(6)!,!$top+u(14)!)\bord0\shad0\blur1.5\1c&HFFFFFF&\fscx0\fscy0\t(0,170,.6,\fscx!u(90)!\fscy!u(90)!\frz25)\t(170,500,\fscx0\fscy0\frz60)\p1}m 0 -40 b 3 -7 7 -3 40 0 b 7 3 3 7 0 40 b -3 7 -7 3 -40 0 b -7 -3 -3 -7 0 -40
 R	7	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,420)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.4,\blur22\fscx115\fscy115)}
 R	8	template	1	template syl noblank notext loop 14	!retime("postline",($si-1)*35+math.random(0,150),0)!!retime("set",line.start_time,line.start_time+math.random(700,1300))!{\an7\move(!$center+r(-.5,.5)*$width!,!$middle+u(r(-26,26))!,!$center+u(r(10,100))!,!$middle-u(r(20,90))!)\bord0\shad0\blur!r(.5,2)!\1c&HDCE6F0&\fscx!u(r(10,32))!\fscy!u(r(10,32))!\fad(60,500)\p1}m -20 0 b -20 -11 -11 -20 0 -20 b 11 -20 20 -11 20 0 b 20 11 11 20 0 20 b -11 20 -20 11 -20 0
-P	n48	whole	particle	移动,缩放,发光	r		1	1	1	*
+P	n48	whole	particle	移动,缩放,发光	r		1	1	1	*		n4+n10+n16+n29+n34+n38
 T	整套 · 热血	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(80,0)\fscx20\fscy20\t(0,190,\fscx122\fscy122)\t(190,310,\fscx93\fscy93)\t(310,420,\fscx100\fscy100)}
 R	3	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\fscx165\fscy165\t(0,90,\fscx96\fscy96)\t(90,160,\fscx100\fscy100)\t(60,95,\frz!r(3,7)!)\t(95,130,\frz!r(-7,-3)!)\t(130,170,\frz!r(1,3)!)\t(170,210,\frz0)}
 R	4	template	2	template syl noblank notext loop 14	!retime("syl",0,0)!!retime("set",line.start_time,line.start_time+math.random(400,800))!{\an7\move(!$center+u(r(-10,10))!,!$middle+u(r(-10,10))!,!$center+u(r(-85,85))!,!$middle+u(r(-75,60))!)\bord0\shad0\blur1\1c&H7FD8FF&\fscx!u(r(35,85))!\fscy!u(r(35,85))!\frz!r(0,90)!\fad(0,250)\t(.7,\fscx0\fscy0\frz!r(-180,180)!)\p1}m 0 -40 b 3 -7 7 -3 40 0 b 7 3 3 7 0 40 b -3 7 -7 3 -40 0 b -7 -3 -3 -7 0 -40
 R	5	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,260)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.8,\fscx420\fscy6\blur5)}
-P	n49	whole	particle	缩放,抖动	r		1	1	1	*
+P	n49	whole	particle	缩放,抖动	r		1	1	1	*		n2+n17+n22+n35
 T	整套 · 恋歌	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(120,0)\fry-100\t(0,430,.5,\fry0)}
@@ -208,7 +208,7 @@ R	3	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle
 R	4	template	2	template syl noblank notext loop 4	!retime("syl",math.random(0,200),0)!!retime("set",line.start_time,line.start_time+math.random(800,1300))!{\an7\move(!$center+u(r(-24,24))!,!$middle-u(r(0,20))!,!$center+u(r(-40,40))!,!$middle-u(r(70,110))!)\bord0\shad0\blur.6\1c&HA078FF&\fscx!u(r(18,36))!\fscy!u(r(18,36))!\frz!r(-15,15)!\fad(150,450)\t(\frz!r(-25,25)!)\p1}m 0 32 b -40 0 -40 -32 -20 -32 b -8 -32 0 -24 0 -16 b 0 -24 8 -32 20 -32 b 40 -32 40 0 0 32
 R	5	template	2	template syl noblank notext loop 5	!retime("syl",math.random(0,200),0)!!retime("set",line.start_time,line.start_time+math.random(1200,2000))!{\an7\move(!$center+u(r(-40,20))!,!$middle-u(r(20,50))!,!$center+u(r(20,110))!,!$middle+u(r(40,90))!)\bord0\shad0\1c&HCBB4FF&\blur.6\fscx!u(r(35,60))!\fscy!u(r(35,60))!\frz!r(0,360)!\fad(200,500)\t(\frz!r(-300,300)!\frx!r(100,400)!\fry!r(100,400)!)\p1}m 0 -30 b 24 -18 20 14 0 30 b -20 14 -24 -18 0 -30
 R	6	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\move($center,$middle,!$center+u(8)!,!$middle-u(32)!,!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!)\fad(0,400)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,\blur10)}
-P	n50	whole	particle	移动,旋转,淡入淡出	r		1	1	1	*
+P	n50	whole	particle	移动,旋转,淡入淡出	r		1	1	1	*		n3+n14+n24+n27+n31
 T	整套 · 冬日	原创		
 R	1	code	0	code once	function set_x(x) snow_x = x return "" end
 R	2	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
@@ -217,7 +217,7 @@ R	4	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40
 R	5	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!$dur*.4!,\3c&H3C7DFF&\bord!line.styleref.outline+u(3)!\blur3)\t(!$dur*.4!,$dur,\3c!line.styleref.color3!\bord!line.styleref.outline!\blur0)}
 R	6	template	0	template pre-line notext loop 24	!maxloop(math.ceil($ldur/160)+6)!!retime("line",math.random(-600,math.max(0,$ldur-900)),0)!!retime("set",line.start_time,line.start_time+math.random(1500,2300))!!set_x(r(-.08,1.08))!{\an7\move(!$lleft+snow_x*$lwidth!,!$lmiddle-u(r(70,90))!,!$lleft+snow_x*$lwidth+u(r(-30,50))!,!$lmiddle+u(r(50,80))!)\bord0\shad0\blur.6\1c&HFFFFFF&\1a&H30&\fscx!u(r(16,40))!\fscy!u(r(16,40))!\fad(350,600)\t(\frz!r(-200,200)!)\p1}m -2 -30 l 2 -30 l 2 -4 l 24 -17 l 26 -13 l 4 0 l 26 13 l 24 17 l 2 4 l 2 30 l -2 30 l -2 4 l -24 17 l -26 13 l -4 0 l -26 -13 l -24 -17 l -2 -4
 R	7	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,420)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.4,\blur22\fscx115\fscy115)}
-P	n51	whole	particle	移动,模糊,淡入淡出	r		1	1	1	*
+P	n51	whole	particle	移动,模糊,淡入淡出	r		1	1	1	*		n12+n1+n21+n43+n34
 T	整套 · 电子	原创		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\alpha&HFF&\t(!r(20,60)!,!r(61,80)!,\alpha&H30&)\t(!r(100,130)!,!r(131,150)!,\alpha&HD0&)\t(!r(190,230)!,!r(231,250)!,\alpha&H20&)\t(!r(270,290)!,!r(291,300)!,\alpha&HA0&)\t(360,380,\alpha&H00&)}
@@ -226,79 +226,196 @@ R	4	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle
 R	5	template	2	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\1c&H4FC3FF&\clip(!$left-u(6)!,0,!$left-u(6)!,20000)\t(0,!$dur*.9!,\clip(!$left-u(6)!,0,!$right+u(6)!,20000))\fad(0,!math.min(120,$dur*.3)!)}
 R	6	template	2	template syl noblank notext loop 12	!retime("syl",0,0)!!retime("set",line.start_time,line.start_time+math.random(350,650))!{\an7\move(!$center+r(-.5,.5)*$width!,!$middle+u(r(-24,24))!,!$center+u(r(-70,70))!,!$middle+u(r(-70,70))!)\bord0\shad0\1c!({"&HFFC85A&","&H7A5CFF&","&H78E6B4&","&H50B4FF&"})[math.random(4)]!\fscx!u(r(30,75))!\fscy!u(r(30,75))!\t(.8,\fscx0\fscy0\frz!r(-180,180)!)\p1}m -15 -15 l 15 -15 l 15 15 l -15 15
 R	7	template	0	template syl noblank loop 4	!retime("syl2end",0,450+($si-1)*35)!{\an5\move($center,$middle,!$center+(j%2==0 and 1 or -1)*u(45)!,$middle,!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!)\fad(0,300)\clip(0,!$top-u(20)+(j-1)*($height+u(40))/4!,20000,!$top-u(20)+j*($height+u(40))/4!)}
-P	n52	whole	particle	频闪,移动,缩放	r		1	1	1	*
+P	n52	whole	particle	频闪,移动,缩放	r		1	1	1	*		n7+n15+n28+n37
+T	淡入	原创		
+R	1	template	0	template syl noblank	!retime("start2syl",-250,0)!{\an5\pos($center,$middle)\fad(250,0)}
+P	n53	in	text	淡入淡出			1	1	1	*	i2
+T	左侧滑入	原创		
+R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
+R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\move(!$center-u(90)!,$middle,$center,$middle,0,360)\fad(220,0)\blur3\t(200,360,\blur0)}
+P	n54	in	text	移动,淡入淡出			1	1	1	*	i2
+T	高处落下	原创		
+R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
+R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\move($center,!$middle-u(85)!,$center,$middle,0,270)\fad(120,0)\fscy125\t(260,330,\fscx114\fscy82)\t(330,420,\fscx100\fscy100)}
+P	n55	in	text	移动,缩放,淡入淡出			1	1	1	*	i2
+T	放大落定	原创		
+R	1	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(200,0)\fscx260\fscy260\blur6\t(0,300,.5,\fscx94\fscy94\blur0)\t(300,400,\fscx100\fscy100)}
+P	n56	in	text	缩放,模糊,淡入淡出			1	1	1	*	i2
+T	旋转登场	原创		
+R	1	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(160,0)\fscx40\fscy40\frz200\t(0,420,.5,\fscx100\fscy100\frz0)}
+P	n57	in	text	旋转,缩放,淡入淡出			1	1	1	*	i2
+T	波浪涌入	原创		
+R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
+R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\move($center,!$middle+($si%2==0 and -1 or 1)*u(42)!,$center,$middle,0,420)\fad(260,0)}
+P	n58	in	text	移动,淡入淡出			1	1	1	*	i2
+T	唱到变大	原创		
+R	1	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\1c&H5AD2FF&\fscx100\fscy100\t(0,!math.min(160,$dur*.4)!,.6,\fscx138\fscy138)\t(!$dur*.5!,$dur,\fscx100\fscy100\1c!line.styleref.color1!)}
+P	n59	sing	text	缩放,变色			1	1	1	*	s2
+T	左右摇摆	原创		
+R	1	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!$dur*.2!,\frz12)\t(!$dur*.2!,!$dur*.5!,\frz-10)\t(!$dur*.5!,!$dur*.75!,\frz5)\t(!$dur*.75!,$dur,\frz0)}
+P	n60	sing	text	旋转			1	1	1	*	s2
+T	彩虹闪过	原创		
+R	1	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!$dur*.2!,\1c&H6A6AFF&)\t(!$dur*.2!,!$dur*.4!,\1c&H4AD8FF&)\t(!$dur*.4!,!$dur*.6!,\1c&H7BE08A&)\t(!$dur*.6!,!$dur*.8!,\1c&HFFB060&)\t(!$dur*.8!,$dur,\1c!line.styleref.color1!)}
+P	n61	sing	text	变色			1	1	1	*	s2
+T	心跳	原创		
+R	1	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!$dur*.15!,\fscx122\fscy122)\t(!$dur*.15!,!$dur*.35!,\fscx100\fscy100)\t(!$dur*.35!,!$dur*.5!,\fscx114\fscy114)\t(!$dur*.5!,!$dur*.8!,\fscx100\fscy100)}
+P	n62	sing	text	缩放			1	1	1	*	s2
+T	光斑掠过	原创		
+R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
+R	2	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)}
+R	3	template	2	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\1c&HFFFFFF&\3c&HFFFFFF&\bord!u(1.5)!\shad0\blur3\clip(!$left-u(22)!,0,!$left-u(6)!,20000)\t(0,$dur,\clip(!$right+u(6)!,0,!$right+u(22)!,20000))}
+P	n63	sing	text	裁剪,发光			1	1	1	*	s2
+T	淡出	原创		
+R	1	template	0	template syl noblank	!retime("syl2end",0,250)!{\an5\pos($center,$middle)\fad(0,250)}
+P	n64	out	text	淡入淡出			1	1	1	*	o2
+T	右侧滑走	原创		
+R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
+R	2	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\move($center,$middle,!$center+u(90)!,$middle,!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!)\fad(0,300)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,\blur4)}
+P	n65	out	text	移动,淡入淡出			1	1	1	*	o2
+T	放大散开	原创		
+R	1	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,360)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,.7,\fscx210\fscy210\blur8)}
+P	n66	out	text	缩放,模糊,淡入淡出			1	1	1	*	o2
+T	旋转离开	原创		
+R	1	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,260)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.4,\frz-180\fscx30\fscy30)}
+P	n67	out	text	旋转,缩放,淡入淡出			1	1	1	*	o2
+T	跳一下再落	原创		
+R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
+R	2	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\org(!$center-10000!,$middle)\fad(0,200)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+150!,.6,\frz!u(20)*.00573!)\t(!$ldur-$end+($si-1)*35+150!,!$ldur-$end+($si-1)*35+450!,1.6,\frz!-u(60)*.00573!)}
+P	n68	out	text	移动,淡入淡出			1	1	1	*	o2
+T	整行光晕	原创		
+R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
+R	2	template	0	template pre-line	!retime("line",-200,200)!{\an5\pos($lcenter,$lmiddle)\1a&HFF&\4a&HFF&\3c&HFFA05A&\3a&H40&\bord!u(6)!\blur12\fad(250,250)}
+P	n69	line	text	发光,模糊,淡入淡出			1	1	1	*	-2
+T	彩虹光晕	原创		
+R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
+R	2	template	0	template pre-line	!retime("line",-200,200)!{\an5\pos($lcenter,$lmiddle)\1a&HFF&\4a&HFF&\3c&H7A7AFF&\3a&H40&\bord!u(5)!\blur10\fad(250,250)\t(0,!$ldur*.25!,\3c&H5AD8FF&)\t(!$ldur*.25!,!$ldur*.5!,\3c&H8CE69A&)\t(!$ldur*.5!,!$ldur*.75!,\3c&HFFB45A&)\t(!$ldur*.75!,$ldur,\3c&HE07AFF&)}
+P	n70	line	text	发光,变色,模糊			1	1	1	*	-2
+T	扫过的光	原创		
+R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
+R	2	template	5	template pre-line	!retime("line",0,0)!{\an5\pos($lcenter,$lmiddle)\1c&HFFFFFF&\3c&HFFFFFF&\3a&H60&\4a&HFF&\bord!u(1)!\blur2\clip(!$lleft-u(70)!,0,!$lleft-u(30)!,20000)\t(!$ldur*.15!,!math.min($ldur*.85,$ldur*.15+1600)!,\clip(!$lright+u(30)!,0,!$lright+u(70)!,20000))}
+P	n71	line	text	裁剪,发光			1	1	1	*	-2
+T	书名框	原创		
+R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
+R	2	template	0	template pre-line notext	!retime("line",-250,250)!{\an7\move(!$lleft+u(10)!,$lmiddle,!$lleft-u(26)!,$lmiddle,0,350)\bord0\shad0\1c&HFFFFFF&\fad(250,250)\fscx!u(100)!\fscy!u(100)!\p1}m 0 -38 l 14 -38 l 14 -33 l 5 -33 l 5 33 l 14 33 l 14 38 l 0 38
+R	3	template	0	template pre-line notext	!retime("line",-250,250)!{\an7\move(!$lright-u(10)!,$lmiddle,!$lright+u(26)!,$lmiddle,0,350)\bord0\shad0\1c&HFFFFFF&\fad(250,250)\fscx!u(100)!\fscy!u(100)!\p1}m 0 -38 l -14 -38 l -14 -33 l -5 -33 l -5 33 l -14 33 l -14 38 l 0 38
+P	n72	line	shape	移动,淡入淡出			1	1	1	*	-2
+T	上下双线	原创		
+R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
+R	2	template	0	template pre-line notext	!retime("line",-250,250)!{\an7\pos($lcenter,!$ltop-u(5)!)\bord0\shad0\1c&HFFE0B4&\fad(200,250)\fscx0\fscy!u(7)!\t(0,400,.5,\fscx!($lwidth+u(40))/30*100!)\p1}m -15 -15 l 15 -15 l 15 15 l -15 15
+R	3	template	0	template pre-line notext	!retime("line",-250,250)!{\an7\pos($lcenter,!$lbottom+u(5)!)\bord0\shad0\1c&HFFE0B4&\fad(200,250)\fscx0\fscy!u(7)!\t(0,400,.5,\fscx!($lwidth+u(40))/30*100!)\p1}m -15 -15 l 15 -15 l 15 15 l -15 15
+P	n73	line	shape	缩放,淡入淡出			1	1	1	*	-2
+T	彩色底条	原创		
+R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
+R	2	template	0	template pre-line notext	!retime("line",-250,250)!{\an7\move(!$lleft-u(20)!,$lmiddle,$lcenter,$lmiddle,0,350)\bord0\shad0\1c&HC8643C&\1a&H50&\blur1\fad(150,250)\fscx0\fscy!$lheight/30*100!\t(0,350,.5,\fscx!($lwidth+u(44))/30*100!)\p1}m -15 -15 l 15 -15 l 15 15 l -15 15
+P	n74	line	shape	缩放,淡入淡出			1	1	1	*	-2
+T	彩纸飞舞	原创		
+R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
+R	2	template	2	template syl noblank notext loop 7	!retime("syl",0,0)!!retime("set",line.start_time,line.start_time+math.random(900,1500))!{\an7\move(!$center+u(r(-14,14))!,!$top+u(r(-6,10))!,!$center+u(r(-90,90))!,!$middle+u(r(40,100))!)\bord0\shad0\1c!({"&H5A7AFF&","&H50D2FF&","&H8CE06E&","&HFFB45A&","&HE678DC&"})[math.random(5)]!\fscx!u(r(20,45))!\fscy!u(r(35,60))!\frz!r(0,360)!\fad(60,400)\t(\frx!r(200,700)!\fry!r(200,700)!\frz!r(-200,200)!)\p1}m -15 -15 l 15 -15 l 15 15 l -15 15
+P	n75	sing	particle	移动,旋转,变色	r		1	1	1	*	-2
+T	萤火虫	原创		
+R	1	code	0	code once	function set_x(x) snow_x = x return "" end
+R	2	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
+R	3	template	2	template pre-line notext loop 14	!maxloop(math.ceil($ldur/300)+4)!!retime("line",math.random(-300,math.max(0,$ldur-900)),0)!!retime("set",line.start_time,line.start_time+math.random(1400,2200))!!set_x(r(-.03,1.03))!{\an7\move(!$lleft+snow_x*$lwidth!,!$lmiddle+u(r(-50,50))!,!$lleft+snow_x*$lwidth+u(r(-60,60))!,!$lmiddle+u(r(-60,60))!)\bord!u(2)!\3c&H50E6FF&\3a&H60&\shad0\blur4\1c&HC8FFFF&\fscx!u(r(10,22))!\fscy!u(r(10,22))!\fad(450,500)\p1}m -20 0 b -20 -11 -11 -20 0 -20 b 11 -20 20 -11 20 0 b 20 11 11 20 0 20 b -11 20 -20 11 -20 0
+P	n76	line	particle	移动,发光,淡入淡出	r		1	1	1	*	-2
+T	小流星	原创		
+R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
+R	2	template	2	template syl noblank notext	!retime("syl",-60,0)!!retime("set",line.start_time,line.start_time+520)!{\an7\move(!$center+u(120)!,!$middle-u(110)!,!$center-u(40)!,!$middle+u(20)!)\bord0\shad0\blur2\1c&HFFF0C8&\frz-42\fad(80,260)\fscx!u(110)!\fscy!u(110)!\p1}m -4 0 b -4 -4 2 -4 60 0 b 2 4 -4 4 -4 0
+P	n77	sing	shape	移动,发光,淡入淡出			1	1	1	*	-2
+T	入场光圈	原创		
+R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
+R	2	template	1	template syl noblank notext loop 6	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!!retime("set",line.start_time+150,line.start_time+650)!{\an7\move($center,$middle,!$center+u(58)*math.cos(j*math.pi/3)!,!$middle+u(58)*math.sin(j*math.pi/3)!)\bord0\shad0\blur.8\1c&HA0E6FF&\fscx!u(45)!\fscy!u(45)!\fad(60,260)\t(\fscx!u(10)!\fscy!u(10)!)\p1}m -20 0 b -20 -11 -11 -20 0 -20 b 11 -20 20 -11 20 0 b 20 11 11 20 0 20 b -11 20 -20 11 -20 0
+P	n78	in	particle	缩放,旋转,淡入淡出			1	1	1	*	-2
+T	泡泡破裂	原创		
+R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
+R	2	template	1	template syl noblank notext loop 5	!retime("postline",($si-1)*35+math.random(0,150),0)!!retime("set",line.start_time,line.start_time+math.random(700,1300))!{\an7\pos(!$center+r(-.5,.5)*$width!,!$middle+u(r(-30,26))!)\1a&HFF&\3c&HFFF0DC&\bord!u(1.4)!\shad0\blur.5\fscx!u(r(10,25))!\fscy!u(r(10,25))!\fad(60,300)\t(0,600,.5,\fscx!u(r(60,130))!\fscy!u(r(60,130))!)\p1}m -20 0 b -20 -11 -11 -20 0 -20 b 11 -20 20 -11 20 0 b 20 11 11 20 0 20 b -11 20 -20 11 -20 0
+P	n79	out	particle	缩放,淡入淡出	r		1	1	1	*	-2
+T	唱到才出现	原创		
+R	1	code	0	code once	hidden = true
+P	n80	in	text				1	1	1	*	i2
+T	唱到时藏起来	原创		
+R	1	code	0	code once	hidden = true
+P	n81	sing	text				1	1	1	*	s2
+T	唱完就消失	原创		
+R	1	code	0	code once	hidden = true
+P	n82	out	text				1	1	1	*	o2
+T	敲出来	原创		
+R	1	template	0	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\fad(50,0)}
+P	n83	sing	text	淡入淡出			1	1	1	*	s2
+T	KTV 变色	原创		
+R	1	template	0	template line	!retime("set",$lstart-250,$lend+250)!{\1c&HFF9E3C&!$si>1 and "" or "\\an5\\pos($lcenter,$lmiddle)\\fad(250,250)\\2c"..line.styleref.color1.."\\k25"!\kf$kdur}
+P	n84	line	text	变色			1	1	1	*	iso2
 T	淡入淡出	常用		
 R	1	template	0	template pre-line	!retime("line",-250,250)!{\an5\pos($lcenter,$lmiddle)\fad(250,250)}
-P	p1	whole	particle	淡入淡出			1	1	1	*
+P	p1	whole	particle	淡入淡出			1	1	1	*		n53+n64+n81
 T	KTV 变色	常用		
 R	1	template	0	template line	!retime("set",$lstart-250,$lend+250)!{\1c&HFF9E3C&!$si>1 and "" or "\\an5\\pos($lcenter,$lmiddle)\\fad(250,250)\\2c"..line.styleref.color1.."\\k25"!\kf$kdur}
-P	p2	whole	particle	变色			1	1	1	*
+P	p2	whole	particle	变色			1	1	1	*		n84
 T	打字机	常用		
 R	1	template	0	template syl noblank	!retime("set",$lstart+$start,$lend+250)!{\an5\pos($center,$middle)\fad(50,250)}
-P	p3	whole	particle	淡入淡出			1	1	1	*
+P	p3	whole	particle	淡入淡出			1	1	1	*		n83+n64+n80
 T	唱到就变大	常用		
 R	1	template	0	template syl noblank	!retime("start2syl",-250,0)!{\an5\pos($center,$middle)\fad(250,0)}
 R	2	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\1c&H5AD2FF&\fscx100\fscy100\t(0,!math.min(160,$dur*.4)!,.6,\fscx138\fscy138)\t(!$dur*.5!,$dur,\fscx100\fscy100\1c!line.styleref.color1!)}
 R	3	template	0	template syl noblank	!retime("syl2end",0,250)!{\an5\pos($center,$middle)\fad(0,250)}
-P	p4	whole	particle	缩放,变色			1	1	1	*
+P	p4	whole	particle	缩放,变色			1	1	1	*		n53+n59+n64
 T	唱到就亮起	常用		
 R	1	template	0	template syl noblank	!retime("start2syl",-250,0)!{\an5\pos($center,$middle)\fad(250,0)}
 R	2	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!$dur*.3!,\1c&H5AD2FF&\fscx118\fscy118)\t(!$dur*.3!,$dur,\1c!line.styleref.color1!\fscx100\fscy100)}
 R	3	template	0	template syl noblank	!retime("syl2end",0,250)!{\an5\pos($center,$middle)\fad(0,250)}
-P	p5	whole	particle	变色			1	1	1	*
+P	p5	whole	particle	变色			1	1	1	*		n53+n13+n64
 T	轻轻飘落	温柔		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\move($center,!$middle-u(26)!,$center,$middle,0,420)\blur8\fad(260,0)\t(0,420,.6,\blur0)}
 R	3	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\org(!$center-10000!,$middle)\t(0,!$dur*.35!,.6,\frz!u(16)*.00573!)\t(!$dur*.35!,$dur,1.6,\frz0)}
 R	4	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\move($center,$middle,!$center+u(8)!,!$middle-u(32)!,!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!)\fad(0,400)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,\blur10)}
-P	p6	whole	particle	移动,模糊			1	1	1	*
+P	p6	whole	particle	移动,模糊			1	1	1	*		n1+n14+n31
 T	烟雾聚散	温柔		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(300,0)\blur18\fscx150\fscy150\t(0,430,.5,\blur0\fscx100\fscy100)}
 R	3	template	2	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)}
 R	4	template	1	template syl noblank	!retime("syl",0,250)!{\an5\pos($center,$middle)\1c&HFFB45A&\3c&HFFB45A&\shad0\bord!u(5)!\blur12\fad(60,300)\t(0,!$dur*.4!,\bord!u(9)!)}
 R	5	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,420)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.4,\blur22\fscx115\fscy115)}
-P	p7	whole	particle	模糊,发光			1	1	1	*
+P	p7	whole	particle	模糊,发光			1	1	1	*		n4+n16+n34
 T	阳光微尘	温柔		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank notext loop 10	!retime("start2syl",-450+math.min(($si-1)*40,$start)+math.random(0,200),0)!!retime("set",line.start_time,line.start_time+math.random(500,900))!{\an7\move(!$center+u(r(-60,20))!,!$middle+u(r(10,60))!,!$center+u(r(-10,50))!,!$middle-u(r(5,55))!)\bord0\shad0\blur!r(1,4)!\1c&H8FE3FF&\fscx!u(r(15,45))!\fscy!u(r(15,45))!\fad(200,300)\p1}m -20 0 b -20 -11 -11 -20 0 -20 b 11 -20 20 -11 20 0 b 20 11 11 20 0 20 b -11 20 -20 11 -20 0
 R	3	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\move($center,!$middle-u(26)!,$center,$middle,0,420)\blur8\fad(260,0)\t(0,420,.6,\blur0)}
 R	4	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!$dur*.4!,\3c&H3C7DFF&\bord!line.styleref.outline+u(3)!\blur3)\t(!$dur*.4!,$dur,\3c!line.styleref.color3!\bord!line.styleref.outline!\blur0)}
 R	5	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,420)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.4,\blur22\fscx115\fscy115)}
-P	p8	whole	particle	移动,发光	r		1	1	1	*
+P	p8	whole	particle	移动,发光	r		1	1	1	*		n12+n1+n21+n34
 T	水波荡开	温柔		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank loop 2	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\move(!$center+(j==1 and -1 or 1)*u(40)!,$middle,$center,$middle,0,400)\fad(200,0)\clip(0,!j==1 and 0 or $middle!,20000,!j==1 and $middle or 20000!)}
 R	3	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!$dur*.3!,\1c&H5AD2FF&\fscx118\fscy118)\t(!$dur*.3!,$dur,\1c!line.styleref.color1!\fscx100\fscy100)}
 R	4	template	0	template syl noblank notext loop 3	!retime("syl",(j-1)*130,0)!!retime("set",line.start_time,line.start_time+700)!{\an7\pos($center,!$bottom-u(8)!)\1a&HFF&\3c&HFFE6B4&\bord!u(1.5)!\shad0\blur1\fscx!u(20)!\fscy!u(6)!\fad(60,450)\t(0,700,.6,\fscx!u(300)!\fscy!u(75)!)\p1}m -20 0 b -20 -11 -11 -20 0 -20 b 11 -20 20 -11 20 0 b 20 11 11 20 0 20 b -11 20 -20 11 -20 0
 R	5	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,420)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.4,\blur22\fscx115\fscy115)}
-P	p9	whole	particle	缩放			1	1	1	*
+P	p9	whole	particle	缩放			1	1	1	*		n6+n13+n30+n34
 T	清新光圈	温柔		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\move($center,!$middle-u(26)!,$center,$middle,0,420)\blur8\fad(260,0)\t(0,420,.6,\blur0)}
 R	3	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!$dur*.3!,\1c&H5AD2FF&\fscx118\fscy118)\t(!$dur*.3!,$dur,\1c!line.styleref.color1!\fscx100\fscy100)}
 R	4	template	0	template syl noblank notext	!retime("syl",0,0)!!retime("set",line.start_time,line.start_time+650)!{\an7\pos($center,$middle)\1a&HFF&\3c&HFFC864&\bord!u(3)!\shad0\blur2\fscx!u(60)!\fscy!u(60)!\fad(40,400)\t(0,650,.5,\fscx!u(380)!\fscy!u(380)!\bord!u(.5)!)\p1}m -20 0 b -20 -11 -11 -20 0 -20 b 11 -20 20 -11 20 0 b 20 11 11 20 0 20 b -11 20 -20 11 -20 0
 R	5	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\move($center,$middle,!$center+u(8)!,!$middle-u(32)!,!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!)\fad(0,400)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,\blur10)}
-P	p10	whole	particle	移动,模糊			1	1	1	*
+P	p10	whole	particle	移动,模糊			1	1	1	*		n1+n13+n23+n31
 T	果冻弹弹	可爱		
 R	1	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(80,0)\fscx20\fscy20\t(0,190,\fscx122\fscy122)\t(190,310,\fscx93\fscy93)\t(310,420,\fscx100\fscy100)}
 R	2	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!$dur*.18!,\fscx125\fscy78)\t(!$dur*.18!,!$dur*.4!,\fscx86\fscy118)\t(!$dur*.4!,!$dur*.65!,\fscx107\fscy95)\t(!$dur*.65!,$dur,\fscx100\fscy100)}
 R	3	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.6,\fscx0\fscy0\frz-40)}
-P	p11	whole	particle	缩放,变形			1	1	1	*
+P	p11	whole	particle	缩放,变形			1	1	1	*		n2+n20+n32
 T	爱心冒泡	可爱		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(80,0)\fscx20\fscy20\t(0,190,\fscx122\fscy122)\t(190,310,\fscx93\fscy93)\t(310,420,\fscx100\fscy100)}
 R	3	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\org(!$center-10000!,$middle)\t(0,!$dur*.35!,.6,\frz!u(16)*.00573!)\t(!$dur*.35!,$dur,1.6,\frz0)}
 R	4	template	2	template syl noblank notext loop 4	!retime("syl",math.random(0,200),0)!!retime("set",line.start_time,line.start_time+math.random(800,1300))!{\an7\move(!$center+u(r(-24,24))!,!$middle-u(r(0,20))!,!$center+u(r(-40,40))!,!$middle-u(r(70,110))!)\bord0\shad0\blur.6\1c&HA078FF&\fscx!u(r(18,36))!\fscy!u(r(18,36))!\frz!r(-15,15)!\fad(150,450)\t(\frz!r(-25,25)!)\p1}m 0 32 b -40 0 -40 -32 -20 -32 b -8 -32 0 -24 0 -16 b 0 -24 8 -32 20 -32 b 40 -32 40 0 0 32
 R	5	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.6,\fscx0\fscy0\frz-40)}
-P	p12	whole	particle	移动,缩放	r		1	1	1	*
+P	p12	whole	particle	移动,缩放	r		1	1	1	*		n2+n14+n24+n32
 T	音符跳舞	可爱		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\move($center,!$middle-u(26)!,$center,$middle,0,420)\blur8\fad(260,0)\t(0,420,.6,\blur0)}
 R	3	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\org(!$center-10000!,$middle)\t(0,!$dur*.35!,.6,\frz!u(16)*.00573!)\t(!$dur*.35!,$dur,1.6,\frz0)}
 R	4	template	2	template syl noblank notext loop 2	!retime("syl",math.random(0,150),0)!!retime("set",line.start_time,line.start_time+math.random(800,1200))!{\an7\move(!$center+u(r(-20,20))!,!$middle-u(r(20,30))!,!$center+u(r(-45,45))!,!$middle-u(r(80,115))!)\bord0\shad0\1c&HFFE0B0&\blur.5\fscx!u(r(38,60))!\fscy!u(r(38,60))!\frz!r(-20,20)!\fad(120,500)\t(0,400,\frz!r(-20,20)!)\t(400,900,\frz!r(-20,20)!)\p1}m -6 26 b -26 32 -30 10 -8 10 l -8 -32 l 22 -24 l 22 -10 l -2 -17 l -2 16 b -2 22 -4 25 -6 26
 R	5	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\move($center,$middle,!$center+u(8)!,!$middle-u(32)!,!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!)\fad(0,400)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,\blur10)}
-P	p13	whole	particle	移动	r		1	1	1	*
+P	p13	whole	particle	移动	r		1	1	1	*		n1+n14+n25+n31
 T	咕嘟气泡	可爱		
 R	1	code	0	code once	function set_x(x) snow_x = x return "" end
 R	2	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
@@ -306,25 +423,25 @@ R	3	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40
 R	4	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!$dur*.18!,\fscx125\fscy78)\t(!$dur*.18!,!$dur*.4!,\fscx86\fscy118)\t(!$dur*.4!,!$dur*.65!,\fscx107\fscy95)\t(!$dur*.65!,$dur,\fscx100\fscy100)}
 R	5	template	0	template pre-line notext loop 16	!maxloop(math.ceil($ldur/250)+4)!!retime("line",math.random(-400,math.max(0,$ldur-900)),0)!!retime("set",line.start_time,line.start_time+math.random(1500,2400))!!set_x(r(-.03,1.03))!{\an7\move(!$lleft+snow_x*$lwidth!,!$lbottom+u(r(5,20))!,!$lleft+snow_x*$lwidth+u(r(-20,20))!,!$ltop-u(r(10,50))!)\1a&HC0&\1c&HFFE6C8&\3c&HFFF0DC&\3a&H50&\bord!u(1.2)!\shad0\blur.6\fscx!u(r(20,70))!\fscy!u(r(20,70))!\fad(300,300)\p1}m -20 0 b -20 -11 -11 -20 0 -20 b 11 -20 20 -11 20 0 b 20 11 11 20 0 20 b -11 20 -20 11 -20 0
 R	6	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.6,\fscx0\fscy0\frz-40)}
-P	p14	whole	particle	移动,缩放	r		1	1	1	*
+P	p14	whole	particle	移动,缩放	r		1	1	1	*		n2+n20+n44+n32
 T	翻转卡片	可爱		
 R	1	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(120,0)\fry-100\t(0,430,.5,\fry0)}
 R	2	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!math.min($dur,500)!,.7,\fry360)\t(0,!math.min($dur,500)*.5!,\1c&HB57BFF&)\t(!math.min($dur,500)*.5!,!math.min($dur,500)!,\1c!line.styleref.color1!)}
 R	3	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,150)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.6,\frx100)}
-P	p15	whole	particle	旋转			1	1	1	*
+P	p15	whole	particle	旋转			1	1	1	*		n3+n19+n36
 T	重拳出击	热血		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(150,0)\fscx320\fscy30\blur6\t(0,300,.5,\fscx92\fscy108\blur0)\t(300,430,\fscx100\fscy100)}
 R	3	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\fscx165\fscy165\t(0,90,\fscx96\fscy96)\t(90,160,\fscx100\fscy100)\t(60,95,\frz!r(3,7)!)\t(95,130,\frz!r(-7,-3)!)\t(130,170,\frz!r(1,3)!)\t(170,210,\frz0)}
 R	4	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,260)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.8,\fscx420\fscy6\blur5)}
-P	p16	whole	particle	缩放,抖动	r		1	1	1	*
+P	p16	whole	particle	缩放,抖动	r		1	1	1	*		n9+n17+n35
 T	火花四溅	热血		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\move(!$center+u(r(-130,130))!,!$middle+u(r(-90,90))!,$center,$middle,0,430)\fad(150,0)\frz!r(-120,120)!\t(0,430,.6,\frz0)}
 R	3	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\fscx165\fscy165\t(0,90,\fscx96\fscy96)\t(90,160,\fscx100\fscy100)\t(60,95,\frz!r(3,7)!)\t(95,130,\frz!r(-7,-3)!)\t(130,170,\frz!r(1,3)!)\t(170,210,\frz0)}
 R	4	template	2	template syl noblank notext loop 14	!retime("syl",0,0)!!retime("set",line.start_time,line.start_time+math.random(400,800))!{\an7\move(!$center+u(r(-10,10))!,!$middle+u(r(-10,10))!,!$center+u(r(-85,85))!,!$middle+u(r(-75,60))!)\bord0\shad0\blur1\1c&H7FD8FF&\fscx!u(r(35,85))!\fscy!u(r(35,85))!\frz!r(0,90)!\fad(0,250)\t(.7,\fscx0\fscy0\frz!r(-180,180)!)\p1}m 0 -40 b 3 -7 7 -3 40 0 b 7 3 3 7 0 40 b -3 7 -7 3 -40 0 b -7 -3 -3 -7 0 -40
 R	5	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\move($center,$middle,!$center+u(r(-15,15))!,!$middle+u(r(60,90))!,!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!)\fad(0,300)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,\frz!r(-45,45)!)}
-P	p17	whole	particle	移动,抖动	r		1	1	1	*
+P	p17	whole	particle	移动,抖动	r		1	1	1	*		n5+n17+n22+n33
 T	霓虹灯牌	热血		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\alpha&HFF&\t(!r(20,60)!,!r(61,80)!,\alpha&H30&)\t(!r(100,130)!,!r(131,150)!,\alpha&HD0&)\t(!r(190,230)!,!r(231,250)!,\alpha&H20&)\t(!r(270,290)!,!r(291,300)!,\alpha&HA0&)\t(360,380,\alpha&H00&)}
@@ -332,7 +449,7 @@ R	3	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40
 R	4	template	2	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)}
 R	5	template	1	template syl noblank	!retime("syl",0,250)!{\an5\pos($center,$middle)\1c&HFFB45A&\3c&HFFB45A&\shad0\bord!u(5)!\blur12\fad(60,300)\t(0,!$dur*.4!,\bord!u(9)!)}
 R	6	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,420)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.4,\blur22\fscx115\fscy115)}
-P	p18	whole	particle	频闪,发光	r		1	1	1	*
+P	p18	whole	particle	频闪,发光	r		1	1	1	*		n7+n16+n34
 T	像素风暴	热血		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(150,0)\fscx320\fscy30\blur6\t(0,300,.5,\fscx92\fscy108\blur0)\t(300,430,\fscx100\fscy100)}
@@ -340,21 +457,21 @@ R	3	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle
 R	4	template	2	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\1c&H4FC3FF&\clip(!$left-u(6)!,0,!$left-u(6)!,20000)\t(0,!$dur*.9!,\clip(!$left-u(6)!,0,!$right+u(6)!,20000))\fad(0,!math.min(120,$dur*.3)!)}
 R	5	template	2	template syl noblank notext loop 12	!retime("syl",0,0)!!retime("set",line.start_time,line.start_time+math.random(350,650))!{\an7\move(!$center+r(-.5,.5)*$width!,!$middle+u(r(-24,24))!,!$center+u(r(-70,70))!,!$middle+u(r(-70,70))!)\bord0\shad0\1c!({"&HFFC85A&","&H7A5CFF&","&H78E6B4&","&H50B4FF&"})[math.random(4)]!\fscx!u(r(30,75))!\fscy!u(r(30,75))!\t(.8,\fscx0\fscy0\frz!r(-180,180)!)\p1}m -15 -15 l 15 -15 l 15 15 l -15 15
 R	6	template	0	template syl noblank loop 4	!retime("syl2end",0,450+($si-1)*35)!{\an5\move($center,$middle,!$center+(j%2==0 and 1 or -1)*u(45)!,$middle,!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!)\fad(0,300)\clip(0,!$top-u(20)+(j-1)*($height+u(40))/4!,20000,!$top-u(20)+j*($height+u(40))/4!)}
-P	p19	whole	particle	移动,裁剪	r		1	1	1	*
+P	p19	whole	particle	移动,裁剪	r		1	1	1	*		n9+n15+n28+n37
 T	重重残影	热血		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(150,0)\fscx320\fscy30\blur6\t(0,300,.5,\fscx92\fscy108\blur0)\t(300,430,\fscx100\fscy100)}
 R	3	template	2	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)}
 R	4	template	1	template syl noblank loop 3	!retime("syl",(j-1)*70,350)!{\an5\pos($center,$middle)\bord0\shad0\1c&HFFD9A0&\1a&H90&\fad(0,300)\t(0,!350+$dur*.5!,.7,\fscx!150+j*18!\fscy!150+j*18!)}
 R	5	template	0	template syl noblank loop 4	!retime("syl2end",0,450+($si-1)*35)!{\an5\move($center,$middle,!$center+(j%2==0 and 1 or -1)*u(45)!,$middle,!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!)\fad(0,300)\clip(0,!$top-u(20)+(j-1)*($height+u(40))/4!,20000,!$top-u(20)+j*($height+u(40))/4!)}
-P	p20	whole	particle	缩放			1	1	1	*
+P	p20	whole	particle	缩放			1	1	1	*		n9+n18+n37
 T	光柱登场	热血		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\move($center,!$middle+$height!,$center,$middle,0,430)\clip(0,!$top-u(12)!,20000,!$bottom+u(6)!)}
 R	3	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!$dur*.3!,\1c&H5AD2FF&\fscx118\fscy118)\t(!$dur*.3!,$dur,\1c!line.styleref.color1!\fscx100\fscy100)}
 R	4	template	0	template syl noblank notext	!retime("syl",0,350)!{\an7\pos($center,$middle)\bord0\shad0\blur10\1c&HFFD08A&\1a&H50&\fscx!$width/30*100!\fscy!u(100)!\fad(80,350)\t(0,250,.5,\fscy!u(900)!)\t(!$dur*.5!,!$dur+350!,\fscx20)\p1}m -15 -15 l 15 -15 l 15 15 l -15 15
 R	5	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,260)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.8,\fscx420\fscy6\blur5)}
-P	p21	whole	particle	缩放,发光			1	1	1	*
+P	p21	whole	particle	缩放,发光			1	1	1	*		n8+n13+n26+n35
 T	满天繁星	梦幻		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(300,0)\blur18\fscx150\fscy150\t(0,430,.5,\blur0\fscx100\fscy100)}
@@ -362,14 +479,14 @@ R	3	template	2	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle
 R	4	template	1	template syl noblank	!retime("syl",0,250)!{\an5\pos($center,$middle)\1c&HFFB45A&\3c&HFFB45A&\shad0\bord!u(5)!\blur12\fad(60,300)\t(0,!$dur*.4!,\bord!u(9)!)}
 R	5	template	0	template pre-line notext loop 28	!maxloop(math.ceil($ldur/120)+6)!!retime("line",math.random(-300,math.max(0,$ldur-600)),0)!!retime("set",line.start_time,line.start_time+math.random(700,1500))!{\an7\pos(!$lleft+r(-.05,1.05)*$lwidth!,!$lmiddle+u(r(-60,60))!)\bord0\shad0\blur.8\1c&HFFF0D2&\fscx0\fscy0\t(0,350,\fscx!u(r(25,80))!\fscy!u(r(25,80))!)\t(350,1100,\fscx0\fscy0\frz60)\p1}m 0 -40 b 3 -7 7 -3 40 0 b 7 3 3 7 0 40 b -3 7 -7 3 -40 0 b -7 -3 -3 -7 0 -40
 R	6	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,420)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.4,\blur22\fscx115\fscy115)}
-P	p22	whole	particle	移动,发光	r		1	1	1	*
+P	p22	whole	particle	移动,发光	r		1	1	1	*		n4+n16+n42+n34
 T	樱花飘落	梦幻		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\move($center,!$middle-u(26)!,$center,$middle,0,420)\blur8\fad(260,0)\t(0,420,.6,\blur0)}
 R	3	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\org(!$center-10000!,$middle)\t(0,!$dur*.35!,.6,\frz!u(16)*.00573!)\t(!$dur*.35!,$dur,1.6,\frz0)}
 R	4	template	2	template syl noblank notext loop 5	!retime("syl",math.random(0,200),0)!!retime("set",line.start_time,line.start_time+math.random(1200,2000))!{\an7\move(!$center+u(r(-40,20))!,!$middle-u(r(20,50))!,!$center+u(r(20,110))!,!$middle+u(r(40,90))!)\bord0\shad0\1c&HCBB4FF&\blur.6\fscx!u(r(35,60))!\fscy!u(r(35,60))!\frz!r(0,360)!\fad(200,500)\t(\frz!r(-300,300)!\frx!r(100,400)!\fry!r(100,400)!)\p1}m 0 -30 b 24 -18 20 14 0 30 b -20 14 -24 -18 0 -30
 R	5	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\move($center,$middle,!$center+u(8)!,!$middle-u(32)!,!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!)\fad(0,400)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,\blur10)}
-P	p23	whole	particle	移动,旋转	r		1	1	1	*
+P	p23	whole	particle	移动,旋转	r		1	1	1	*		n1+n14+n27+n31
 T	下雪天	梦幻		
 R	1	code	0	code once	function set_x(x) snow_x = x return "" end
 R	2	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
@@ -377,14 +494,14 @@ R	3	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40
 R	4	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!$dur*.4!,\3c&H3C7DFF&\bord!line.styleref.outline+u(3)!\blur3)\t(!$dur*.4!,$dur,\3c!line.styleref.color3!\bord!line.styleref.outline!\blur0)}
 R	5	template	0	template pre-line notext loop 24	!maxloop(math.ceil($ldur/160)+6)!!retime("line",math.random(-600,math.max(0,$ldur-900)),0)!!retime("set",line.start_time,line.start_time+math.random(1500,2300))!!set_x(r(-.08,1.08))!{\an7\move(!$lleft+snow_x*$lwidth!,!$lmiddle-u(r(70,90))!,!$lleft+snow_x*$lwidth+u(r(-30,50))!,!$lmiddle+u(r(50,80))!)\bord0\shad0\blur.6\1c&HFFFFFF&\1a&H30&\fscx!u(r(16,40))!\fscy!u(r(16,40))!\fad(350,600)\t(\frz!r(-200,200)!)\p1}m -2 -30 l 2 -30 l 2 -4 l 24 -17 l 26 -13 l 4 0 l 26 13 l 24 17 l 2 4 l 2 30 l -2 30 l -2 4 l -24 17 l -26 13 l -4 0 l -26 -13 l -24 -17 l -2 -4
 R	6	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,420)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.4,\blur22\fscx115\fscy115)}
-P	p24	whole	particle	移动,模糊	r		1	1	1	*
+P	p24	whole	particle	移动,模糊	r		1	1	1	*		n1+n21+n43+n34
 T	十字星光	梦幻		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(300,0)\blur18\fscx150\fscy150\t(0,430,.5,\blur0\fscx100\fscy100)}
 R	3	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!$dur*.3!,\1c&H5AD2FF&\fscx118\fscy118)\t(!$dur*.3!,$dur,\1c!line.styleref.color1!\fscx100\fscy100)}
 R	4	template	2	template syl noblank notext	!retime("syl",0,0)!!retime("set",line.start_time,line.start_time+500)!{\an7\pos(!$right-u(6)!,!$top+u(14)!)\bord0\shad0\blur1.5\1c&HFFFFFF&\fscx0\fscy0\t(0,170,.6,\fscx!u(90)!\fscy!u(90)!\frz25)\t(170,500,\fscx0\fscy0\frz60)\p1}m 0 -40 b 3 -7 7 -3 40 0 b 7 3 3 7 0 40 b -3 7 -7 3 -40 0 b -7 -3 -3 -7 0 -40
 R	5	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,420)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.4,\blur22\fscx115\fscy115)}
-P	p25	whole	particle	缩放,发光			1	1	1	*
+P	p25	whole	particle	缩放,发光			1	1	1	*		n4+n13+n29+n34
 T	化成灰烬	梦幻		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(300,0)\blur18\fscx150\fscy150\t(0,430,.5,\blur0\fscx100\fscy100)}
@@ -392,7 +509,7 @@ R	3	template	2	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle
 R	4	template	1	template syl noblank	!retime("syl",0,250)!{\an5\pos($center,$middle)\1c&HFFB45A&\3c&HFFB45A&\shad0\bord!u(5)!\blur12\fad(60,300)\t(0,!$dur*.4!,\bord!u(9)!)}
 R	5	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,420)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.4,\blur22\fscx115\fscy115)}
 R	6	template	1	template syl noblank notext loop 14	!retime("postline",($si-1)*35+math.random(0,150),0)!!retime("set",line.start_time,line.start_time+math.random(700,1300))!{\an7\move(!$center+r(-.5,.5)*$width!,!$middle+u(r(-26,26))!,!$center+u(r(10,100))!,!$middle-u(r(20,90))!)\bord0\shad0\blur!r(.5,2)!\1c&HDCE6F0&\fscx!u(r(10,32))!\fscy!u(r(10,32))!\fad(60,500)\p1}m -20 0 b -20 -11 -11 -20 0 -20 b 11 -20 20 -11 20 0 b 20 11 11 20 0 20 b -11 20 -20 11 -20 0
-P	p26	whole	particle	移动,模糊	r		1	1	1	*
+P	p26	whole	particle	移动,模糊	r		1	1	1	*		n4+n16+n34+n38
 T	流光底线	梦幻		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\move($center,!$middle+$height!,$center,$middle,0,430)\clip(0,!$top-u(12)!,20000,!$bottom+u(6)!)}
@@ -401,11 +518,11 @@ R	4	template	2	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle
 R	5	template	0	template pre-line notext	!retime("line",-300,300)!{\an7\pos($lcenter,!$lbottom+u(4)!)\bord0\shad0\1c&HFFC878&\blur1\fscx0\fscy!u(6)!\t(0,500,.5,\fscx!$lwidth/30*106!)\t(!$ldur+100!,!$ldur+600!,1.5,\fscx0)\p1}m -15 -15 l 15 -15 l 15 15 l -15 15
 R	6	template	1	template pre-line notext	!retime("line",-300,300)!{\an7\move(!$lleft-u(40)!,!$lbottom+u(4)!,!$lright+u(40)!,!$lbottom+u(4)!,200,!200+math.min($ldur,1800)!)\bord0\shad0\1c&HFFFFFF&\blur6\fscx!u(180)!\fscy!u(16)!\fad(300,300)\p1}m -20 0 b -20 -11 -11 -20 0 -20 b 11 -20 20 -11 20 0 b 20 11 11 20 0 20 b -11 20 -20 11 -20 0
 R	7	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\fad(0,420)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.4,\blur22\fscx115\fscy115)}
-P	p27	whole	particle	裁剪,变色			1	1	1	*
+P	p27	whole	particle	裁剪,变色			1	1	1	*		n8+n15+n40+n34
 T	星尘坠落	梦幻		
 R	1	code	0	code once	function u(x) return math.floor(x * orgline.height / 80 * 10 + .5) / 10 end; function r(a, b) return math.random(math.floor(a * 100), math.floor(b * 100)) / 100 end
 R	2	template	0	template syl noblank	!retime("start2syl",-450+math.min(($si-1)*40,$start),0)!{\an5\pos($center,$middle)\fad(80,0)\fscx20\fscy20\t(0,190,\fscx122\fscy122)\t(190,310,\fscx93\fscy93)\t(310,420,\fscx100\fscy100)}
 R	3	template	1	template syl noblank	!retime("syl",0,0)!{\an5\pos($center,$middle)\t(0,!$dur*.3!,\1c&H5AD2FF&\fscx118\fscy118)\t(!$dur*.3!,$dur,\1c!line.styleref.color1!\fscx100\fscy100)}
 R	4	template	1	template syl noblank notext loop 8	!retime("postline",($si-1)*35+math.random(0,150),0)!!retime("set",line.start_time,line.start_time+math.random(700,1300))!{\an7\move(!$center+r(-.5,.5)*$width!,!$middle+u(r(-20,20))!,!$center+u(r(-40,40))!,!$middle+u(r(50,110))!)\bord0\shad0\blur1\1c&H96E1FF&\fscx!u(r(30,65))!\fscy!u(r(30,65))!\fad(60,400)\t(\fscx0\fscy0\frz!r(-180,180)!)\p1}m 0 -40 b 3 -7 7 -3 40 0 b 7 3 3 7 0 40 b -3 7 -7 3 -40 0 b -7 -3 -3 -7 0 -40
 R	5	template	0	template syl noblank	!retime("syl2end",0,450+($si-1)*35)!{\an5\pos($center,$middle)\t(!$ldur-$end+($si-1)*35!,!$ldur-$end+($si-1)*35+450!,1.6,\fscx0\fscy0\frz-40)}
-P	p28	whole	particle	移动,缩放	r		1	1	1	*
+P	p28	whole	particle	移动,缩放	r		1	1	1	*		n2+n13+n39+n32

@@ -100,76 +100,6 @@ struct Record {
 	}
 };
 
-void ReplaceAll(std::string& text, std::string const& from, std::string const& to) {
-	for (size_t pos = 0; (pos = text.find(from, pos)) != text.npos; pos += to.size()) text.replace(pos, from.size(), to);
-}
-
-/// Make all whole numbers of a part of a text smaller. The ones below 10 aren't times.
-std::string Shorten(std::string const& text) {
-	std::string ret;
-	for (size_t i = 0; i < text.size();) {
-		if (!isdigit(static_cast<unsigned char>(text[i]))) {
-			ret += text[i++];
-			continue;
-		}
-		size_t end = i;
-		while (end < text.size() && (isdigit(static_cast<unsigned char>(text[end])) || text[end] == '.')) ++end;
-		auto number = text.substr(i, end - i);
-		bool time = number.size() > 1 && number.find('.') == number.npos && (i == 0 || (text[i - 1] != '.' && !isalpha(static_cast<unsigned char>(text[i - 1]))));
-		ret += time ? std::to_string((atoi(number.c_str()) * 4 + 4) / 9) : number;
-		i = end;
-	}
-	return ret;
-}
-
-/// The bundled effects appear within 450 ms before a line and disappear
-/// within 450 ms after it. When one sentence follows right after another they
-/// would be on top of each other for that long, so there both have to be
-/// faster, and the old one has to go before the new one is there.
-void Hurry(std::vector<FxRow>& rows) {
-	for (auto& row : rows) {
-		if (row.code) continue;
-		auto& text = row.text;
-		bool entrance = text.starts_with("!retime(\"start2syl\",-4"), exit = text.starts_with("!retime(\"syl2end\",0,4");
-		ReplaceAll(text, "-450+math.min(($si-1)*40,$start)", "-200+math.min(($si-1)*18,$start)");
-		ReplaceAll(text, "(\"syl2end\",0,450+($si-1)*35)", "(\"syl2end\",0,math.max(60-$ldur+$end,($si-1)*16-60))");
-		ReplaceAll(text, "!$ldur-$end+($si-1)*35!", "!math.max(0,$ldur-$end+($si-1)*16-260)!");
-		ReplaceAll(text, "!$ldur-$end+($si-1)*35+450!", "!math.max(60,$ldur-$end+($si-1)*16-60)!");
-		if (text.find("(\"start2syl\",-250,0)") != text.npos || text.find("(\"syl2end\",0,250)") != text.npos || text.find("(\"line\",-250,250)") != text.npos || text.find("(\"line\",0,250)") != text.npos || text.find(",$lend+250)") != text.npos) {
-			ReplaceAll(text, ",$lend+250)", ",$lend-60)");
-			ReplaceAll(text, "$lstart-250", "$lstart-200");
-			ReplaceAll(text, "(\"start2syl\",-250,0)", "(\"start2syl\",-200,0)");
-			ReplaceAll(text, "(\"syl2end\",0,250)", "(\"syl2end\",0,math.max(60-$ldur+$end,-60))");
-			ReplaceAll(text, "(\"line\",-250,250)", "(\"line\",-200,-60)");
-			ReplaceAll(text, "(\"line\",0,250)", "(\"line\",0,-60)");
-			ReplaceAll(text, "\\fad(250,", "\\fad(200,");
-			// Time before the first syllable
-			ReplaceAll(text, "\\k25", "\\k20");
-			ReplaceAll(text, ",250)", ",200)");
-		}
-		if (!entrance && !exit) continue;
-		for (std::string tag : {"\\t(", "\\fad(", "\\move("}) {
-			// The other times of the end are already right
-			if (exit && tag[1] != 'f') continue;
-			for (size_t pos = 0; (pos = text.find(tag, pos)) != text.npos;) {
-				size_t begin = pos += tag.size(), end = begin, depth = 1, args = 1;
-				std::vector<size_t> starts{begin};
-				for (; end < text.size(); ++end) {
-					if (tag[1] == 't' && text[end] == '\\') break;
-					if (text[end] == '(') ++depth;
-					if (text[end] == ')' && !--depth) break;
-					if (text[end] == ',' && depth == 1) starts.push_back(end + 1), ++args;
-				}
-				if (tag[1] == 'm') {
-					if (args < 6) continue;
-					begin = starts[4];
-				}
-				text.replace(begin, end - begin, Shorten(text.substr(begin, end - begin)));
-			}
-		}
-	}
-}
-
 std::string FromPeople(wxString text) {
 	text.Replace(wxString::FromUTF8(" ⏎ "), "\\N");
 	text.Replace(wxString::FromUTF8("⏎"), "\\N");
@@ -233,27 +163,24 @@ SimpleEffect SimpleEffect::Read(std::string const& text) {
 	return ret;
 }
 
+FxRecipe SimpleEffect::Recipe() const {
+	if (id.empty()) return {};
+	FxRecipe recipe;
+	if (id[0] == '=') recipe = FxRecipe::Read(id.substr(1));
+	else if (auto item = FxLibrary::Get().Find(id)) recipe = FxRecipe::Read(item->recipe.empty() ? id : item->recipe);
+	for (auto& piece : recipe.pieces) {
+		if (strength != 1) piece.strength = strength;
+		for (auto const& [from, to] : colours) piece.colours[from] = to;
+	}
+	return recipe;
+}
+
 std::vector<FxRow> SimpleEffect::Rows(bool quick) const {
+	if (!id.empty() && id[0] == '=') return Recipe().Rows(true, quick);
 	auto item = FxLibrary::Get().Find(id);
 	if (!item) return {};
-	auto rows = item->rows;
-	auto params = FindFxParams(rows);
-	for (auto& param : params) {
-		if (param.type == FxParam::COLOUR) {
-			auto it = colours.find(param.colour);
-			if (it != colours.end()) param.new_colour = it->second;
-		}
-		if (strength != 1 && param.label == "Amount") param.value = strength ? 170 : 50;
-	}
-	rows = ApplyFxParams(std::move(rows), params);
-	if (strength != 1)
-		// All distances of the bundled effects go through one function
-		for (auto& row : rows) {
-			static const std::string size = "orgline.height / 80 * 10";
-			auto pos = row.code ? row.text.find(size) : row.text.npos;
-			if (pos != row.text.npos) row.text.insert(pos + size.size(), strength ? " * 1.5" : " * .6");
-		}
-	if (quick) Hurry(rows);
+	auto rows = AdjustFxRows(item->rows, strength, colours);
+	if (quick) HurryFxRows(rows);
 	int n = 0;
 	for (auto& row : rows) row.number = ++n;
 	return rows;
@@ -785,7 +712,10 @@ void SimpleModel::Import(Lyrics const& lyrics) {
 SimpleEffect SimpleModel::GetEffect(int n) const {
 	if (n < 0 || n >= static_cast<int>(sentences.size())) return {};
 	auto effect = SimpleEffect::Read(GetExtra(*sentences[n].main, effect_key));
-	return FxLibrary::Get().Find(effect.id) ? effect : SimpleEffect();
+	auto recipe = effect.Recipe();
+	// The library of somebody else can be a smaller one
+	bool known = std::any_of(recipe.pieces.begin(), recipe.pieces.end(), [](FxPiece const& piece) { return piece.Item(); });
+	return known ? effect : SimpleEffect();
 }
 
 void SimpleModel::SetEffect(int n, SimpleEffect const& effect, wxWindow *parent, int merge) {

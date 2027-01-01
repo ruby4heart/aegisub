@@ -89,7 +89,8 @@ def main(items_file, split_file, out, strips=None):
             flags = 'm' * any(it['mod'] for it in mine) + 'r' * any(it['random'] for it in mine) + 'c' * any(it['unit'] == 'char' for it in mine) + 'h' * (wid in heavy)
             kinds = {it['kind'] for it in mine}
             kind = 'image' if 'image' in kinds else 'particle' if 'particle' in kinds else 'shape' if 'shape' in kinds else 'text'
-            lines.append('\t'.join(['P', wid, 'whole', kind, ','.join(tags), flags, like if like != wid else '', str(k + 1), str(len(styles)), '1', ','.join(map(str, ns))]))
+            lines.append('\t'.join(['P', wid, 'whole', kind, ','.join(tags), flags, like if like != wid else '', str(k + 1), str(len(styles)), '1', ','.join(map(str, ns)),
+                                    '', '+'.join(collections.OrderedDict.fromkeys(it['dup'] or it['id'] for it in mine))]))
             ids.append(wid)
     os.makedirs(out, exist_ok=True)
     open(os.path.join(out, 'library.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')

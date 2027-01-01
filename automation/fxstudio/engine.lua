@@ -54,6 +54,14 @@ end
 include "../autoload/kara-templater.lua"
 include "../autoload/keep-positions.lua"
 
+-- Many templates spread colours over the syllables of a line with (i-1)/(n-1),
+-- which isn't a number if there is only one
+local real_hsv = HSV_to_RGB
+function HSV_to_RGB(h, s, v)
+	if h - h ~= 0 then h = 0 end
+	return real_hsv(h, s, v)
+end
+
 -- The nth random number of a row only depends on the seed and on what the row
 -- looks like without its numbers and colours. That way neither adding another
 -- effect nor adjusting one shuffles everything.

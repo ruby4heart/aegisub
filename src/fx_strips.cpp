@@ -13,6 +13,8 @@
 // OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 #include "fx_strips.h"
 
+#include "fx_recipe.h"
+
 #include "ass_style.h"
 #include "include/aegisub/subtitles_provider.h"
 #include "video_frame.h"
@@ -104,6 +106,9 @@ FxScene MakeScene(FxItem const& item) {
 		fill[0].text = "!retime(\"line\",0,0)!{\\an5\\pos($center,$middle)\\alpha&H60&}";
 		scene.rows.insert(scene.rows.begin(), fill.begin(), fill.end());
 	}
+	else if (std::all_of(item.rows.begin(), item.rows.end(), [](FxRow const& row) { return row.code; }))
+		// Pieces which hide the text
+		FillFxRows(scene.rows, {&item});
 	return scene;
 }
 

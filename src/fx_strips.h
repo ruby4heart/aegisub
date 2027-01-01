@@ -45,5 +45,9 @@ namespace fx_strip {
 std::shared_ptr<VideoFrame> MakeFxBackground(int width, int height);
 
 /// Rows which show the text in the phases of the line no other row takes care of
-/// @param has Whether there is an effect for the text while it comes in, is sung, goes out
+/// Each parameter says whether there is an effect which shows the text before, while or after it is sung
 std::vector<FxRow> MakeFillRows(bool in, bool sing, bool out);
+
+/// Measure what pieces do to the text, see fx_check.cpp
+/// @param job "index/count;folder"
+void CheckFxPieces(std::string const& job);

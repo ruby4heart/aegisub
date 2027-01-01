@@ -9038,3 +9038,135 @@ msgstr "完成 %d%%，不到一分钟就好"
 #, c-format
 msgid "%d × %d. The video is going to look exactly like the preview."
 msgstr "%d × %d，导出的视频和预览里看到的一模一样。"
+
+msgid "Coming in"
+msgstr "出现"
+
+msgid "Word by word"
+msgstr "逐字"
+
+msgid "Going away"
+msgstr "退场"
+
+msgid "The whole line"
+msgstr "整行"
+
+msgid "Click here, then choose a piece below"
+msgstr "点这里，再从下面挑一块"
+
+msgid "Take this piece away"
+msgstr "拿掉这一块"
+
+#, c-format
+msgid "\"%s\" jumps a little next to the others. Another piece would look better."
+msgstr "「%s」和旁边的接不太顺，换一块会更好看。"
+
+msgid "How do the words appear?"
+msgstr "出现：字怎么冒出来？"
+
+msgid "What does a word do at the moment it is sung?"
+msgstr "逐字：唱到哪个字，那个字做什么？"
+
+msgid "How do the words go away?"
+msgstr "退场：唱完以后怎么离开？"
+
+msgid "Something for the whole sentence, from its start to its end"
+msgstr "整行：从头到尾作用在整句上"
+
+msgid "Small things which fly around. You can have several of them."
+msgstr "粒子：飞来飞去的小东西，可以放好几块"
+
+msgid "That's enough flying around. Click on one of the six to replace it."
+msgstr "已经放了六块粒子，够热闹了。想换的话，先点一下其中一块。"
+
+msgid "This piece does several things at once, so it takes the place of the others."
+msgstr "这一块同时管好几步，所以占了旁边的位置。"
+
+msgid "Put a few pieces together first."
+msgstr "先拼几块再收藏吧。"
+
+#, c-format
+msgid "My effect %d"
+msgstr "我的特效 %d"
+
+msgid "What should it be called?"
+msgstr "给它起个名字："
+
+msgid "Keep this effect"
+msgstr "收藏这个特效"
+
+#, c-format
+msgid "Kept \"%s\". You find it under Effects, My own."
+msgstr "「%s」收好了，在“特效 → 我的收藏”里能找到。"
+
+msgid "Delete this effect"
+msgstr "删除这个特效"
+
+msgid "Recommended"
+msgstr "推荐"
+
+msgid "Change it"
+msgstr "拆开改"
+
+msgid "Take this effect apart and replace pieces of it"
+msgstr "把这个特效拆成零件，换掉其中几块"
+
+msgid "Keep it"
+msgstr "收藏"
+
+msgid "Keep what you have put together, so that you can use it for other songs, too"
+msgstr "把拼好的特效存下来，以后做别的歌也能用"
+
+msgid "Nothing of this kind"
+msgstr "没有这一类的零件"
+
+msgid "You don't have any effects of your own yet.\nPut one together from pieces and keep it."
+msgstr "这里还是空的。\n去“自己拼”里拼一个，再点“收藏”。"
+
+msgid "Click on a place, then choose a piece below. Every combination works."
+msgstr "先点一格，再从下面挑一块放进去，怎么拼都行。"
+
+msgid "Build your own"
+msgstr "自己拼"
+
+msgid "Ready-made effects"
+msgstr "现成的特效"
+
+msgid "Put your own effect together from small pieces"
+msgstr "用小零件拼出自己的特效"
+
+msgid "Switch off"
+msgstr "先关掉"
+
+msgid "Switch on"
+msgstr "打开"
+
+msgid "Take apart"
+msgstr "拆成零件"
+
+msgid "This piece doesn't fit smoothly to the others"
+msgstr "这一块和别的接不太顺，会有一点跳"
+
+msgid "Double-click effects on the left to put them together"
+msgstr "双击左边的零件，拼到上面的板子里"
+
+msgid "Replace the complete effect with its pieces, so that you can change them"
+msgstr "把整套特效换成它的零件，想改哪块改哪块"
+
+msgid "Add its pieces"
+msgstr "拆成零件再加入"
+
+msgid "Puzzle"
+msgstr "拼图"
+
+msgid "Every effect is a puzzle"
+msgstr "每个特效都能拆开"
+
+msgid "Click on \"Build your own\" up here. The effect you have just chosen is taken apart into its pieces there."
+msgstr "点一下上面的“自己拼”，刚才选的特效就会拆成一块一块的零件。"
+
+msgid "Make your own effect"
+msgstr "拼一个只属于你的特效"
+
+msgid "Click on a place of the board, then on one of the pieces below. Whatever you put together fits. \"Surprise me\" puts one together for you, and \"Keep it\" saves it for other songs."
+msgstr "先点拼图板上的一格，再点下面的一块零件，就换上去了，怎么拼都行。没主意就点“帮我挑”；拼好了点“收藏”，下一首歌还能用。"

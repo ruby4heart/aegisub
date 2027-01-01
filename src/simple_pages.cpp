@@ -25,10 +25,13 @@
 #include "dialogs.h"
 #include "font_picker.h"
 #include "format.h"
+#include "fx_board.h"
 #include "fx_gallery.h"
 #include "fx_images.h"
 #include "fx_library.h"
 #include "fx_params.h"
+#include "fx_recipe.h"
+#include "fx_strips.h"
 #include "include/aegisub/context.h"
 #include "libresrc/libresrc.h"
 #include "lyrics_import.h"
@@ -39,14 +42,18 @@
 #include "theme.h"
 #include "utils.h"
 #include "video_controller.h"
+#include "video_frame.h"
 
 #include <libaegisub/fs.h>
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <random>
+#include <wx/menu.h>
 #include <wx/sizer.h>
 #include <wx/stc/stc.h>
+#include <wx/textdlg.h>
 #include <wx/utils.h>
 
 namespace {
@@ -605,6 +612,19 @@ class LookPage final : public SimplePage {
 	flat::Segments *tabs;
 	wxPanel *effects, *looks;
 
+	// Pieces
+	bool puzzle = false;
+	flat::Text *head;
+	FxBoard *board;
+	flat::Text *board_hint;
+	flat::Chips *kinds;
+	std::vector<std::string> kind_names;
+	FxPlace place = FxPlace::In;
+	int piece = -1;            ///< Number in the recipe
+	wxBoxSizer *first_row;
+	flat::Button *keep, *apart;
+	FxWorker saver;
+
 	// Effects
 	flat::Chips *groups;
 	std::vector<std::string> group_names;
@@ -625,6 +645,19 @@ class LookPage final : public SimplePage {
 	wxTimer queue_timer;
 
 	int Target() const { return only_one ? std::max(0, model.Current()) : -1; }
+
+	/// Own effects are in the file with everything they consist of, so that it
+	/// works for others as well
+	static std::string IdOf(FxItem const& item) {
+		return item.origin == FxItem::Mine && !item.recipe.empty() ? "=" + item.recipe : item.id;
+	}
+
+	/// The effect of the library with that id
+	static FxItem const *Known(std::string const& id) {
+		auto const& all = FxLibrary::Get().Items();
+		auto it = std::find_if(all.begin(), all.end(), [&](auto const& item) { return IdOf(*item) == id; });
+		return id.empty() || it == all.end() ? nullptr : it->get();
+	}
 
 	/// Effect which is shown as chosen
 	SimpleEffect Chosen() const {
@@ -657,7 +690,205 @@ class LookPage final : public SimplePage {
 		view.PlaySentence(n);
 	}
 
+	// ---------------------------------------------------------- Pieces
+
+	static std::mt19937& Random() {
+		static std::mt19937 random{std::random_device{}()};
+		return random;
+	}
+
+	/// Was it checked that the piece works together with all others?
+	static bool IsUsable(FxItem const& item) {
+		return item.phase != FxItem::Whole && !item.heavy && item.quality == 2 && item.origin != FxItem::Mine;
+	}
+
+	/// Places in which a piece is offered
+	static bool FitsTo(FxItem const& item, FxPlace place) {
+		if (GetFxLength(item) == 3) return place == FxPlace::Line;
+		return GetFxPlace(item) == place;
+	}
+
+	void ShowBoard() {
+		auto recipe = Chosen().Recipe();
+		std::vector<FxBoard::Piece> pieces;
+		bool taken[4] = {};
+		wxString trouble;
+		for (size_t i = 0; i < recipe.pieces.size(); ++i) {
+			auto item = recipe.pieces[i].Item();
+			if (!item) continue;
+			FxBoard::Piece shown;
+			shown.id = static_cast<int>(i);
+			shown.place = GetFxPlace(*item);
+			shown.length = std::max(1, GetFxLength(*item));
+			shown.name = FxItemTitle(*item);
+			shown.trouble = item->phase != FxItem::Whole && item->quality < 2;
+			board->Fit(shown, taken);
+			if (shown.trouble && trouble.empty()) trouble = shown.name;
+			pieces.push_back(std::move(shown));
+		}
+		board->Set(std::move(pieces), place, piece < static_cast<int>(recipe.pieces.size()) ? piece : -1);
+		if (trouble.empty())
+			board_hint->SetText(PlaceHint());
+		else
+			board_hint->SetText(fmt_tl("\"%s\" jumps a little next to the others. Another piece would look better.", trouble));
+	}
+
+	wxString PlaceHint() const {
+		switch (place) {
+			case FxPlace::In: return _("How do the words appear?");
+			case FxPlace::Sing: return _("What does a word do at the moment it is sung?");
+			case FxPlace::Out: return _("How do the words go away?");
+			case FxPlace::Line: return _("Something for the whole sentence, from its start to its end");
+			default: return _("Small things which fly around. You can have several of them.");
+		}
+	}
+
+	void ShowPieces() {
+		auto const& kind = kind_names[std::max(0, kinds->GetSelection())];
+		std::vector<FxItem const *> items;
+		for (auto const& item : FxLibrary::Get().Items()) {
+			if (!IsUsable(*item) || !FitsTo(*item, place)) continue;
+			if (kind.empty() ? item->origin != FxItem::Original : !item->like.empty() || (kind != "*" && std::find(item->tags.begin(), item->tags.end(), kind) == item->tags.end())) continue;
+			items.push_back(item.get());
+		}
+		gallery->SetItems(std::move(items));
+		SelectPiece();
+	}
+
+	void SelectPiece() {
+		auto recipe = Chosen().Recipe();
+		gallery->Select(piece >= 0 && piece < static_cast<int>(recipe.pieces.size()) ? recipe.pieces[piece].id : "");
+	}
+
+	void ChoosePlace(FxPlace new_place, int id) {
+		bool other = new_place != place;
+		place = new_place;
+		piece = id;
+		ShowBoard();
+		if (other || gallery->GetSelection() == nullptr) ShowPieces();
+		else SelectPiece();
+		UpdateOptions();
+	}
+
+	/// Use other pieces
+	void UseRecipe(FxRecipe const& recipe, int chosen) {
+		auto effect = Chosen();
+		effect.id = recipe.pieces.empty() ? "" : "=" + recipe.Write();
+		effect.strength = 1;
+		effect.colours.clear();
+		piece = chosen;
+		Use(effect);
+		ShowBoard();
+		UpdateOptions();
+	}
+
+	void PutPiece(FxItem const& item) {
+		auto recipe = Chosen().Recipe();
+		FxPiece added;
+		added.id = item.id;
+		int instead = -1;
+		if (GetFxPlace(item) == FxPlace::Extra) {
+			auto same = std::find_if(recipe.pieces.begin(), recipe.pieces.end(), [&](FxPiece const& p) { return p.id == item.id; });
+			if (same != recipe.pieces.end()) {
+				piece = static_cast<int>(same - recipe.pieces.begin());
+				ShowBoard();
+				UpdateOptions();
+				return PlayOne();
+			}
+			if (piece >= 0 && piece < static_cast<int>(recipe.pieces.size()) && GetFxPlace(*recipe.pieces[piece].Item()) == FxPlace::Extra) instead = piece;
+			int count = std::count_if(recipe.pieces.begin(), recipe.pieces.end(), [](FxPiece const& p) { auto i = p.Item(); return i && GetFxPlace(*i) == FxPlace::Extra; });
+			if (instead < 0 && count >= 6) return view.Say(_("That's enough flying around. Click on one of the six to replace it."));
+		}
+		int n = recipe.Put(std::move(added), instead);
+		bool several = GetFxLength(item) > 1;
+		UseRecipe(recipe, n);
+		if (several) view.Say(_("This piece does several things at once, so it takes the place of the others."));
+	}
+
+	void RemovePiece(int id) {
+		auto recipe = Chosen().Recipe();
+		if (id < 0 || id >= static_cast<int>(recipe.pieces.size())) return;
+		place = GetFxPlace(*recipe.pieces[id].Item());
+		recipe.pieces.erase(recipe.pieces.begin() + id);
+		UseRecipe(recipe, -1);
+		ShowPieces();
+	}
+
+	/// Put any pieces together
+	void AnyRecipe() {
+		auto any = [&](FxPlace wanted, int length) -> FxItem const * {
+			std::vector<FxItem const *> items;
+			for (auto const& item : FxLibrary::Get().Items())
+				// Not those which only hide the text
+				if (IsUsable(*item) && item->origin == FxItem::Original && !item->mod && std::any_of(item->rows.begin(), item->rows.end(), [](FxRow const& row) { return !row.code; }) && GetFxPlace(*item) == wanted && GetFxLength(*item) == length) items.push_back(item.get());
+			return items.empty() ? nullptr : items[Random()() % items.size()];
+		};
+		FxRecipe recipe;
+		auto put = [&](FxItem const *item) { if (item) { FxPiece p; p.id = item->id; recipe.Put(std::move(p)); } };
+		for (auto p : {FxPlace::In, FxPlace::Sing, FxPlace::Out}) put(any(p, 1));
+		if (Random()() % 5 < 2) put(any(FxPlace::Line, 0));
+		for (int n = 1 + Random()() % 2; n > 0; --n) put(any(FxPlace::Extra, 0));
+		place = FxPlace::In;
+		UseRecipe(recipe, 0);
+		ShowPieces();
+	}
+
+	void KeepMine() {
+		auto effect = Chosen();
+		auto recipe = effect.Recipe();
+		if (recipe.pieces.empty()) return view.Say(_("Put a few pieces together first."));
+		int n = 1;
+		auto const& all = FxLibrary::Get().Items();
+		auto taken = [&](wxString const& name) { return std::any_of(all.begin(), all.end(), [&](auto const& item) { return item->origin == FxItem::Mine && to_wx(item->title) == name; }); };
+		while (taken(fmt_tl("My effect %d", n))) ++n;
+		wxTextEntryDialog dialog(&view, _("What should it be called?"), _("Keep this effect"), fmt_tl("My effect %d", n));
+		theme::Apply(&dialog);
+		if (dialog.ShowModal() != wxID_OK) return;
+		auto name = dialog.GetValue().Strip(wxString::both);
+		if (name.empty()) return;
+
+		FxItem item;
+		item.title = from_wx(name);
+		item.phase = FxItem::Whole;
+		item.kind = FxItem::Particle;
+		item.places = "iso";
+		item.quality = 2;
+		item.recipe = recipe.Write();
+		item.rows = recipe.Rows();
+		for (auto const& p : recipe.pieces) {
+			auto part = p.Item();
+			if (!part) continue;
+			item.mod = item.mod || part->mod;
+			item.random = item.random || part->random;
+			if (item.style.empty()) item.style = part->style;
+			for (auto const& tag : part->tags)
+				if (std::find(item.tags.begin(), item.tags.end(), tag) == item.tags.end()) item.tags.push_back(tag);
+		}
+		auto saved = FxLibrary::Get().SaveMine(std::move(item));
+		auto pictures = std::make_shared<std::vector<std::shared_ptr<VideoFrame>>>();
+		saver.Add(fx_strip::MakeScene(*saved), fx_strip::MakeShot(), nullptr, [=, this, id = saved->id](int, std::shared_ptr<VideoFrame> frame, int) {
+			pictures->push_back(std::move(frame));
+			if (pictures->size() < static_cast<size_t>(fx_strip::frames)) return;
+			auto data = fx_strip::Join(*pictures);
+			std::ofstream(FxLibrary::StripFile(id), std::ios::binary).write(data.data(), data.size());
+			gallery->Forget(id);
+		});
+		view.Say(fmt_tl("Kept \"%s\". You find it under Effects, My own.", name), 6000);
+	}
+
+	void ShowMenu(FxItem const& item, wxPoint pos) {
+		if (item.origin != FxItem::Mine) return;
+		wxMenu menu;
+		menu.Append(1, _("Delete this effect"));
+		if (gallery->GetPopupMenuSelectionFromUser(menu, pos) != 1) return;
+		FxLibrary::Get().RemoveMine(std::string(item.id));
+		ShowGroup();
+	}
+
+	// ---------------------------------------------------------- Effects
+
 	void ShowGroup() {
+		if (puzzle) return ShowPieces();
 		int selection = std::max(0, groups->GetSelection());
 		auto const& name = group_names[selection];
 		std::vector<FxItem const *> items;
@@ -668,18 +899,34 @@ class LookPage final : public SimplePage {
 				items.push_back(item.get());
 		}
 		gallery->SetItems(std::move(items));
-		gallery->Select(Chosen().id);
+		auto known = Known(Chosen().id);
+		gallery->Select(known ? known->id : "");
 	}
 
 	void UpdateOptions() {
 		auto effect = Chosen();
 		bool any = !effect.id.empty();
-		gallery->Select(effect.id);
+		auto recipe = effect.Recipe();
+		auto known = Known(effect.id);
+		if (!puzzle) gallery->Select(known ? known->id : "");
 		scope->SetSelection(only_one);
-		strength->SetSelection(effect.strength);
-		strength->Enable(any);
-		auto item = any ? FxLibrary::Get().Find(effect.id) : nullptr;
-		other->Enable(item && item->random);
+		// What can be adjusted is the whole effect or one of its pieces
+		FxPiece shown;
+		if (puzzle) {
+			if (piece >= 0 && piece < static_cast<int>(recipe.pieces.size())) shown = recipe.pieces[piece];
+		}
+		else if (any) {
+			shown.id = known ? known->id : effect.id;
+			shown.strength = effect.strength;
+			shown.colours = effect.colours;
+		}
+		auto item = shown.Item();
+		if (!puzzle && any && !item) item = known;
+		strength->SetSelection(shown.strength);
+		strength->Enable(puzzle ? item != nullptr : any);
+		apart->Enable(any);
+		keep->Enable(any);
+		other->Enable(std::any_of(recipe.pieces.begin(), recipe.pieces.end(), [](FxPiece const& p) { auto i = p.Item(); return i && i->random; }));
 		none->Enable(any || model.HasOtherEffects());
 		translation->Show(model.IsBilingual());
 		translation->Enable(any);
@@ -692,18 +939,18 @@ class LookPage final : public SimplePage {
 				if (param.type != FxParam::COLOUR || count == 5) continue;
 				if (param.colour == "FFFFFF" || param.colour == "000000") continue;
 				++count;
-				auto now = effect.colours.count(param.colour) ? effect.colours[param.colour] : param.colour;
+				auto now = shown.colours.count(param.colour) ? shown.colours[param.colour] : param.colour;
 				long bgr = strtol(now.c_str(), nullptr, 16);
 				auto dot = new flat::ColourDot(options, "", _("Colour of the effect, click to change it"), [=, this] {
 					// The dots are made again when something changes
 					CallAfter([=, this] {
 						GetColorFromUser(this, agi::Color(bgr & 255, bgr >> 8 & 255, bgr >> 16 & 255), false, [&](agi::Color colour) { picked = ToBGR(colour); });
 						if (picked.empty()) return;
-						auto next = effect;
+						auto next = shown;
 						next.colours[param.colour] = picked;
 						if (picked == param.colour) next.colours.erase(param.colour);
 						picked.clear();
-						Use(next);
+						Adjust(next);
 					});
 				});
 				dot->SetColour(wxColour(bgr & 255, bgr >> 8 & 255, bgr >> 16 & 255));
@@ -715,6 +962,20 @@ class LookPage final : public SimplePage {
 	}
 	std::string picked;
 
+	/// Use the effect or the chosen piece with other settings
+	void Adjust(FxPiece const& changed) {
+		auto effect = Chosen();
+		if (!puzzle) {
+			effect.strength = changed.strength;
+			effect.colours = changed.colours;
+			return Use(effect);
+		}
+		auto recipe = effect.Recipe();
+		if (piece < 0 || piece >= static_cast<int>(recipe.pieces.size())) return;
+		recipe.pieces[piece] = changed;
+		UseRecipe(recipe, piece);
+	}
+
 	void MakeEffects() {
 		effects = new wxPanel(this, -1, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL | wxCLIP_CHILDREN);
 		theme::Apply(effects);
@@ -723,11 +984,11 @@ class LookPage final : public SimplePage {
 
 		std::vector<wxString> labels{_("All")};
 		group_names = {"all"};
-		bool others = false, mine = false;
+		bool others = false;
 		for (auto const& item : FxLibrary::Get().Items()) {
 			if (item->phase != FxItem::Whole || item->heavy) continue;
-			if (item->origin == FxItem::Mine) mine = true;
-			else if (item->origin == FxItem::Original && item->id[0] == 'p') {
+			if (item->origin == FxItem::Mine) continue;
+			if (item->origin == FxItem::Original && item->id[0] == 'p') {
 				if (std::find(group_names.begin(), group_names.end(), item->source) != group_names.end()) continue;
 				group_names.push_back(item->source);
 				labels.push_back(wxGetTranslation(to_wx(item->source)));
@@ -735,21 +996,38 @@ class LookPage final : public SimplePage {
 			else
 				others = true;
 		}
-		if (mine) group_names.push_back("mine"), labels.push_back(_("My own"));
+		group_names.push_back("mine"), labels.push_back(_("My own"));
 		if (others) group_names.push_back("*"), labels.push_back(_("Many more"));
 		groups = new flat::Chips(effects, labels, false, [this] { ShowGroup(); });
 		groups->SetMinSize(wxSize(-1, groups->Layout(FromDIP(394))));
 		groups->SetSelection(0);
+
+		board = new FxBoard(effects, FromDIP(394));
+		board->on_select = [this](FxPlace new_place, int id) { CallAfter([=, this] { ChoosePlace(new_place, id); }); };
+		board->on_remove = [this](int id) { CallAfter([=, this] { RemovePiece(id); }); };
+		board_hint = new flat::Text(effects, PlaceHint(), flat::Text::LABEL);
+		kind_names = {"", "*", "移动", "缩放", "旋转", "变色", "发光"};
+		std::vector<wxString> kind_labels{_("Recommended"), _("All")};
+		for (size_t i = 2; i < kind_names.size(); ++i) kind_labels.push_back(wxGetTranslation(to_wx(kind_names[i])));
+		kinds = new flat::Chips(effects, kind_labels, false, [this] { ShowPieces(); });
+		kinds->SetMinSize(wxSize(-1, kinds->Layout(FromDIP(394))));
+		kinds->SetSelection(0);
 		all->Add(groups, wxSizerFlags().Expand());
+		all->Add(board, wxSizerFlags().Expand());
+		all->Add(board_hint, wxSizerFlags().Expand().Border(wxTOP | wxBOTTOM, gap));
+		all->Add(kinds, wxSizerFlags().Expand());
 
 		auto area = new wxBoxSizer(wxHORIZONTAL);
 		gallery = new FxGallery(effects);
 		gallery->SetSimple();
 		gallery->SetMinSize(FromDIP(wxSize(200, 120)));
+		gallery->on_menu = [this](FxItem const& item, wxPoint pos) { ShowMenu(item, pos); };
 		gallery->on_select = [this](FxItem const& item) {
+			if (puzzle) return CallAfter([=, this, id = item.id] { if (auto found = FxLibrary::Get().Find(id)) PutPiece(*found); });
 			auto effect = Chosen();
-			if (effect.id != item.id) {
-				effect.id = item.id;
+			auto id = IdOf(item);
+			if (effect.id != id) {
+				effect.id = id;
 				effect.colours.clear();
 				effect.seed = 1;
 			}
@@ -770,14 +1048,15 @@ class LookPage final : public SimplePage {
 			return ret;
 		};
 		auto first = new wxBoxSizer(wxHORIZONTAL);
+		first_row = first;
 		first->Add(button(_("Surprise me"), GETBUNDLE(easy_magic, 18), _("Choose any of the effects"), [this] {
+			if (puzzle) return AnyRecipe();
 			std::vector<FxItem const *> items;
 			auto now = Chosen().id;
 			for (auto const& item : FxLibrary::Get().Items())
 				if (item->phase == FxItem::Whole && item->origin == FxItem::Original && item->id[0] == 'p' && item->id != now) items.push_back(item.get());
 			if (items.empty()) return;
-			static std::mt19937 random{std::random_device{}()};
-			auto item = items[random() % items.size()];
+			auto item = items[Random()() % items.size()];
 			groups->SetSelection(0);
 			SimpleEffect effect;
 			effect.id = item->id;
@@ -791,16 +1070,28 @@ class LookPage final : public SimplePage {
 			Use(effect);
 		});
 		none = button(_("No effect"), GETBUNDLE(easy_none, 18), _("Only show the text"), [this] { Use({}); });
+		apart = button(_("Change it"), GETBUNDLE(easy_puzzle, 18), _("Take this effect apart and replace pieces of it"), [this] { ShowTab(1); });
+		keep = button(_("Keep it"), GETBUNDLE(easy_save, 18), _("Keep what you have put together, so that you can use it for other songs, too"), [this] { CallAfter([this] { KeepMine(); }); });
 		first->Add(other, wxSizerFlags().Border(wxLEFT, gap));
 		first->Add(none, wxSizerFlags().Border(wxLEFT, gap));
+		first->Add(apart, wxSizerFlags().Border(wxLEFT, gap));
+		first->Add(keep, wxSizerFlags().Border(wxLEFT, gap));
 		lines->Add(first);
 
 		auto name = [&](wxString const& label) { return new flat::Text(options, label, flat::Text::LABEL); };
 		auto line = new wxBoxSizer(wxHORIZONTAL);
 		strength = new flat::Segments(options, {_("Soft"), _("Normal"), _("Strong")}, {_("Less movement"), _("As in the picture"), _("More movement")}, [this](int n) {
 			auto effect = Chosen();
-			effect.strength = n;
-			Use(effect);
+			FxPiece changed;
+			if (puzzle) {
+				auto recipe = effect.Recipe();
+				if (piece < 0 || piece >= static_cast<int>(recipe.pieces.size())) return;
+				changed = recipe.pieces[piece];
+			}
+			else
+				changed.colours = effect.colours;
+			changed.strength = n;
+			Adjust(changed);
 		});
 		dots = new wxBoxSizer(wxHORIZONTAL);
 		line->Add(name(_("Movement")), wxSizerFlags().Center().Border(wxRIGHT, gap));
@@ -1009,24 +1300,39 @@ class LookPage final : public SimplePage {
 	void ShowTab(int n) {
 		Flush();
 		tabs->SetSelection(n);
-		effects->Show(n == 0);
-		looks->Show(n == 1);
-		if (n == 1) {
+		effects->Show(n < 2);
+		looks->Show(n == 2);
+		if (n == 2) {
 			view.Stop();
 			MakeControls();
 			ShowText();
 		}
-		else
+		else {
+			puzzle = n == 1;
+			groups->Show(!puzzle);
+			for (wxWindow *part : std::initializer_list<wxWindow *>{board, board_hint, kinds}) part->Show(puzzle);
+			apart->Show(!puzzle);
+			head->SetText(puzzle ? _("Click on a place, then choose a piece below. Every combination works.") : _("Click on an effect and it's played at once. You can change your mind as often as you want."));
+			keep->Show(puzzle);
+			gallery->SetEmptyText(puzzle ? _("Nothing of this kind") : _("You don't have any effects of your own yet.\nPut one together from pieces and keep it."));
+			if (puzzle) {
+				piece = Chosen().Recipe().pieces.empty() ? -1 : 0;
+				if (auto recipe = Chosen().Recipe(); piece == 0 && recipe.pieces[0].Item()) place = GetFxPlace(*recipe.pieces[0].Item());
+				ShowBoard();
+			}
+			ShowGroup();
 			UpdateOptions();
+			effects->Layout();
+		}
 		Layout();
 		Refresh();
 	}
 
 public:
 	LookPage(wxWindow *parent, SimpleView& view) : SimplePage(parent, view) {
-		AddHead(_("Choose the look"), _("Click on an effect and it's played at once. You can change your mind as often as you want."));
+		head = AddHead(_("Choose the look"), _("Click on an effect and it's played at once. You can change your mind as often as you want."));
 		int pad = FromDIP(18);
-		tabs = new flat::Segments(this, {_("Effects"), _("Font and colours")}, {"", ""}, [this](int n) { ShowTab(n); });
+		tabs = new flat::Segments(this, {_("Effects"), _("Build your own"), _("Font and colours")}, {_("Ready-made effects"), _("Put your own effect together from small pieces"), ""}, [this](int n) { ShowTab(n); });
 		rows->AddSpacer(FromDIP(12));
 		rows->Add(tabs, wxSizerFlags().Border(wxLEFT | wxRIGHT, pad));
 		MakeEffects();
@@ -1043,9 +1349,11 @@ public:
 	void Enter() override {
 		only_one = false;
 		second = false;
-		ShowTab(0);
 		auto now = Chosen().id;
-		if (auto item = FxLibrary::Get().Find(now))
+		auto item = Known(now);
+		// Somebody's own one
+		ShowTab(!now.empty() && !item);
+		if (item)
 			if (item->id[0] != 'p')
 				if (auto it = std::find(group_names.begin(), group_names.end(), item->origin == FxItem::Mine ? "mine" : "*"); it != group_names.end()) groups->SetSelection(it - group_names.begin());
 		ShowGroup();
@@ -1054,19 +1362,25 @@ public:
 	void Leave() override { Flush(); merge = -1; }
 
 	void OnChange() override {
-		if (effects->IsShown()) return UpdateOptions();
+		if (effects->IsShown()) {
+			if (puzzle) ShowBoard();
+			return UpdateOptions();
+		}
 		// Undo, or a change from somewhere else
 		if (queue.empty() && State() != last_state) CallAfter([this] { if (looks->IsShown() && State() != last_state) MakeControls(); });
 	}
 
 	void OnCurrent() override {
-		if (effects->IsShown()) UpdateOptions();
+		if (!effects->IsShown()) return;
+		if (puzzle) ShowBoard();
+		UpdateOptions();
 	}
 
 	bool IsBusy() const override { return !queue.empty() || wxGetMouseState().LeftIsDown(); }
 
 	wxWindow *Find(std::string const& name) override {
-		if (name == "tab effects" || name == "tab looks") { ShowTab(name == "tab looks"); return tabs; }
+		if (name == "tab effects" || name == "tab puzzle" || name == "tab looks") { ShowTab(name == "tab looks" ? 2 : name == "tab puzzle"); return tabs; }
+		if (name == "board") return puzzle && effects->IsShown() ? board : nullptr;
 		return name == "gallery" ? static_cast<wxWindow *>(gallery) : name == "tabs" ? static_cast<wxWindow *>(tabs) : name == "options" ? options : name == "looks" && looks->IsShown() ? looks : nullptr;
 	}
 };

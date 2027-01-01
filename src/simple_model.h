@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include "fx_recipe.h"
+
 #include <libaegisub/signal.h>
 
 #include <functional>
@@ -47,7 +49,7 @@ struct Sentence {
 
 /// What was chosen on the page for effects
 struct SimpleEffect {
-	std::string id;      ///< Item of the effect library, empty for none
+	std::string id;      ///< Item of the effect library, = and a recipe, or empty for none
 	int strength = 1;    ///< 0: soft, 1: as it is, 2: strong
 	int seed = 1;
 	bool second = false; ///< Use it for the translation as well
@@ -56,6 +58,8 @@ struct SimpleEffect {
 	bool operator==(SimpleEffect const&) const = default;
 	std::string Write() const;
 	static SimpleEffect Read(std::string const& text);
+	/// What it's made of
+	FxRecipe Recipe() const;
 	/// Template rows with everything applied
 	/// @param quick For sentences right before or after another one
 	std::vector<FxRow> Rows(bool quick = false) const;

@@ -14,6 +14,7 @@
 #include "fx_gallery.h"
 
 #include "compat.h"
+#include "fx_recipe.h"
 #include "fx_strips.h"
 #include "fx_widgets.h"
 #include "theme.h"
@@ -26,14 +27,14 @@
 #include <wx/mstream.h>
 #include <wx/control.h>
 
-wxString FxPhaseName(FxItem::Phase phase) {
-	switch (phase) {
-		case FxItem::In: return _("Entrance");
-		case FxItem::Sing: return _("While sung");
-		case FxItem::Out: return _("Disappearing");
-		case FxItem::Line: return _("Whole line");
-		default: return _("Complete");
-	}
+/// Where a piece belongs in the line
+static wxString FxPlacesName(FxItem const& item) {
+	if (item.phase == FxItem::Whole) return _("Complete");
+	int first = static_cast<int>(GetFxPlace(item));
+	wxString ret;
+	for (int i = 0; i < std::max(1, GetFxLength(item)); ++i)
+		ret += (i ? " + " : "") + FxPlaceName(static_cast<FxPlace>(first + i));
+	return ret;
 }
 
 wxString FxKindName(FxItem::Kind kind) {
@@ -45,11 +46,14 @@ wxString FxKindName(FxItem::Kind kind) {
 	}
 }
 
+wxString FxItemTitle(FxItem const& item) {
+	return to_wx(item.title) + (item.count > 1 ? wxString::Format(" %d", item.index) : wxString());
+}
+
 wxString FxItemName(FxItem const& item) {
-	wxString name = to_wx(item.title);
+	wxString name = FxItemTitle(item);
 	if (item.phase != FxItem::Whole)
-		name += wxString::FromUTF8(" · ") + FxPhaseName(item.phase) + wxString::FromUTF8(" · ") + FxKindName(item.kind);
-	if (item.count > 1) name += wxString::Format(" %d", item.index);
+		name += wxString::FromUTF8(" · ") + FxPlacesName(item) + wxString::FromUTF8(" · ") + FxKindName(item.kind);
 	return name;
 }
 
@@ -249,7 +253,7 @@ void FxGallery::OnPaint(wxPaintEvent&) {
 
 	if (items.empty()) {
 		dc.SetTextForeground(p.dim);
-		dc.DrawLabel(_("No effect matches the filters"), GetClientSize(), wxALIGN_CENTER);
+		dc.DrawLabel(empty_text.empty() ? _("No effect matches the filters") : empty_text, GetClientSize(), wxALIGN_CENTER);
 		return;
 	}
 
@@ -280,11 +284,22 @@ void FxGallery::OnPaint(wxPaintEvent&) {
 			dc.DrawLabel(_("No picture"), image, wxALIGN_CENTER);
 		}
 
+		// Pieces which are larger than the others
+		if (simple && item.phase != FxItem::Whole && GetFxLength(item) > 1) {
+			dc.SetFont(small);
+			auto label = FxPlacesName(item);
+			auto size = dc.GetTextExtent(label);
+			wxRect badge(image.x + FromDIP(5), image.y + FromDIP(5), size.x + FromDIP(10), size.y + FromDIP(4));
+			auto colour = FxPlaceColour(GetFxPlace(item));
+			flat::Round(dc, badge, FromDIP(5), theme::Blend(wxColour(24, 26, 36), colour, .55));
+			dc.SetTextForeground(*wxWHITE);
+			dc.DrawText(label, badge.x + FromDIP(5), badge.y + FromDIP(2));
+		}
+
 		int x = rect.x + FromDIP(8), y = image.GetBottom() + FromDIP(5), width = rect.width - FromDIP(16);
 		dc.SetFont(GetFont());
 		dc.SetTextForeground(p.text);
-		wxString title = to_wx(item.title);
-		if (item.count > 1) title += wxString::Format(" %d", item.index);
+		wxString title = FxItemTitle(item);
 		if (simple) {
 			if (active) dc.SetTextForeground(p.accent);
 			dc.DrawLabel(wxControl::Ellipsize(title, dc, wxELLIPSIZE_END, width), wxRect(x, image.GetBottom(), width, rect.GetBottom() - image.GetBottom()), wxALIGN_CENTER);
@@ -295,7 +310,7 @@ void FxGallery::OnPaint(wxPaintEvent&) {
 
 		dc.SetFont(small);
 		dc.SetTextForeground(p.dim);
-		wxString details = FxPhaseName(item.phase);
+		wxString details = FxPlacesName(item);
 		if (item.phase != FxItem::Whole) details += wxString::FromUTF8(" · ") + FxKindName(item.kind);
 		if (item.origin == FxItem::Mine) details = _("Mine") + wxString::FromUTF8(" · ") + details;
 		if (item.origin == FxItem::Original) details = _("New ones") + wxString::FromUTF8(" · ") + details;

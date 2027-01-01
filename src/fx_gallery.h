@@ -29,7 +29,8 @@
 
 /// Translated name of an item, e.g. "Star rain · Particles while sung 2"
 wxString FxItemName(FxItem const& item);
-wxString FxPhaseName(FxItem::Phase phase);
+/// Title with the number if there are several ones
+wxString FxItemTitle(FxItem const& item);
 wxString FxKindName(FxItem::Kind kind);
 
 class FxGallery final : public wxScrolled<wxWindow> {
@@ -42,6 +43,7 @@ public:
 	void SetItems(std::vector<FxItem const *> new_items);
 	/// Only show the names of the effects
 	void SetSimple() { simple = true; }
+	void SetEmptyText(wxString const& text) { empty_text = text; }
 	void Select(std::string const& id);
 	/// Forget the pictures of an item
 	void Forget(std::string const& id);
@@ -60,6 +62,7 @@ private:
 	FxItem const *selected = nullptr;
 	int hover = -1, frame = 0;
 	bool simple = false;
+	wxString empty_text;
 	int columns = 1, card_width = 0, card_height = 0;
 	std::unordered_map<std::string, Strip> strips;
 	std::list<std::string> ages; ///< Most recently used first

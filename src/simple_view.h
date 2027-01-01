@@ -44,7 +44,8 @@ protected:
 	wxBoxSizer *rows;
 
 	/// Title and explanation
-	void AddHead(wxString const& title, wxString const& text);
+	/// @return The explanation
+	flat::Text *AddHead(wxString const& title, wxString const& text);
 	/// Buttons for the steps before and after
 	void AddFoot(wxString const& next);
 public:

@@ -68,9 +68,10 @@ FxLibrary& FxLibrary::Get() {
 // Text file with one record per line and tabs between the fields:
 //   T  title  source  note  style        starts a template
 //   R  number  template|code  layer  effect  text
-//   P  id  phase  kind  tags  flags  like  index  count  used  rows
+//   P  id  phase  kind  tags  flags  like  index  count  used  rows  places  recipe
 // Flags are m (needs VSFilterMod), r (random), c (works on characters) and h (heavy), rows
-// is a list of row numbers or * for all of them.
+// is a list of row numbers or * for all of them. Places and the quality as one
+// digit after them are only there if they were measured.
 void FxLibrary::Load(agi::fs::path const& file, FxItem::Origin origin) {
 	std::unique_ptr<std::istream> stream;
 	try { stream = agi::io::Open(file); }
@@ -124,6 +125,14 @@ void FxLibrary::Load(agi::fs::path const& file, FxItem::Origin origin) {
 					auto it = rows.find(ToInt(n));
 					if (it != rows.end()) item->rows.push_back(it->second);
 				}
+			if (f.size() > 11 && f[11].size() > 1) {
+				item->places = f[11].substr(0, f[11].size() - 1);
+				item->quality = f[11].back() - '0';
+			}
+			else
+				item->places = item->phase == FxItem::Whole ? "iso" : item->kind != FxItem::Text ? "-" :
+					item->phase == FxItem::In ? "i" : item->phase == FxItem::Sing ? "s" : item->phase == FxItem::Out ? "o" : "iso";
+			if (f.size() > 12) item->recipe = f[12];
 			items.push_back(std::move(item));
 		}
 	}
@@ -152,7 +161,8 @@ void FxLibrary::WriteMine() const {
 		std::string tags;
 		for (auto const& tag : item->tags) tags += (tags.empty() ? "" : ",") + tag;
 		file.Get() << "P\t" << item->id << '\t' << phases[item->phase] << '\t' << kinds[item->kind] << '\t' << tags << '\t'
-			<< (item->mod ? "m" : "") << (item->random ? "r" : "") << (item->per_char ? "c" : "") << (item->heavy ? "h" : "") << "\t\t1\t1\t1\t*\n";
+			<< (item->mod ? "m" : "") << (item->random ? "r" : "") << (item->per_char ? "c" : "") << (item->heavy ? "h" : "") << "\t\t1\t1\t1\t*\t"
+			<< item->places << item->quality << '\t' << item->recipe << '\n';
 	}
 }
 
