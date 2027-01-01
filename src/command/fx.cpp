@@ -19,6 +19,7 @@
 #include "../ass_style.h"
 #include "../audio_controller.h"
 #include "../compat.h"
+#include "../dialog_listen.h"
 #include "../dialogs.h"
 #include "../frame_main.h"
 #include "../fx_apply.h"
@@ -27,6 +28,7 @@
 #include "../karaoke_auto.h"
 #include "../karaoke_split.h"
 #include "../libresrc/libresrc.h"
+#include "../listen/listen.h"
 #include "../options.h"
 #include "../project.h"
 #include "../selection_controller.h"
@@ -35,6 +37,8 @@
 #include <libaegisub/audio/provider.h>
 
 #include <algorithm>
+#include <map>
+#include <set>
 #include <wx/msgdlg.h>
 #include <wx/utils.h>
 
@@ -118,6 +122,42 @@ std::string WithoutKaraoke(AssDialogue const& line) {
 	return text;
 }
 
+/// Find the syllables of lines which already have a time
+/// @return Which ones were found
+std::set<AssDialogue *> ListenForSyllables(agi::Context *c, std::vector<AssDialogue *> lines) {
+	std::set<AssDialogue *> found;
+	std::stable_sort(lines.begin(), lines.end(), [](AssDialogue *a, AssDialogue *b) { return a->Start < b->Start; });
+	// Lines at the same time have to be searched one after the other
+	while (!lines.empty()) {
+		std::vector<AssDialogue *> now, later;
+		for (auto line : lines) {
+			if (line->End <= line->Start) continue;
+			(now.empty() || now.back()->End <= line->Start + 200 ? now : later).push_back(line);
+		}
+		if (now.empty()) break;
+		std::vector<hearing::Line> heard;
+		for (auto line : now) {
+			auto& h = heard.emplace_back();
+			h.syllables = GetSyllables(*line);
+			h.from = std::max(0, line->Start - 250);
+			h.to = line->End + 250;
+		}
+		if (!ListenForTimes(c->parent, c, heard, std::max(0, now.front()->Start - 4000), now.back()->End + 4000)) break;
+		for (size_t i = 0; i < now.size(); ++i) {
+			auto& h = heard[i];
+			auto line = now[i];
+			if (h.end <= h.start || h.fit < -14) continue;
+			h.start = line->Start;
+			h.end = line->End;
+			for (auto& time : h.times) time = std::clamp(time, h.start, h.end);
+			line->Text = MakeKaraoke(h);
+			found.insert(line);
+		}
+		lines = std::move(later);
+	}
+	return found;
+}
+
 struct karaoke_base : public Command {
 	enum Mode { SOUND, EVEN, WEIGHTED };
 	Mode mode;
@@ -128,9 +168,21 @@ struct karaoke_base : public Command {
 	void operator()(agi::Context *c) override {
 		auto lines = GetFxLines(c);
 		if (lines.empty()) return;
+		std::set<AssDialogue *> ready;
+		if (mode == SOUND) {
+			// The simple view may have found them already
+			for (auto line : lines) {
+				if (HasKaraoke(line->Text)) continue;
+				if (auto text = GetKnownKaraoke(c, *line); !text.empty()) line->Text = text, ready.insert(line);
+			}
+			auto others = lines;
+			std::erase_if(others, [&](AssDialogue *line) { return ready.count(line); });
+			if (!others.empty() && CanListen()) ready.merge(ListenForSyllables(c, others));
+		}
 		wxBusyCursor busy;
-		int count = 0;
+		int count = static_cast<int>(ready.size());
 		for (auto line : lines) {
+			if (ready.count(line)) continue;
 			int duration = line->End - line->Start;
 			auto syllables = GetSyllables(*line);
 			if (syllables.empty() || duration <= 0) continue;
@@ -175,6 +227,92 @@ struct fx_karaoke_weighted final : public karaoke_base {
 	STR_HELP("Split the selected lines into syllables, long ones get more time than short ones")
 };
 
+FX_COMMAND(fx_listen_time, "fx/listen/time", "Find the &times by listening", "Find the times by listening", "Listen to the song and find out when the selected lines are sung, or all lines with this style if only one is selected. Every syllable gets its time as well.")
+	CMD_ICON(fx_listen)
+	CMD_TYPE(cmd::COMMAND_VALIDATE)
+	bool Validate(const agi::Context *c) override { return !!c->project->AudioProvider(); }
+
+	void operator()(agi::Context *c) override {
+		auto lines = GetFxLines(c);
+		if (lines.size() < 2) {
+			auto active = c->selectionController->GetActiveLine();
+			if (!active) return;
+			lines.clear();
+			for (auto& line : c->ass->Events)
+				if (IsFxLine(line) && line.Style == active->Style) lines.push_back(&line);
+		}
+		if (lines.empty() || !PrepareListening(c->parent, c)) return;
+		std::vector<hearing::Line> heard(lines.size());
+		for (size_t i = 0; i < lines.size(); ++i) heard[i].syllables = GetSyllables(*lines[i]);
+		if (!ListenForTimes(c->parent, c, heard)) return;
+
+		std::set<AssDialogue *> own(lines.begin(), lines.end());
+		std::map<std::pair<int, int>, size_t> places; ///< Lines at the same time belong together
+		for (size_t i = 0; i < lines.size(); ++i)
+			if (lines[i]->End > lines[i]->Start) places.emplace(std::pair<int, int>(lines[i]->Start, lines[i]->End), i);
+		for (auto& line : c->ass->Events) {
+			if (own.count(&line) || IsFxGenerated(line)) continue;
+			auto it = places.find({line.Start, line.End});
+			if (it == places.end() || heard[it->second].end <= heard[it->second].start) continue;
+			line.Start = heard[it->second].start;
+			line.End = heard[it->second].end;
+		}
+		int count = 0, doubtful = 0;
+		for (size_t i = 0; i < lines.size(); ++i) {
+			auto& h = heard[i];
+			if (h.end <= h.start) continue;
+			lines[i]->Start = h.start;
+			lines[i]->End = h.end;
+			h.start = lines[i]->Start;
+			h.end = lines[i]->End;
+			lines[i]->Text = MakeKaraoke(h);
+			++count;
+			doubtful += IsDoubtful(h);
+		}
+		if (count) {
+			c->ass->Commit(_("find the times"), AssFile::COMMIT_DIAG_TIME | AssFile::COMMIT_DIAG_TEXT);
+			// Effects which were made for the old times
+			if (std::any_of(lines.begin(), lines.end(), [](AssDialogue *line) { return line->Comment; })) cmd::call("fx/generate", c);
+		}
+		c->frame->StatusTimeout(wxString::Format(_("%d of %d lines have their time now, %d of them should be checked"), count, static_cast<int>(lines.size()), doubtful), 15000);
+	}
+};
+
+FX_COMMAND(fx_listen_write, "fx/listen/write", "&Write down what is sung", "Write down what is sung", "Listen to the song or to what somebody says and add lines with the text")
+	CMD_ICON(fx_write)
+	CMD_TYPE(cmd::COMMAND_VALIDATE)
+	bool Validate(const agi::Context *c) override { return !!c->project->AudioProvider(); }
+
+	void operator()(agi::Context *c) override {
+		if (!PrepareListening(c->parent, c)) return;
+		auto heard = ListenForText(c->parent, c);
+		if (!heard) return;
+		if (heard->empty()) {
+			c->frame->StatusTimeout(_("No words were found"));
+			return;
+		}
+		auto active = c->selectionController->GetActiveLine();
+		Selection added;
+		AssDialogue *first = nullptr;
+		// The empty line of a new file is the first one
+		bool fresh = active && active->Text.get().empty() && c->ass->Events.size() == 1;
+		for (auto& h : *heard) {
+			auto line = fresh && !first ? active : new AssDialogue;
+			if (active) line->Style = active->Style;
+			line->Start = h.start;
+			line->End = h.end;
+			h.start = line->Start;
+			h.end = line->End;
+			line->Text = MakeKaraoke(h);
+			if (line != active) c->ass->Events.push_back(*line);
+			added.insert(line);
+			if (!first) first = line;
+		}
+		c->ass->Commit(_("write down what is sung"), AssFile::COMMIT_DIAG_ADDREM | AssFile::COMMIT_DIAG_FULL);
+		c->selectionController->SetSelectionAndActive(std::move(added), first);
+	}
+};
+
 FX_COMMAND(fx_karaoke_remove, "fx/karaoke/remove", "&Remove karaoke tags", "Remove karaoke tags", "Remove the karaoke tags of the selected lines and keep all others")
 	void operator()(agi::Context *c) override {
 		int count = 0;
@@ -216,6 +354,8 @@ namespace cmd {
 		reg(std::make_unique<fx_clear>());
 		reg(std::make_unique<fx_clear_all>());
 		reg(std::make_unique<fx_fold_cmd>());
+		reg(std::make_unique<fx_listen_time>());
+		reg(std::make_unique<fx_listen_write>());
 		reg(std::make_unique<fx_karaoke_auto>());
 		reg(std::make_unique<fx_karaoke_even>());
 		reg(std::make_unique<fx_karaoke_weighted>());

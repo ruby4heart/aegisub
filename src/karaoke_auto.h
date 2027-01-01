@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-namespace agi { class AudioProvider; }
+namespace agi { class AudioProvider; struct Context; }
 class AssDialogue;
 
 /// Syllables of a line. Ones made by hand are kept, only their times change.
@@ -31,3 +31,10 @@ std::string KaraokeBySound(AssDialogue const& line, agi::AudioProvider *audio);
 /// Let the karaoke tags of a line fit to new times
 /// @param start, end Times of the line before
 std::string FitKaraoke(AssDialogue const& line, int start, int end);
+
+/// Extradata of a line: the text with karaoke tags, if its words were
+/// recognised but shouldn't be highlighted as long as there is no effect
+constexpr const char *known_karaoke_key = "aegisub-fx-words";
+
+/// Get that, or nothing if it doesn't belong to the text of the line any more
+std::string GetKnownKaraoke(agi::Context *c, AssDialogue const& line);

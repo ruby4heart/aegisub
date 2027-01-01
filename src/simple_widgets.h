@@ -21,6 +21,7 @@
 #include <libaegisub/signal.h>
 
 #include <functional>
+#include <set>
 #include <vector>
 #include <wx/dialog.h>
 #include <wx/frame.h>
@@ -127,6 +128,9 @@ class SentenceList final : public Control {
 public:
 	SentenceList(wxWindow *parent, SimpleModel& model);
 	std::function<void (int)> on_select, on_play;
+	/// Sentences which need a look
+	void SetMarks(std::set<int> new_marks) { marks = std::move(new_marks); Refresh(); }
+	std::set<int> const& GetMarks() const { return marks; }
 	/// Number of the sentence which is sung at the moment
 	void SetPlaying(int n);
 	void Reload();
@@ -135,6 +139,7 @@ public:
 	wxRect GetRowRect(int n) const;
 private:
 	SimpleModel& model;
+	std::set<int> marks;
 	int scroll = 0, hover = -1, playing = -1, grab = -1;
 	int Row() const;
 	int Range() const;

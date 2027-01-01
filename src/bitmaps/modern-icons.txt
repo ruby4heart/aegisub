@@ -163,3 +163,15 @@ easy_text typography
 easy_fix wand
 easy_puzzle puzzle
 easy_save bookmark
+easy_listen ear
+easy_write microphone-2
+easy_title id
+easy_beat heartbeat
+easy_gif gif
+easy_alpha layers-subtract
+easy_clip crop
+easy_history history
+fx_listen ear
+fx_write microphone-2
+fx_search search
+fx_history history

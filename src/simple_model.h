@@ -35,6 +35,7 @@ class wxWindow;
 struct FxItem;
 struct FxRow;
 struct Lyrics;
+namespace hearing { struct Line; }
 
 /// A line which is sung and maybe its translation
 struct Sentence {
@@ -126,6 +127,10 @@ public:
 
 	/// Give the sentence a time. Only inside of Change.
 	void SetTime(int n, int start, int end);
+	/// The sentences as something to listen for, without the translations
+	std::vector<hearing::Line> ToListen() const;
+	/// Give the sentence the times of its words as they were heard. Only inside of Change.
+	void SetHeard(int n, hearing::Line const& line);
 	/// Remove a sentence. Only inside of Change.
 	void RemoveSentence(int n);
 	/// Change the texts and keep the times of everything which is still there

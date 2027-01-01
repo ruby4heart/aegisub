@@ -70,6 +70,7 @@ aegisub_src = files(
     'dialog_fx_studio.cpp',
     'dialog_jumpto.cpp',
     'dialog_kara_timing_copy.cpp',
+    'dialog_listen.cpp',
     'dialog_log.cpp',
     'dialog_paste_over.cpp',
     'dialog_progress.cpp',
@@ -89,6 +90,7 @@ aegisub_src = files(
     'dialog_version_check.cpp',
     'dialog_video_details.cpp',
     'dialog_video_properties.cpp',
+    'download.cpp',
     'export_fixstyle.cpp',
     'export_framerate.cpp',
     'fft.cpp',
@@ -120,6 +122,8 @@ aegisub_src = files(
     'menu.cpp',
     'karaoke_auto.cpp',
     'karaoke_split.cpp',
+    'listen/listen.cpp',
+    'listen/sound.cpp',
     'lyrics_import.cpp',
     'mkv_wrap.cpp',
     'pen.cpp',
@@ -215,6 +219,8 @@ elif host_machine.system() == 'windows'
     else
         error('Missing Windows SDK GDI Library (wingdi.h / gdi32.lib)')
     endif
+    deps += cc.find_library('bcrypt', required: true)
+    deps += cc.find_library('winhttp', required: true)
     if cc.has_header('dwrite.h')
         deps += cc.find_library('dwrite', required: true)
     else

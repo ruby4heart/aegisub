@@ -69,10 +69,21 @@ void ShowAutomationDialog(agi::Context *c);
 void ShowFxMaskDialog(agi::Context *c);
 /// Make a video with the subtitles
 void ShowFxRenderDialog(agi::Context *c);
+enum class FxOutput {
+	VIDEO,       ///< MP4 with the subtitles in the picture
+	OVERLAY,     ///< MOV with nothing but the subtitles, for other programs
+	GIF
+};
+struct FxExport {
+	agi::fs::path target;
+	FxOutput output = FxOutput::VIDEO;
+	int quality = 1;          ///< 0: small file, 1: good, 2: best
+	int start = 0, end = 0;   ///< In milliseconds, everything if both are 0
+	bool music_only = false;  ///< Take the voice out of the sound
+};
 /// Make a video with subtitles without any questions
-/// @param quality 0: small file, 1: good, 2: best
 /// @return Did it work? Shows the error if there was one.
-bool EncodeVideo(agi::Context *c, agi::fs::path const& target, int quality, wxWindow *parent);
+bool ExportFx(agi::Context *c, FxExport const& wanted, wxWindow *parent);
 void ShowFxStudio(agi::Context *c);
 /// Open the studio and its window with nine versions of the templates in the file
 void ShowFxVariants(agi::Context *c);

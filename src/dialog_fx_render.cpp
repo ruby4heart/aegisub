@@ -17,7 +17,10 @@
 #include "ass_dialogue.h"
 #include "ass_file.h"
 #include "async_video_provider.h"
+#include "ass_dialogue.h"
+#include "ass_file.h"
 #include "compat.h"
+#include "dialog_listen.h"
 #include "dialog_progress.h"
 #include "dialogs.h"
 #include "format.h"
@@ -26,6 +29,7 @@
 #include "include/aegisub/context.h"
 #include "include/aegisub/subtitles_provider.h"
 #include "libresrc/libresrc.h"
+#include "listen/listen.h"
 #include "options.h"
 #include "project.h"
 #include "subs_controller.h"
@@ -185,6 +189,9 @@ public:
 	~Encoder() { Kill(); }
 };
 
+/// All pictures have to fit into the memory to find their colours
+constexpr int most_gif = 20000;
+
 struct Settings {
 	agi::fs::path target;
 	int start = 0, end = 0;   ///< In milliseconds
@@ -195,6 +202,8 @@ struct Settings {
 	int crf = 18;
 	std::string preset = "medium";
 	bool audio = true;
+	bool music_only = false;  ///< Without the voice
+	FxOutput output = FxOutput::VIDEO;
 };
 
 /// Exact fraction for a frame rate
@@ -253,11 +262,26 @@ class Render {
 
 	std::vector<std::string> Arguments(agi::fs::path const& output) const {
 		auto provider = c->project->VideoProvider();
-		bool mp4 = agi::fs::HasExtension(settings.target, "mp4");
+		bool mp4 = agi::fs::HasExtension(settings.target, "mp4"), transparent = settings.output == FxOutput::OVERLAY;
 		std::vector<std::string> args{Program().string(), "-hide_banner", "-loglevel", "warning", "-y",
-			"-f", "rawvideo", "-pix_fmt", "bgr0", "-video_size", agi::format("%dx%d", provider->GetWidth(), provider->GetHeight()),
+			"-f", "rawvideo", "-pix_fmt", transparent ? "bgra" : "bgr0", "-video_size", agi::format("%dx%d", provider->GetWidth(), provider->GetHeight()),
 			"-framerate", settings.rate, "-thread_queue_size", "64", "-i", "-"};
 		auto add = [&](std::initializer_list<std::string> more) { args.insert(args.end(), more); };
+
+		if (transparent) {
+			// What all programs for cutting videos know
+			add({"-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuva444p10le,setparams=colorspace=bt709:range=tv:color_primaries=bt709:color_trc=bt709",
+				"-c:v", "prores_ks", "-profile:v", "4444", "-vendor", "apl0", "-alpha_bits", "16", "-qscale:v", "9", "-f", "mov", output.string()});
+			return args;
+		}
+		if (settings.output == FxOutput::GIF) {
+			// Small enough for every chat
+			int width = std::min(540, provider->GetWidth()), height = provider->GetHeight() * width / std::max(1, provider->GetWidth());
+			if (height > 540) width = width * 540 / height, height = 540;
+			add({"-filter_complex", agi::format("[0:v]scale=%d:%d:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle", width, height),
+				"-loop", "0", "-f", "gif", output.string()});
+			return args;
+		}
 
 		if (!sound.empty())
 			add({"-i", sound.string(), "-map", "0:v:0", "-map", "1:a:0?", "-c:a", "aac", "-b:a", settings.crf < 15 ? "320k" : "256k"});
@@ -298,6 +322,53 @@ class Render {
 		return args;
 	}
 
+	/// Draws only the subtitles
+	///
+	/// Renderers can't tell how transparent something is, but what is on black
+	/// and on white can only look different where the background is visible.
+	class Transparent {
+		SubtitlesProvider& subs;
+		VideoFrame black, white;
+		std::vector<std::pair<int, int>> times;
+	public:
+		Transparent(SubtitlesProvider& subs, agi::Context *c, int width, int height) : subs(subs) {
+			black.width = width;
+			black.height = height;
+			black.pitch = width * 4;
+			black.flipped = false;
+			white = black;
+			for (auto const& line : c->ass->Events)
+				if (!line.Comment && line.End > line.Start) times.emplace_back(line.Start, line.End);
+			std::sort(times.begin(), times.end());
+		}
+
+		VideoFrame const& Draw(double time) {
+			size_t size = static_cast<size_t>(black.pitch) * black.height;
+			black.data.assign(size, 0);
+			double ms = time * 1000;
+			bool any = false;
+			for (auto [start, end] : times) {
+				if (start > ms + 50) break;
+				if (end >= ms - 50) { any = true; break; }
+			}
+			if (!any) return black;
+			white.data.assign(size, 255);
+			subs.DrawSubtitles(black, time);
+			subs.DrawSubtitles(white, time);
+			auto b = black.data.data();
+			auto w = white.data.data();
+			for (size_t i = 0; i < size; i += 4) {
+				int seen = 0;
+				for (int k = 0; k < 3; ++k) seen += std::max(0, w[i + k] - b[i + k]);
+				int alpha = 255 - (seen + 1) / 3;
+				if (alpha <= 0) { b[i] = b[i + 1] = b[i + 2] = b[i + 3] = 0; continue; }
+				for (int k = 0; k < 3; ++k) b[i + k] = static_cast<unsigned char>(std::min(255, (b[i + k] * 255 + alpha / 2) / alpha));
+				b[i + 3] = static_cast<unsigned char>(alpha);
+			}
+			return black;
+		}
+	};
+
 	bool Work(agi::ProgressSink *ps, SubtitlesProvider& subs, Encoder& encoder) {
 		auto provider = c->project->VideoProvider();
 		auto const& timecodes = c->project->Timecodes();
@@ -328,20 +399,27 @@ class Render {
 		}); };
 
 		bool simple = OPT_GET("App/Simple")->GetBool();
+		bool transparent = settings.output == FxOutput::OVERLAY;
+		Transparent only(subs, c, provider->GetWidth(), provider->GetHeight());
 		auto begin = std::chrono::steady_clock::now(), shown = begin;
-		auto next = fetch(0);
+		std::future<VideoFrame> next;
+		if (!transparent) next = fetch(0);
 		for (int64_t n = 0; n < count; ++n) {
-			auto frame = next.get();
+			VideoFrame decoded;
+			if (!transparent) decoded = next.get();
 			if (ps->IsCancelled()) return false;
-			if (n + 1 < count) next = fetch(n + 1);
-			subs.DrawSubtitles(frame, position(n).second);
+			if (!transparent) {
+				if (n + 1 < count) next = fetch(n + 1);
+				subs.DrawSubtitles(decoded, position(n).second);
+			}
+			auto const& frame = transparent ? only.Draw(position(n).second) : decoded;
 			size_t row = static_cast<size_t>(frame.width) * 4;
 			bool ok = true;
 			if (!frame.flipped && static_cast<size_t>(frame.pitch) == row)
-				ok = encoder.Write(reinterpret_cast<char *>(frame.data.data()), row * frame.height);
+				ok = encoder.Write(reinterpret_cast<const char *>(frame.data.data()), row * frame.height);
 			else
 				for (int y = 0; y < frame.height && ok; ++y)
-					ok = encoder.Write(reinterpret_cast<char *>(frame.data.data()) + static_cast<size_t>(frame.flipped ? frame.height - 1 - y : y) * frame.pitch, row);
+					ok = encoder.Write(reinterpret_cast<const char *>(frame.data.data()) + static_cast<size_t>(frame.flipped ? frame.height - 1 - y : y) * frame.pitch, row);
 			if (!ok) {
 				if (next.valid()) next.wait();
 				error = "ffmpeg";
@@ -373,10 +451,10 @@ public:
 		auto log = c->path->Decode("?temp/aegisub_fx_encode.log");
 		std::string message;
 		bool done = false, cancelled = false;
-		auto audio = settings.audio ? c->project->AudioProvider() : nullptr;
+		auto audio = settings.audio && settings.output == FxOutput::VIDEO ? c->project->AudioProvider() : nullptr;
 		if (audio) sound = c->path->Decode("?temp/aegisub_fx_encode.wav");
 		// Without loaded audio there is nothing to be in sync with
-		else if (settings.audio && settings.everything && c->project->VideoProvider()->HasAudio() && agi::fs::FileExists(c->project->VideoName()))
+		else if (settings.audio && settings.output == FxOutput::VIDEO && settings.everything && c->project->VideoProvider()->HasAudio() && agi::fs::FileExists(c->project->VideoName()))
 			sound = c->project->VideoName();
 
 		DialogProgress progress(parent, _("Encode video"), _("Loading the subtitles..."));
@@ -385,7 +463,11 @@ public:
 		auto work = [&](agi::ProgressSink *ps) {
 			try {
 				// This is exactly what can be heard in the program, so it can't be out of sync
-				if (audio) {
+				if (audio && settings.music_only) {
+					ps->SetMessage(from_wx(_("Taking the voice out of the music...")));
+					SaveMusicOnly(c, sound, settings.start, settings.end, ps);
+				}
+				else if (audio) {
 					ps->SetMessage(from_wx(_("Preparing the sound...")));
 					agi::SaveAudioClip(*audio, sound, settings.start, settings.end);
 				}
@@ -401,6 +483,7 @@ public:
 					encoder.Kill();
 				}
 			}
+			catch (hearing::Cancelled const&) { cancelled = true; }
 			catch (agi::Exception const& e) { message = e.GetMessage(); done = false; }
 			catch (std::exception const& e) { message = e.what(); done = false; }
 		};
@@ -421,7 +504,7 @@ public:
 
 class RenderDialog final : public wxDialog {
 	agi::Context *c;
-	flat::Chips *range, *rate, *quality, *speed, *sound;
+	flat::Chips *format, *range, *rate, *quality, *speed, *sound;
 	std::vector<AssDialogue *> lines;
 	std::string constant; ///< Frame rate of the video, or empty
 
@@ -429,11 +512,16 @@ class RenderDialog final : public wxDialog {
 		auto provider = c->project->VideoProvider();
 		Settings s;
 		auto name = c->subsController->Filename().empty() ? c->project->VideoName().stem().string() : c->subsController->Filename().stem().string();
-		s.target = SaveFileSelector(c, _("Save video"), "Path/Last/Video", name + "_fx.mp4", "mp4", "MP4 (*.mp4)|*.mp4|Matroska (*.mkv)|*.mkv", this);
+		s.output = static_cast<FxOutput>(format->GetSelection());
+		bool video = s.output == FxOutput::VIDEO;
+		std::string type = video ? "mp4" : s.output == FxOutput::GIF ? "gif" : "mov";
+		s.target = SaveFileSelector(c, _("Save video"), "Path/Last/Video", name + "_fx." + type, type,
+			video ? "MP4 (*.mp4)|*.mp4|Matroska (*.mkv)|*.mkv" : s.output == FxOutput::GIF ? "GIF (*.gif)|*.gif" : "QuickTime (*.mov)|*.mov", this);
 		if (s.target.empty()) return;
+		if (sound->GetSelection() == 1 && video && !PrepareListening(this, c, false)) return;
 		// Windows adds the extension of the chosen type to names which have another one
-		if (agi::fs::HasExtension(s.target.stem(), "mkv")) s.target.replace_filename(s.target.stem());
-		if (!agi::fs::HasExtension(s.target, "mp4") && !agi::fs::HasExtension(s.target, "mkv")) s.target += ".mp4";
+		if (video && agi::fs::HasExtension(s.target.stem(), "mkv")) s.target.replace_filename(s.target.stem());
+		if (!agi::fs::HasExtension(s.target, type) && !(video && agi::fs::HasExtension(s.target, "mkv"))) s.target += "." + type;
 		if (s.target == c->project->VideoName() || s.target == c->project->AudioName()) {
 			wxMessageBox(_("The video can't replace the file it's made from. Choose another name."), _("Encode video"), wxOK | wxICON_ERROR | wxCENTER, this);
 			return;
@@ -456,7 +544,17 @@ class RenderDialog final : public wxDialog {
 		static const char *presets[] = {"veryfast", "medium", "slow"};
 		s.crf = crf[quality->GetSelection()];
 		s.preset = presets[speed->GetSelection()];
-		s.audio = sound->GetSelection() == 0;
+		s.audio = sound->GetSelection() < 2;
+		s.music_only = sound->GetSelection() == 1;
+		if (s.output == FxOutput::GIF) {
+			s.rate = "20/1";
+			s.fps = 20;
+			s.original_rate = false;
+			if (s.end - s.start > most_gif) {
+				wxMessageBox(_("Animated pictures can't be longer than 20 seconds. Select a few lines and choose the part around them."), _("Encode video"), wxOK | wxICON_INFORMATION | wxCENTER, this);
+				return;
+			}
+		}
 
 		if (!Render(c, s).Run(this)) return;
 		if (wxMessageBox(_("The video is ready.") + "\n" + to_wx(s.target.string()) + "\n\n" + _("Open its folder?"), _("Encode video"), wxYES_NO | wxICON_INFORMATION | wxCENTER, this) == wxYES)
@@ -488,11 +586,12 @@ public:
 		};
 		std::vector<wxString> ranges{_("Everything")};
 		if (!lines.empty()) ranges.push_back(wxString::Format(_("Around the %d selected lines"), static_cast<int>(lines.size())));
+		format = add(_("Format"), {_("Video"), _("Only subtitles, transparent"), _("Animated picture")}, 0);
 		range = add(_("Part"), ranges, 0);
 		rate = add(_("Frame rate"), {constant.empty() ? _("Constant 59.94") : fmt_tl("Like the video (%.3f)", Value(constant)), _("60 (smoother effects)")}, 0);
 		quality = add(_("Quality"), {_("Small file"), _("Good"), _("Very good"), _("Nearly lossless")}, 1);
 		speed = add(_("Speed"), {_("Fast"), _("Normal"), _("Thorough")}, 1);
-		sound = add(_("Sound"), {_("With sound"), _("Without sound")}, 0);
+		sound = add(_("Sound"), {_("With sound"), _("Without the voice"), _("Without sound")}, 0);
 
 		auto info = new wxStaticText(this, -1, fmt_tl("%d × %d. The video is going to look exactly like the preview.", provider->GetWidth(), provider->GetHeight()));
 		info->SetForegroundColour(p.text);
@@ -529,19 +628,34 @@ void ShowFxRenderDialog(agi::Context *c) {
 	RenderDialog(c).ShowModal();
 }
 
-bool EncodeVideo(agi::Context *c, agi::fs::path const& target, int quality, wxWindow *parent) {
+bool ExportFx(agi::Context *c, FxExport const& wanted, wxWindow *parent) {
 	c->videoController->Stop();
+	int quality = wanted.quality;
 	auto provider = c->project->VideoProvider();
 	auto constant = ConstantRate(c->project->Timecodes(), provider->GetFrameCount());
 	Settings s;
-	s.target = target;
-	if (!agi::fs::HasExtension(target, "mp4") && !agi::fs::HasExtension(target, "mkv")) s.target += ".mp4";
+	s.target = wanted.target;
+	s.output = wanted.output;
+	s.music_only = wanted.music_only;
+	std::string type = s.output == FxOutput::VIDEO ? "mp4" : s.output == FxOutput::GIF ? "gif" : "mov";
+	if (!agi::fs::HasExtension(s.target, type) && !(s.output == FxOutput::VIDEO && agi::fs::HasExtension(s.target, "mkv"))) s.target += "." + type;
 	s.end = c->videoController->TimeAtFrame(provider->GetFrameCount());
+	if (wanted.end > wanted.start) {
+		s.everything = false;
+		s.start = std::clamp(wanted.start, 0, s.end);
+		s.end = std::clamp(wanted.end, s.start, s.end);
+	}
 	s.rate = constant.empty() ? "60000/1001" : constant;
 	s.fps = Value(s.rate);
 	s.original_rate = !constant.empty();
 	static constexpr int crf[] = {24, 18, 13};
 	s.crf = crf[std::clamp(quality, 0, 2)];
 	s.preset = quality == 2 ? "slow" : "medium";
+	if (s.output == FxOutput::GIF) {
+		s.rate = "20/1";
+		s.fps = 20;
+		s.original_rate = false;
+		s.end = std::min(s.end, s.start + most_gif);
+	}
 	return Render(c, s).Run(parent);
 }

@@ -488,6 +488,11 @@ void SentenceList::Paint(wxDC& dc) {
 		int time_width = dc.GetTextExtent(time).x + FromDIP(10);
 		dc.SetTextForeground(s.IsTimed() ? p.dim : p.warn);
 		dc.DrawLabel(time, wxRect(rect.GetRight() - time_width, rect.y, time_width - FromDIP(8), rect.height), wxALIGN_CENTER_VERTICAL | wxALIGN_RIGHT);
+		if (marks.count(n)) {
+			int size = FromDIP(8);
+			time_width += size + FromDIP(4);
+			Round(dc, wxRect(rect.GetRight() - time_width, rect.y + (rect.height - size) / 2, size, size), size / 2., p.warn);
+		}
 
 		int x = number.GetRight(), width = rect.GetRight() - time_width - x - FromDIP(6);
 		bool two = model.IsBilingual() && !s.second_text.empty();

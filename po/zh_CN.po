@@ -9170,3 +9170,322 @@ msgstr "拼一个只属于你的特效"
 
 msgid "Click on a place of the board, then on one of the pieces below. Whatever you put together fits. \"Surprise me\" puts one together for you, and \"Keep it\" saves it for other songs."
 msgstr "先点拼图板上的一格，再点下面的一块零件，就换上去了，怎么拼都行。没主意就点“帮我挑”；拼好了点“收藏”，下一首歌还能用。"
+
+msgid "Let the computer do it"
+msgstr "让电脑自动对时间"
+
+msgid "It listens to the song and finds the time of every sentence and every word. Takes about half a minute."
+msgstr "它会听一遍歌，把每一句、每个字的时间都对好。大约半分钟。"
+
+msgid "Write it for me"
+msgstr "电脑听写"
+
+msgid "No lyrics? The computer listens to the song or to what somebody says and writes it down"
+msgstr "没有歌词？让电脑听一遍歌（或者说话），帮你写下来"
+
+msgid "Write everything again?"
+msgstr "要重新听写吗？"
+
+msgid "The sentences which are there now will be replaced by what the computer hears. If you already have the lyrics, go on to the next step instead: it finds the times for them."
+msgstr "现在的句子会被电脑听到的内容替换。如果你已经有歌词，直接去下一步就好，那里可以给歌词自动对时间，准得多。"
+
+msgid "Keep my text"
+msgstr "保留我的文字"
+
+msgid "Replace it"
+msgstr "替换"
+
+msgid "No words were found"
+msgstr "没有听到歌词"
+
+msgid "Maybe nobody sings in this song, or the music is too loud. You can write the text yourself."
+msgstr "可能这首歌没有人唱，或者伴奏太响了。你可以自己写。"
+
+#, c-format
+msgid "%d sentences were written down, with their times. The computer makes mistakes: play the song and correct the words."
+msgstr "写下了 %d 句，时间也对好了。电脑会听错字，放一遍歌，把错字改过来。"
+
+msgid "Write the text first. Then the computer can find out when it's sung."
+msgstr "先写好字幕，电脑才能找到它们是什么时候唱的。"
+
+msgid "Find all times again?"
+msgstr "要重新对全部时间吗？"
+
+#, c-format
+msgid "%d sentences already have a time. It will be replaced. Undo brings everything back."
+msgstr "已经有 %d 句对好了时间，会被替换掉。点撤销可以全部恢复。"
+
+msgid "Find them"
+msgstr "重新对"
+
+msgid "Keep mine"
+msgstr "保留我的"
+
+msgid "The text was not found in this song"
+msgstr "在这首歌里没找到这些歌词"
+
+msgid "Are these the right lyrics? If nobody can be understood because the music is too loud, set the times with the space bar."
+msgstr "歌词和歌对得上吗？如果伴奏太响、听不清人声，就用空格键来对时间吧。"
+
+msgid "find the times"
+msgstr "自动对时间"
+
+#, c-format
+msgid "%d sentences have their time now. %d were not found in the song: set them with the space bar, or remove them."
+msgstr "%d 句已经对好时间。有 %d 句在歌里没听到：用空格键补上，或者删掉它们。"
+
+#, c-format
+msgid "All %d sentences have their time, and every word as well. Check the ones with a dot, the computer isn't sure about them."
+msgstr "%d 句全部对好了，每个字的时间也对好了。带橙色圆点的几句电脑不太确定，点一下检查检查。"
+
+#, c-format
+msgid "All %d sentences have their time, and every word as well. Play it once and watch."
+msgstr "%d 句全部对好了，每个字的时间也对好了。现在放一遍给你看。"
+
+msgid "Loading the sound..."
+msgstr "正在读取声音…"
+
+msgid "Getting ready..."
+msgstr "正在准备…"
+
+msgid "Taking the voice out of the music..."
+msgstr "正在把人声和伴奏分开…"
+
+msgid "The sound is too long to do everything at once. Choose some of the sentences and try it again."
+msgstr "声音太长了，一次做不完。选中一部分句子再试。"
+
+msgid "There is not enough memory for it. Close some other programs and try it again."
+msgstr "内存不够。关掉一些别的程序再试。"
+
+msgid "The computer could not listen to it"
+msgstr "没能听完这首歌"
+
+msgid "Choose the file for listening"
+msgstr "选择听歌用的文件"
+
+msgid "Learning to listen"
+msgstr "正在学会听歌"
+
+msgid "Checking the file..."
+msgstr "正在检查文件…"
+
+msgid "This file doesn't fit"
+msgstr "这个文件不对"
+
+#, c-format
+msgid "It has to be the file model.int8.onnx with %d MB."
+msgstr "需要的是 model.int8.onnx，大小 %d MB。"
+
+msgid "The computer has to learn to listen first"
+msgstr "电脑要先学会听歌"
+
+#, c-format
+msgid "This needs a file with %d MB, which is loaded only once. After that everything works without internet, and your songs never leave this computer."
+msgstr "需要下载一个 %d MB 的文件，只用下载一次。之后不联网也能用，你的歌也不会上传到任何地方。"
+
+msgid "Download it"
+msgstr "开始下载"
+
+msgid "I have the file"
+msgstr "我已经有文件了"
+
+msgid "Connecting..."
+msgstr "正在连接…"
+
+msgid "The download didn't work"
+msgstr "没有下载成功"
+
+msgid "What is already here stays. You can also get the file model.int8.onnx with a browser from this address and choose it here:"
+msgstr "已经下载的部分会保留。你也可以用浏览器打开下面的地址，下载 model.int8.onnx，再回来选择它："
+
+msgid "Try again"
+msgstr "再试一次"
+
+msgid "There is nothing to listen to"
+msgstr "没有可以听的声音"
+
+msgid "Open a video with sound or a song first."
+msgstr "先打开一个有声音的视频，或者一首歌。"
+
+msgid "Some files of the program are missing"
+msgstr "程序缺少一些文件"
+
+msgid "The folder \"listen\" isn't complete. Please install the program again."
+msgstr "“listen” 文件夹不完整，请重新安装程序。"
+
+msgid "Windows is missing a library"
+msgstr "Windows 缺少一个组件"
+
+msgid "Listening needs the \"Visual C++ Redistributable\" from Microsoft. It's free and nearly every computer has it. Install it once and try it again."
+msgstr "听歌需要微软的 “Visual C++ 运行库”。它是免费的，绝大多数电脑都已经有了。装一次就好，装完再试。"
+
+msgid "Get it from Microsoft"
+msgstr "去微软下载"
+
+msgid "Listening to the song"
+msgstr "正在听歌"
+
+msgid "Finding every sentence and every word..."
+msgstr "正在找每一句、每一个字…"
+
+msgid "Writing down what can be heard..."
+msgstr "正在把听到的写下来…"
+
+msgid "The server can't be reached."
+msgstr "连不上服务器。"
+
+msgid "The connection was lost."
+msgstr "连接中断了。"
+
+msgid "The connection isn't secure."
+msgstr "连接不安全。"
+
+#, c-format
+msgid "Network error %d"
+msgstr "网络错误 %d"
+
+#, c-format
+msgid "%d of %d MB"
+msgstr "%d / %d MB"
+
+msgid "less than a minute left"
+msgstr "还剩不到一分钟"
+
+#, c-format
+msgid "about %d more minutes"
+msgstr "大约还要 %d 分钟"
+
+#, c-format
+msgid "The server answered with error %d."
+msgstr "服务器返回了错误 %d。"
+
+msgid "The file can't be written."
+msgstr "没法写入文件。"
+
+msgid "The file can't be written. Is the disk full?"
+msgstr "没法写入文件，是不是磁盘满了？"
+
+msgid "The file was damaged on the way."
+msgstr "文件在下载途中损坏了。"
+
+msgid "This only works on Windows."
+msgstr "这个功能只能在 Windows 上使用。"
+
+#, c-format
+msgid "%d sentences are ready, %d are left"
+msgstr "%d 句对好了，还剩 %d 句"
+
+msgid "These were not found in the song. Maybe nobody sings them, like the names of the singer and the writer:"
+msgstr "这几句在歌里没听到。可能是没人唱的内容，比如歌手、作词作曲的名字："
+
+msgid "Remove them"
+msgstr "删掉它们"
+
+msgid "Keep them, I set the times"
+msgstr "保留，我自己对"
+
+msgid "remove sentences"
+msgstr "删除句子"
+
+msgid "Find the &times by listening"
+msgstr "听歌自动对时间(&T)"
+
+msgid "Find the times by listening"
+msgstr "听歌自动对时间"
+
+msgid "Listen to the song and find out when the selected lines are sung, or all lines with this style if only one is selected. Every syllable gets its time as well."
+msgstr "听一遍歌，找出选中的行是什么时候唱的（只选一行时处理这个样式的全部行），每个字也会打好 K"
+
+msgid "&Write down what is sung"
+msgstr "听写歌词(&W)"
+
+msgid "Write down what is sung"
+msgstr "听写歌词"
+
+msgid "Listen to the song or to what somebody says and add lines with the text"
+msgstr "听一遍歌（或说话），把听到的内容写成新的行"
+
+#, c-format
+msgid "%d of %d lines have their time now, %d of them should be checked"
+msgstr "%d / %d 行已经对好时间，其中 %d 行建议检查一下"
+
+msgid "write down what is sung"
+msgstr "听写歌词"
+
+msgid "Format"
+msgstr "格式"
+
+msgid "Only subtitles, transparent"
+msgstr "只有字幕（透明背景）"
+
+msgid "Animated picture"
+msgstr "动图"
+
+msgid "Without the voice"
+msgstr "去掉人声"
+
+msgid "Animated pictures can't be longer than 20 seconds. Select a few lines and choose the part around them."
+msgstr "动图最长 20 秒。选中几行字幕，再选择“选中行前后”的部分。"
+
+msgid "Animated pictures"
+msgstr "动图"
+
+msgid "Your picture is ready"
+msgstr "动图做好了"
+
+msgid "Put it on a track above your video in the other program. Everything around the text is transparent."
+msgstr "在别的软件里，把它放到视频上面的轨道就行。文字以外的地方都是透明的。"
+
+msgid " for karaoke"
+msgstr " 伴奏版"
+
+msgid "Only the subtitles, for another program"
+msgstr "只要字幕，给别的软件用"
+
+msgid "This makes a MOV video where everything except the subtitles is transparent. Programs like CapCut, Premiere, After Effects or DaVinci Resolve can put it on top of any video. The file can get large."
+msgstr "会生成一个 MOV 视频，除了字幕以外全是透明的。剪映、PR、AE、达芬奇都可以把它叠在任何视频上面。文件可能会比较大。"
+
+msgid "Make it"
+msgstr "开始生成"
+
+msgid " only subtitles"
+msgstr " 透明字幕"
+
+msgid "Only this sentence"
+msgstr "只做这一句"
+
+msgid "Click another sentence in the strip below the video to use that one."
+msgstr "想换一句，点视频下方时间条里的另一句就行。"
+
+msgid "Animated picture (GIF)"
+msgstr "动图 GIF"
+
+msgid "Short video"
+msgstr "短视频"
+
+msgid "As it is"
+msgstr "原声"
+
+msgid "Without the voice (karaoke)"
+msgstr "去掉人声（KTV）"
+
+msgid "For other programs"
+msgstr "给剪映、PR 用"
+
+msgid "Only the subtitles on a transparent video"
+msgstr "只有透明字幕"
+
+msgid "Only one sentence"
+msgstr "只做一句"
+
+msgid "As GIF or as a short video"
+msgstr "做成动图或短视频"
+
+msgid "To open and change them again later"
+msgstr "以后还能继续改"
+
+msgid "Pack everything"
+msgstr "打包给别人"
+
+msgid "Subtitles and their pictures in one file"
+msgstr "字幕和图片一起"

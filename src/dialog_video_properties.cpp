@@ -142,6 +142,15 @@ int prompt_choice_dialog(const wxString& message, const wxString& caption, const
 }
 
 
+/// Are these subtitles which were already made for some video?
+///
+/// There is nothing to ask about the others, they are made for this video.
+bool HasTimedText(AssFile const *file) {
+	return std::any_of(file->Events.begin(), file->Events.end(), [](AssDialogue const& line) {
+		return line.End > line.Start && !line.Text.get().empty();
+	});
+}
+
 bool update_ycbcr_matrix(AssFile *file, const AsyncVideoProvider *new_provider, wxWindow *parent) {
 	// When opening dummy video only want to set the script properties if
 	// they were previously unset
@@ -153,7 +162,7 @@ bool update_ycbcr_matrix(AssFile *file, const AsyncVideoProvider *new_provider, 
 	auto [guessCM, guessCR] = VideoCS;
 	ycbcr::guess_colorspace(guessCM, guessCR, new_provider->GetWidth(), new_provider->GetHeight());
 
-	if (VideoCS.matrix == agi::ycbcr_matrix::Unspecified && OPT_GET("Video/Untagged Matrix Warning")->GetBool()) {
+	if (HasTimedText(file) && VideoCS.matrix == agi::ycbcr_matrix::Unspecified && OPT_GET("Video/Untagged Matrix Warning")->GetBool()) {
 		// Warn on an untagged matrix but not on an untagged range:
 		// No sane player will ever guess a full range, so an untagged range is not really an issue in practice.
 
@@ -188,6 +197,9 @@ bool update_ycbcr_matrix(AssFile *file, const AsyncVideoProvider *new_provider, 
 	if (std::holds_alternative<ycbcr::header_missing>(script_matrix) || std::holds_alternative<ycbcr::header_invalid>(script_matrix)) {
 		// Script has no proper matrix set yet, so find out if the user wants to set one
 		auto action = static_cast<MissingYCbCrMatrixAction>(OPT_GET("Video/No YCbCr Matrix in Script")->GetInt());
+
+		if (action == MissingYCbCrMatrixAction::Prompt && !HasTimedText(file))
+			action = MissingYCbCrMatrixAction::Set;
 
 		if (action == MissingYCbCrMatrixAction::Prompt) {
 			int Choice = prompt_choice_dialog(
@@ -397,6 +409,9 @@ bool update_layout_res(AssFile *file, const AsyncVideoProvider *new_provider, wx
 	if (sx == 0 || sy == 0) {
 		// Script has no LayoutRes set yet, so find out if the user wants to set one
 		auto action = static_cast<MissingLayoutResAction>(OPT_GET("Video/No LayoutRes in Script")->GetInt());
+
+		if (action == MissingLayoutResAction::Prompt && !HasTimedText(file))
+			action = MissingLayoutResAction::Set;
 
 		if (action == MissingLayoutResAction::Prompt) {
 			int Choice = prompt_choice_dialog(

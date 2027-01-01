@@ -21,6 +21,7 @@
 #include "ass_style.h"
 #include "async_video_provider.h"
 #include "compat.h"
+#include "dialog_listen.h"
 #include "fx_apply.h"
 #include "fx_library.h"
 #include "fx_params.h"
@@ -28,6 +29,7 @@
 #include "karaoke_auto.h"
 #include "font_picker.h"
 #include "karaoke_split.h"
+#include "listen/listen.h"
 #include "lyrics_import.h"
 #include "project.h"
 #include "selection_controller.h"
@@ -470,7 +472,8 @@ bool SimpleModel::MakeEffects(wxWindow *parent) {
 	for (auto const& job : jobs) {
 		for (auto line : job.lines) {
 			if (HasKaraoke(line->Text)) continue;
-			auto text = KaraokeBySound(*line, c->project->AudioProvider());
+			auto text = GetKnownKaraoke(c, *line);
+			if (text.empty()) text = KaraokeBySound(*line, c->project->AudioProvider());
 			if (!text.empty()) line->Text = text;
 		}
 		auto result = ApplyFx(c, job.lines, job.effect.Rows(job.quick), job.effect.seed, parent, false);
@@ -551,15 +554,37 @@ void SimpleModel::SetTime(int n, int start, int end) {
 	auto& s = sentences[n];
 	start = std::max(0, start);
 	end = std::max(start, end);
+	auto words = GetKnownKaraoke(c, *s.main);
 	for (auto line : {s.main, s.second}) {
 		if (!line) continue;
 		int old_start = line->Start, old_end = line->End;
 		line->Start = start;
 		line->End = end;
-		if (old_end > old_start) line->Text = FitKaraoke(*line, old_start, old_end);
+		if (old_end <= old_start) continue;
+		line->Text = FitKaraoke(*line, old_start, old_end);
+		if (line != s.main || words.empty()) continue;
+		AssDialogue timed(*line);
+		timed.Text = words;
+		SetExtra(*line, known_karaoke_key, FitKaraoke(timed, old_start, old_end));
 	}
 	s.start = s.main->Start;
 	s.end = s.main->End;
+}
+
+std::vector<hearing::Line> SimpleModel::ToListen() const {
+	std::vector<hearing::Line> ret;
+	for (auto const& s : sentences) ret.emplace_back().syllables = GetSyllables(*s.main);
+	return ret;
+}
+
+void SimpleModel::SetHeard(int n, hearing::Line const& line) {
+	SetTime(n, line.start, line.end);
+	auto exact = line;
+	// The file only has hundredths of seconds
+	exact.start = sentences[n].start;
+	exact.end = sentences[n].end;
+	// Without an effect nobody wants to see it
+	SetExtra(*sentences[n].main, known_karaoke_key, MakeKaraoke(exact));
 }
 
 void SimpleModel::RemoveSentence(int n) {
@@ -704,7 +729,7 @@ void SimpleModel::Import(Lyrics const& lyrics) {
 				syllables.push_back(line.words[n].second);
 				durations.push_back(std::max(0, (n + 1 < line.words.size() ? line.words[n + 1].first : line.end) - line.words[n].first));
 			}
-			sentences[i].main->Text = MakeKaraoke(syllables, durations, std::max(0, line.words.front().first - line.start));
+			SetExtra(*sentences[i].main, known_karaoke_key, MakeKaraoke(syllables, durations, std::max(0, line.words.front().first - line.start)));
 		}
 	}, nullptr, id);
 }

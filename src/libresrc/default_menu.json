@@ -162,6 +162,8 @@
         { "command" : "fx/clear/all" },
         { "command" : "fx/fold" },
         {},
+        { "command" : "fx/listen/time" },
+        { "command" : "fx/listen/write" },
         { "submenu" : "main/effects/karaoke", "text" : "Time &karaoke" },
         {},
         { "command" : "fx/mask" },

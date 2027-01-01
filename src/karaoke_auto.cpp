@@ -17,7 +17,9 @@
 #include "karaoke_auto.h"
 
 #include "ass_dialogue.h"
+#include "ass_file.h"
 #include "ass_karaoke.h"
+#include "include/aegisub/context.h"
 #include "karaoke_split.h"
 
 #include <libaegisub/ass/karaoke.h>
@@ -99,4 +101,15 @@ std::string FitKaraoke(AssDialogue const& line, int start, int end) {
 		for (auto& duration : durations) duration = static_cast<int>(duration * scale);
 	}
 	return MakeKaraoke(texts, durations, lead, tag.c_str());
+}
+
+std::string GetKnownKaraoke(agi::Context *c, AssDialogue const& line) {
+	if (line.ExtradataIds.get().empty()) return "";
+	for (auto const& entry : c->ass->GetExtradata(line.ExtradataIds)) {
+		if (entry.key != known_karaoke_key) continue;
+		AssDialogue timed(line);
+		timed.Text = entry.value;
+		if (timed.GetStrippedText() == line.GetStrippedText()) return entry.value;
+	}
+	return "";
 }

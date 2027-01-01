@@ -578,6 +578,7 @@ void Project::LoadList(std::vector<agi::fs::path> const& files) {
 	else if (OPT_GET("Video/Open Audio")->GetBool() && audio_file != video_file)
 		DoLoadAudio(video_file, true);
 
-	if (!subs.empty())
+	// Nobody who opens subtitles together with a video wants to close the video
+	if (!subs.empty() && video.empty() && audio.empty())
 		LoadUnloadFiles(properties);
 }

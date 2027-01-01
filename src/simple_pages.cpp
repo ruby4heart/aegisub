@@ -22,6 +22,7 @@
 #include "async_video_provider.h"
 #include "auto4_base.h"
 #include "compat.h"
+#include "dialog_listen.h"
 #include "dialogs.h"
 #include "font_picker.h"
 #include "format.h"
@@ -34,6 +35,7 @@
 #include "fx_strips.h"
 #include "include/aegisub/context.h"
 #include "libresrc/libresrc.h"
+#include "listen/listen.h"
 #include "lyrics_import.h"
 #include "options.h"
 #include "project.h"
@@ -63,7 +65,7 @@ class WordsPage final : public SimplePage {
 	enum { NORMAL = 0, SECOND = 1, NUMBERS = 2 };
 	wxStyledTextCtrl *text;
 	flat::Text *hint, *count;
-	flat::Button *two;
+	flat::Button *two, *hear;
 	wxTimer timer;
 	bool bilingual = false, dirty = false, updating = false, pasted = false;
 	int merge = -1;
@@ -196,6 +198,40 @@ class WordsPage final : public SimplePage {
 		updating = false;
 	}
 
+	/// Let the computer write the text
+	void WriteDown() {
+		Sync();
+		view.Stop();
+		if (!model.Sentences().empty() && flat::Ask(&view, GETBUNDLE(easy_write, 24), _("Write everything again?"),
+			_("The sentences which are there now will be replaced by what the computer hears. If you already have the lyrics, go on to the next step instead: it finds the times for them."),
+			{_("Keep my text"), _("Replace it")}) != 1) return;
+		if (!PrepareListening(&view, c)) return;
+		auto lines = ListenForText(&view, c);
+		if (!lines) return;
+		if (lines->empty()) {
+			flat::Ask(&view, GETBUNDLE(easy_write, 24), _("No words were found"), _("Maybe nobody sings in this song, or the music is too loud. You can write the text yourself."), {_("OK")});
+			return;
+		}
+		Lyrics lyrics;
+		lyrics.timed = true;
+		for (auto const& line : *lines) {
+			LyricLine row;
+			row.start = line.start;
+			row.end = line.end;
+			for (size_t i = 0; i < line.syllables.size(); ++i) {
+				row.text += line.syllables[i];
+				row.words.emplace_back(line.times[i], line.syllables[i]);
+			}
+			lyrics.lines.push_back(std::move(row));
+		}
+		SetBilingual(false);
+		updating = true;
+		model.Import(lyrics);
+		updating = false;
+		ShowModel();
+		view.Say(fmt_tl("%d sentences were written down, with their times. The computer makes mistakes: play the song and correct the words.", lines->size()), 9000);
+	}
+
 	void OnCaret() {
 		if (updating) return;
 		auto rows = Rows();
@@ -240,7 +276,10 @@ public:
 			if (!pairs && !model.Sentences().empty()) this->view.Say(_("There is an empty line below every sentence now. Write the translation there."), 6000);
 		});
 		tools->Add(import);
+		hear = new flat::Button(this, _("Write it for me"), flat::Button::NORMAL, GETBUNDLE(easy_write, 18), _("No lyrics? The computer listens to the song or to what somebody says and writes it down"));
+		hear->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { WriteDown(); });
 		tools->Add(two, wxSizerFlags().Border(wxLEFT, FromDIP(8)));
+		tools->Add(hear, wxSizerFlags().Border(wxLEFT, FromDIP(8)));
 		rows->Add(tools, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT | wxTOP, pad));
 
 		auto field = new flat::Field(this, 6);
@@ -311,12 +350,13 @@ public:
 		return true;
 	}
 
-	wxWindow *Find(std::string const& name) override { return name == "text" ? static_cast<wxWindow *>(text) : name == "field" ? text->GetParent() : name == "import" ? two : nullptr; }
+	wxWindow *Find(std::string const& name) override { return name == "text" ? static_cast<wxWindow *>(text) : name == "field" ? text->GetParent() : name == "import" ? static_cast<wxWindow *>(two) : name == "write" ? hear : nullptr; }
 };
 
 // ---------------------------------------------------------- 2. The times
 
 class TimingPage final : public SimplePage {
+	flat::Card *automatic;
 	flat::HoldPad *pad;
 	flat::SentenceList *list;
 	flat::Button *back, *again, *stop;
@@ -404,6 +444,7 @@ class TimingPage final : public SimplePage {
 		int cut = open >= 0 && open < Count() && open != n && All()[open].end > start ? open : -1;
 		// A little overlap only means that the key was released late
 		if (cut < 0 && n > 0 && All()[n - 1].IsTimed() && All()[n - 1].end > start && All()[n - 1].end < start + 400 && All()[n - 1].start < start - 300) cut = n - 1;
+		Checked(n);
 		model.Change(_("set the time"), [&] {
 			if (cut >= 0) model.SetTime(cut, All()[cut].start, start);
 			model.SetTime(n, start, end);
@@ -445,7 +486,75 @@ class TimingPage final : public SimplePage {
 		view.Say(shifted == 0 ? _("Back where it was") : shifted < 0 ? fmt_tl("All sentences are %s seconds earlier", seconds) : fmt_tl("All sentences are %s seconds later", seconds));
 	}
 
+	/// Let the computer find the times
+	void Listen() {
+		if (!Count()) return view.Say(_("Write the text first. Then the computer can find out when it's sung."));
+		view.Stop();
+		int timed = Count() - model.CountUntimed();
+		if (timed > 2 && flat::Ask(&view, GETBUNDLE(easy_listen, 24), _("Find all times again?"), fmt_tl("%d sentences already have a time. It will be replaced. Undo brings everything back.", timed), {_("Find them"), _("Keep mine")}) != 0) return;
+		if (!PrepareListening(&view, c)) return;
+		auto lines = model.ToListen();
+		if (!ListenForTimes(&view, c, lines)) return;
+		int found = 0;
+		std::set<int> doubtful;
+		for (int n = 0; n < Count(); ++n) {
+			if (lines[n].end <= lines[n].start) continue;
+			++found;
+			if (IsDoubtful(lines[n])) doubtful.insert(n);
+		}
+		if (!found) {
+			flat::Ask(&view, GETBUNDLE(easy_listen, 24), _("The text was not found in this song"), _("Are these the right lyrics? If nobody can be understood because the music is too loud, set the times with the space bar."), {_("OK")});
+			return;
+		}
+		model.Change(_("find the times"), [&] {
+			for (int n = 0; n < Count(); ++n) {
+				if (lines[n].end > lines[n].start) model.SetHeard(n, lines[n]);
+				else model.SetTime(n, 0, 0);
+			}
+		});
+		history.clear();
+		target = NextUntimed(0);
+		list->SetMarks(doubtful);
+		UpdatePad();
+		int missing = Count() - found;
+		if (missing) {
+			wxString names;
+			int shown = 0;
+			for (int n = 0; n < Count() && shown < 4; ++n)
+				if (!All()[n].IsTimed()) names += "\n" + All()[n].text, ++shown;
+			if (missing > shown) names += "\n...";
+			if (flat::Ask(&view, GETBUNDLE(easy_listen, 24), fmt_tl("%d sentences are ready, %d are left", found, missing), _("These were not found in the song. Maybe nobody sings them, like the names of the singer and the writer:") + names, {_("Remove them"), _("Keep them, I set the times")}) == 0) {
+				model.Change(_("remove sentences"), [&] {
+					for (int n = Count() - 1; n >= 0; --n)
+						if (!All()[n].IsTimed()) model.RemoveSentence(n);
+				});
+				// The numbers are different now
+				std::set<int> marks;
+				for (int n = 0, k = 0; n < static_cast<int>(lines.size()); ++n) {
+					if (lines[n].end <= lines[n].start) continue;
+					if (doubtful.count(n)) marks.insert(k);
+					++k;
+				}
+				list->SetMarks(doubtful = marks);
+				target = NextUntimed(0);
+				missing = 0;
+				UpdatePad();
+			}
+		}
+		if (missing) ;
+		else if (!doubtful.empty()) view.Say(fmt_tl("All %d sentences have their time, and every word as well. Check the ones with a dot, the computer isn't sure about them.", found), 9000);
+		else view.Say(fmt_tl("All %d sentences have their time, and every word as well. Play it once and watch.", found), 7000);
+		if (target < 0) Watch();
+	}
+
+	/// The user has looked at a sentence
+	void Checked(int n) {
+		auto marks = list->GetMarks();
+		if (marks.erase(n)) list->SetMarks(marks);
+	}
+
 	void UpdatePad() {
+		automatic->SetStrong(Count() && model.CountUntimed() == Count());
 		auto text = [&](int n) { return n >= 0 && n < Count() ? All()[n].text : wxString(); };
 		auto state = target < 0 ? flat::HoldPad::FINISHED : down >= 0 ? flat::HoldPad::HOLDING : running ? flat::HoldPad::WAITING : flat::HoldPad::IDLE;
 		if (state == flat::HoldPad::FINISHED)
@@ -463,6 +572,8 @@ public:
 	TimingPage(wxWindow *parent, SimpleView& view) : SimplePage(parent, view) {
 		AddHead(_("Set the times"), _("Start the song. Hold the space bar down while a sentence is sung and let go when it ends. That's all."));
 		int pad_size = FromDIP(18), gap = FromDIP(8);
+		automatic = new flat::Card(this, GETBUNDLE(easy_listen, 32), _("Let the computer do it"), _("It listens to the song and finds the time of every sentence and every word. Takes about half a minute."), true, [this] { Listen(); });
+		rows->Add(automatic, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT | wxTOP, pad_size));
 		pad = new flat::HoldPad(this);
 		pad->on_down = [this] { Down(false); };
 		pad->on_up = [this] { if (!with_key) Up(); };
@@ -489,6 +600,7 @@ public:
 		list = new flat::SentenceList(this, model);
 		list->on_select = [this](int n) {
 			if (running) this->view.Stop();
+			Checked(n);
 			this->model.SetCurrent(n);
 			auto const& s = All()[n];
 			if (s.IsTimed()) {
@@ -500,7 +612,7 @@ public:
 			UpdatePad();
 			pad->SetFocus();
 		};
-		list->on_play = [this](int n) { this->view.PlaySentence(n); };
+		list->on_play = [this](int n) { Checked(n); this->view.PlaySentence(n); };
 		rows->AddSpacer(gap);
 		rows->Add(list, wxSizerFlags(1).Expand().Border(wxLEFT | wxRIGHT, pad_size));
 
@@ -531,6 +643,7 @@ public:
 	void Leave() override { down = -1; running = false; static_cast<flat::TimeStrip *>(view.Find("strip"))->SetPending(0, 0, ""); }
 
 	void OnChange() override {
+		if (!list->GetMarks().empty() && *list->GetMarks().rbegin() >= Count()) list->SetMarks({});
 		list->Reload();
 		if (target >= Count() || (target >= 0 && !chosen && down < 0 && All()[target].IsTimed()) || (target < 0 && model.CountUntimed())) target = NextUntimed(0);
 		UpdatePad();
@@ -586,7 +699,7 @@ public:
 		SimplePage::OnNext();
 	}
 
-	wxWindow *Find(std::string const& name) override { return name == "pad" ? static_cast<wxWindow *>(pad) : name == "list" ? list : nullptr; }
+	wxWindow *Find(std::string const& name) override { return name == "pad" ? static_cast<wxWindow *>(pad) : name == "list" ? static_cast<wxWindow *>(list) : name == "listen" ? automatic : nullptr; }
 };
 
 // ----------------------------------------------------------- 3. The look
@@ -1395,8 +1508,8 @@ struct Problem {
 
 class ExportPage final : public SimplePage {
 	wxPanel *checks = nullptr;
-	flat::Chips *quality;
-	flat::Card *video;
+	flat::Chips *quality, *sound;
+	flat::Card *video, *transparent, *clip;
 
 	std::vector<Problem> FindProblems() {
 		std::vector<Problem> ret;
@@ -1511,7 +1624,8 @@ class ExportPage final : public SimplePage {
 		Refresh();
 	}
 
-	void MakeVideo() {
+	/// Ask for a file, make it and show it
+	void Make(FxExport what, wxString const& addition) {
 		view.Stop();
 		if (!view.Settle() && !model.GetError().empty()) return;
 		auto source = c->project->VideoName();
@@ -1519,15 +1633,58 @@ class ExportPage final : public SimplePage {
 		auto name = source.stem().string();
 		// "practice" is the song of the tutorial
 		if (name.empty() || name == "practice") name = from_wx(_("My video"));
-		auto target = SaveFileSelector(c, _("Save video"), "Path/Last/Video", name + from_wx(_(" with subtitles")) + ".mp4", "mp4", from_wx(_("Videos")) + " (*.mp4)|*.mp4", &view);
+		std::string type = what.output == FxOutput::VIDEO ? "mp4" : what.output == FxOutput::GIF ? "gif" : "mov";
+		auto target = SaveFileSelector(c, _("Save video"), "Path/Last/Video", name + from_wx(addition) + "." + type, type,
+			from_wx(what.output == FxOutput::GIF ? _("Animated pictures") : _("Videos")) + " (*." + type + ")|*." + type, &view);
 		if (target.empty()) return;
 		if (target == c->project->VideoName() || target == c->project->AudioName())
 			return view.Say(_("The video can't replace the file it's made from. Please choose another name."), 6000);
 		view.TrimBackground();
-		if (!EncodeVideo(c, target, quality->GetSelection(), &view)) return;
-		int answer = flat::Ask(&view, GETBUNDLE(easy_done, 24), _("Your video is ready"), target.wstring(), {_("Watch it"), _("Open its folder"), _("Close")});
-		if (answer == 0) wxLaunchDefaultApplication(target.wstring());
-		if (answer == 1) wxLaunchDefaultApplication(target.parent_path().wstring());
+		what.target = target;
+		if (!agi::fs::HasExtension(what.target, type)) what.target += "." + type;
+		if (!ExportFx(c, what, &view)) return;
+		int answer = flat::Ask(&view, GETBUNDLE(easy_done, 24), what.output == FxOutput::GIF ? _("Your picture is ready") : _("Your video is ready"),
+			what.target.wstring() + (what.output == FxOutput::OVERLAY ? "\n\n" + _("Put it on a track above your video in the other program. Everything around the text is transparent.") : ""),
+			{what.output == FxOutput::OVERLAY ? _("OK") : _("Watch it"), _("Open its folder"), _("Close")});
+		if (answer == 0 && what.output != FxOutput::OVERLAY) wxLaunchDefaultApplication(what.target.wstring());
+		if (answer == 1) wxLaunchDefaultApplication(what.target.parent_path().wstring());
+	}
+
+	void MakeVideo() {
+		FxExport what;
+		what.quality = quality->GetSelection();
+		what.music_only = sound->GetSelection() == 1;
+		if (what.music_only && !PrepareListening(&view, c, false)) return;
+		Make(what, what.music_only ? _(" for karaoke") : _(" with subtitles"));
+	}
+
+	void MakeTransparent() {
+		if (flat::Ask(&view, GETBUNDLE(easy_alpha, 24), _("Only the subtitles, for another program"),
+			_("This makes a MOV video where everything except the subtitles is transparent. Programs like CapCut, Premiere, After Effects or DaVinci Resolve can put it on top of any video. The file can get large."),
+			{_("Make it"), _("Cancel")}) != 0) return;
+		FxExport what;
+		what.output = FxOutput::OVERLAY;
+		Make(what, _(" only subtitles"));
+	}
+
+	void MakeClip() {
+		auto const& all = model.Sentences();
+		int n = model.Current();
+		if (n < 0 || !all[n].IsTimed())
+			n = static_cast<int>(std::find_if(all.begin(), all.end(), [](Sentence const& s) { return s.IsTimed(); }) - all.begin());
+		if (n >= static_cast<int>(all.size())) return view.Say(_("Set the time of at least one sentence first, otherwise it's never shown."));
+		int answer = flat::Ask(&view, GETBUNDLE(easy_gif, 24), _("Only this sentence"), wxString::FromUTF8("“") + all[n].text + wxString::FromUTF8("”") + "\n\n" + _("Click another sentence in the strip below the video to use that one."),
+			{_("Animated picture (GIF)"), _("Short video"), _("Cancel")});
+		if (answer != 0 && answer != 1) return;
+		FxExport what;
+		what.output = answer == 0 ? FxOutput::GIF : FxOutput::VIDEO;
+		// Effects begin a little earlier and end a little later
+		what.start = std::max(1, all[n].start - 500);
+		what.end = all[n].end + 600;
+		if (n + 1 < static_cast<int>(all.size()) && all[n + 1].start > all[n].start) what.end = std::min(what.end, std::max(all[n].end, all[n + 1].start - 50));
+		auto words = all[n].text.Left(12);
+		for (auto c : wxString("\\/:*?\"<>|")) words.Replace(c, "");
+		Make(what, " " + words.Strip(wxString::both));
 	}
 
 public:
@@ -1547,28 +1704,40 @@ public:
 		video->SetStrong(true);
 		rows->AddSpacer(gap);
 		rows->Add(video, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, pad));
-		auto line = new wxBoxSizer(wxHORIZONTAL);
-		line->Add(new flat::Text(this, _("Quality"), flat::Text::DIM), wxSizerFlags().Center().Border(wxRIGHT, gap));
-		line->GetItem(static_cast<size_t>(0))->GetWindow()->SetMinSize(wxSize(GetTextExtent(_("Quality")).x + FromDIP(4), GetCharHeight() + FromDIP(4)));
-		quality = new flat::Chips(this, {_("Small file"), _("Good"), _("Best")}, false, [] { });
+		auto choices = new wxFlexGridSizer(2, gap, gap);
+		auto add = [&](wxString const& label, std::vector<wxString> const& options) {
+			auto text = new flat::Text(this, label, flat::Text::DIM);
+			text->SetMinSize(wxSize(GetTextExtent(label).x + FromDIP(4), GetCharHeight() + FromDIP(4)));
+			auto chips = new flat::Chips(this, options, false, [] { });
+			chips->SetMinSize(FromDIP(wxSize(300, 26)));
+			choices->Add(text, wxSizerFlags().Center());
+			choices->Add(chips, wxSizerFlags().Center());
+			return chips;
+		};
+		quality = add(_("Quality"), {_("Small file"), _("Good"), _("Best")});
 		quality->SetSelection(1);
-		quality->SetMinSize(FromDIP(wxSize(260, 26)));
-		line->Add(quality, wxSizerFlags().Center());
+		sound = add(_("Sound"), {_("As it is"), _("Without the voice (karaoke)")});
+		sound->SetSelection(0);
 		rows->AddSpacer(gap);
-		rows->Add(line, wxSizerFlags().Border(wxLEFT | wxRIGHT, pad));
+		rows->Add(choices, wxSizerFlags().Border(wxLEFT | wxRIGHT, pad));
 		rows->AddSpacer(FromDIP(16));
-		rows->Add(new flat::Card(this, GETBUNDLE(easy_text, 24), _("Save the subtitles"), _("As a file which you can open and change again later"), true, [this] { CallAfter([this] { this->view.Save(true); }); }),
-			wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, pad));
-		rows->AddSpacer(gap);
-		rows->Add(new flat::Card(this, GETBUNDLE(easy_package, 24), _("Pack it for somebody else"), _("Subtitles and the pictures they use in one file"), true, [this] {
-			CallAfter([this] { if (this->view.Save(false)) PackImages(c); });
-		}), wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, pad));
+		auto more = new wxGridSizer(2, gap, gap);
+		auto card = [&](wxBitmapBundle const& icon, wxString const& title, wxString const& text, std::function<void ()> work) {
+			auto ret = new flat::Card(this, icon, title, text, true, [=, this] { CallAfter([=] { work(); }); });
+			more->Add(ret, wxSizerFlags().Expand());
+			return ret;
+		};
+		transparent = card(GETBUNDLE(easy_alpha, 24), _("For other programs"), _("Only the subtitles on a transparent video"), [this] { MakeTransparent(); });
+		clip = card(GETBUNDLE(easy_gif, 24), _("Only one sentence"), _("As GIF or as a short video"), [this] { MakeClip(); });
+		card(GETBUNDLE(easy_text, 24), _("Save the subtitles"), _("To open and change them again later"), [this] { this->view.Save(true); });
+		card(GETBUNDLE(easy_package, 24), _("Pack everything"), _("Subtitles and their pictures in one file"), [this] { if (this->view.Save(false)) PackImages(c); });
+		rows->Add(more, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, pad));
 		rows->AddStretchSpacer();
 	}
 
 	void Enter() override { MakeChecks(); }
 	void OnChange() override { MakeChecks(); }
-	wxWindow *Find(std::string const& name) override { return name == "video" ? static_cast<wxWindow *>(video) : name == "checks" ? checks : nullptr; }
+	wxWindow *Find(std::string const& name) override { return name == "video" ? static_cast<wxWindow *>(video) : name == "checks" ? static_cast<wxWindow *>(checks) : name == "transparent" ? transparent : name == "clip" ? clip : nullptr; }
 };
 }
 
