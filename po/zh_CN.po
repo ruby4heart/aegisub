@@ -9868,3 +9868,10 @@ msgstr "用来做封面"
 
 msgid "SRT, LRC or only text"
 msgstr "SRT、LRC、纯文字"
+
+#, c-format
+msgid "This video doesn't say which colours it uses. It's shown with the most likely ones (%s)."
+msgstr "视频没写明颜色标准，已按最可能的一种显示（%s）"
+
+msgid "This is an HDR video. The colours of the subtitles can look different from the ones in the picture."
+msgstr "这是 HDR 视频，字幕的颜色和画面里的可能对不准"

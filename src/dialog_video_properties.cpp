@@ -20,6 +20,7 @@
 #include "async_video_provider.h"
 #include "include/aegisub/context.h"
 #include "format.h"
+#include "frame_main.h"
 #include "help_button.h"
 #include "options.h"
 #include "resolution_resampler.h"
@@ -151,6 +152,10 @@ bool HasTimedText(AssFile const *file) {
 	});
 }
 
+static void Tell(wxWindow *parent, wxString const& text) {
+	if (auto frame = dynamic_cast<FrameMain *>(wxGetTopLevelParent(parent))) frame->StatusTimeout(text, 20000);
+}
+
 bool update_ycbcr_matrix(AssFile *file, const AsyncVideoProvider *new_provider, wxWindow *parent) {
 	// When opening dummy video only want to set the script properties if
 	// they were previously unset
@@ -166,29 +171,12 @@ bool update_ycbcr_matrix(AssFile *file, const AsyncVideoProvider *new_provider, 
 		// Warn on an untagged matrix but not on an untagged range:
 		// No sane player will ever guess a full range, so an untagged range is not really an issue in practice.
 
-		int result = wxMessageBox(
-			fmt_tl(
-			/* TRANSLATORS: Keep the space between the two line breaks; it's required for the message
-			                to display correctly on Windows. */
-			"The video you have loaded has no specified color matrix. "
-			"Aegisub will guess the color matrix to be %s, but there is no guarantee that other programs will guess the same matrix. "
-			"This may make the video appear with different colors in different media players and can prevent subtitle colors from matching video colors."
-			"\n \n"
-			"Consider tagging your video with a color matrix to ensure that your video displays consistently in all players and that subtitle colors can reliably match video colors."
-			, ycbcr::matrix_to_string(guessCM)), _("Untagged video"), wxICON_WARNING | wxOK | wxHELP | wxCENTER);
-
-		if (result == wxHELP)
-			// FIXME: Clicking Help still closes the dialog, but this seems hard to avoid
-			// without a fully custom dialog.
-			HelpButton::OpenPage("Resolution and Matrix");
+		// There is nothing to decide, so this doesn't need a window of its own
+		Tell(parent, fmt_tl("This video doesn't say which colours it uses. It's shown with the most likely ones (%s).", ycbcr::matrix_to_string(guessCM)));
 	}
 
 	if (new_provider->IsHDRorWCG() && OPT_GET("Video/HDR Video Warning")->GetBool()) {
-		wxMessageBox(_(
-			"The video you have loaded has HDR and/or WCG colors. "
-			"While ordinary dialogue subtitles will work fine on such videos, "
-			"matching video colors using subtitles will not be possible on HDR and/or WCG footage."
-			), _("HDR and/or WCG video"), wxICON_WARNING | wxOK | wxCENTER);
+		Tell(parent, _("This is an HDR video. The colours of the subtitles can look different from the ones in the picture."));
 	}
 
 	auto script_matrix = file->GetYCbCrMatrix();
