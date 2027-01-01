@@ -9913,3 +9913,6 @@ msgstr "已经有一个叫“%s”的文件了，要替换它吗？"
 
 msgid "Replace existing file?"
 msgstr "替换已有的文件？"
+
+msgid "No sound device was found, so you can't hear anything. Plug in headphones or speakers and play it again. Everything else works without them."
+msgstr "没找到声音设备，所以听不到声音。接上耳机或音箱再播放一次就行，其他功能都不受影响。"

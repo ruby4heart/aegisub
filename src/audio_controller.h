@@ -32,6 +32,7 @@
 #include <libaegisub/exception.h>
 #include <libaegisub/signal.h>
 
+#include <chrono>
 #include <cstdint>
 #include <wx/event.h>
 #include <wx/power.h>
@@ -67,8 +68,18 @@ class AudioController final : public wxEvtHandler, private agi::signal::Connecti
 	/// A new audio player was created
 	agi::signal::Signal<> AnnounceAudioPlayerOpened;
 
+	/// Somebody wants to hear something, but there is nothing to hear it with
+	agi::signal::Signal<> AnnounceSilence;
+
 	/// The audio output object
 	std::unique_ptr<AudioPlayer> player;
+
+	/// The player only keeps the time, because no sound device was found
+	bool silent = false;
+	std::chrono::steady_clock::time_point next_silence_message;
+
+	/// Try to open the sound device again if there was none
+	void LookForSound();
 
 	/// The current timing mode, if any; owned by the audio controller
 	std::unique_ptr<AudioTimingController> timing_controller;
@@ -192,4 +203,5 @@ public:
 	DEFINE_SIGNAL_ADDERS(AnnouncePlaybackStop,            AddPlaybackStopListener)
 	DEFINE_SIGNAL_ADDERS(AnnounceTimingControllerChanged, AddTimingControllerListener)
 	DEFINE_SIGNAL_ADDERS(AnnounceAudioPlayerOpened,       AddAudioPlayerOpenListener)
+	DEFINE_SIGNAL_ADDERS(AnnounceSilence,                 AddSilenceListener)
 };

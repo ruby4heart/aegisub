@@ -119,6 +119,9 @@ FrameMain::FrameMain()
 	BindConnection(context->subsController->AddFileOpenListener(&FrameMain::OnSubtitlesOpen, this));
 	BindConnection(context->subsController->AddFileSaveListener(&FrameMain::UpdateTitle, this));
 	BindConnection(context->project->AddAudioProviderListener(&FrameMain::OnAudioOpen, this));
+	BindConnection(context->audioController->AddSilenceListener([this] {
+		StatusTimeout(_("No sound device was found, so you can't hear anything. Plug in headphones or speakers and play it again. Everything else works without them."), 15000);
+	}));
 	BindConnection(context->project->AddVideoProviderListener(&FrameMain::OnVideoOpen, this));
 
 	StartupLog("Initializing context frames");

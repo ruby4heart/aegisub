@@ -38,6 +38,37 @@
 #include <libaegisub/audio/provider.h>
 
 #include <algorithm>
+#include <chrono>
+
+namespace {
+/// Only keeps the time, for computers without anything to hear the sound with
+class SilentPlayer final : public AudioPlayer {
+	using clock = std::chrono::steady_clock;
+	int rate;
+	int64_t start = 0, end = 0;
+	clock::time_point since;
+	bool playing = false;
+
+public:
+	explicit SilentPlayer(agi::AudioProvider *provider) : rate(provider->GetSampleRate()) { }
+
+	void Play(int64_t from, int64_t count) override {
+		start = from;
+		end = from + count;
+		since = clock::now();
+		playing = true;
+	}
+	void Stop() override { playing = false; }
+	bool IsPlaying() override { return playing && GetCurrentPosition() < end; }
+	void SetVolume(double) override { }
+	int64_t GetEndPosition() override { return end; }
+	void SetEndPosition(int64_t pos) override { end = pos; }
+	int64_t GetCurrentPosition() override {
+		if (!playing) return 0;
+		return start + static_cast<int64_t>(std::chrono::duration<double>(clock::now() - since).count() * rate);
+	}
+};
+}
 
 AudioController::AudioController(agi::Context *context)
 : context(context)
@@ -96,6 +127,7 @@ void AudioController::OnAudioPlayerChanged()
 
 	Stop();
 	player.reset();
+	silent = false;
 
 	try
 	{
@@ -103,10 +135,23 @@ void AudioController::OnAudioPlayerChanged()
 	}
 	catch (...)
 	{
-		/// @todo This really shouldn't be just swallowing all audio player open errors
-		context->project->CloseAudio();
+		// The sound can still be seen, and everything else works without hearing it.
+		// What is wrong with the players is in the log already.
+		player = std::make_unique<SilentPlayer>(provider);
+		silent = true;
 	}
 	AnnounceAudioPlayerOpened();
+}
+
+void AudioController::LookForSound()
+{
+	// Maybe somebody has plugged in headphones in the meantime
+	if (!silent || !provider) return;
+	OnAudioPlayerChanged();
+	auto now = std::chrono::steady_clock::now();
+	if (!silent || now < next_silence_message) return;
+	next_silence_message = now + std::chrono::minutes(1);
+	AnnounceSilence();
 }
 
 void AudioController::OnAudioProvider(agi::AudioProvider *new_provider)
@@ -136,6 +181,7 @@ void AudioController::OnTimingControllerUpdatedPrimaryRange()
 
 void AudioController::PlayRange(const TimeRange &range)
 {
+	LookForSound();
 	if (!player) return;
 
 	player->Play(SamplesFromMilliseconds(range.begin()), SamplesFromMilliseconds(range.length()));
@@ -161,6 +207,7 @@ void AudioController::PlayToEndOfPrimary(int start_ms)
 
 void AudioController::PlayToEnd(int start_ms)
 {
+	LookForSound();
 	if (!player) return;
 
 	int64_t start_sample = SamplesFromMilliseconds(start_ms);

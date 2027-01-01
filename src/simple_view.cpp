@@ -302,6 +302,9 @@ SimpleView::SimpleView(wxWindow *parent, agi::Context *c)
 	}));
 	BindConnection(c->project->AddAudioProviderListener([this](agi::AudioProvider *) { strip->ResetSound(); }));
 	BindConnection(c->subsController->AddFileSaveListener([this] { UpdateHeader(); }));
+	BindConnection(c->audioController->AddSilenceListener([this] {
+		Say(_("No sound device was found, so you can't hear anything. Plug in headphones or speakers and play it again. Everything else works without them."), 8000);
+	}));
 
 	tick.Bind(wxEVT_TIMER, [this](wxTimerEvent&) { OnTick(); });
 	tick.Start(TICK_MS);
