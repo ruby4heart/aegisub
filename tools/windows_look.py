@@ -122,7 +122,7 @@ class Program:
         for folder, _, files in os.walk(self.user):
             if 'crash' in folder or folder.endswith('log'):
                 for file in files:
-                    print(self.name, 'left', os.path.join(folder, file), os.path.getsize(os.path.join(folder, file)))
+                    shutil.copy(os.path.join(folder, file), os.path.join(self.out, f'{self.name}-{file}'))
         return alive
 
 
@@ -143,7 +143,7 @@ def main():
         p = Program(folder, out, theme, {'Theme': theme})
         p.picture('start')
         # The tutorial brings its own song and pictures
-        p.click(800, 660, 6)
+        p.click(800, 603, 6)
         p.picture('tutorial')
         p.key(0x1B)
         p.key(0x1B, wait=2)
@@ -166,6 +166,10 @@ def main():
     # Everything from a sound and its text to a video, with the real download
     sound, text = os.path.join(out, 'speech.wav'), os.path.join(out, 'speech.txt')
     if os.path.exists(sound):
+        for name, files in (('sound', [sound]), ('words', [text])):
+            p = Program(folder, out, name, {'Theme': 'light'}, files)
+            p.picture('open')
+            good = p.close() and good
         p = Program(folder, out, 'listen', {'Theme': 'light'}, [sound, text])
         p.picture('open')
         p.click(640, 57, 2)
