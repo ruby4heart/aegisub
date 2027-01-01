@@ -424,6 +424,8 @@ FxTitle::View FxTitle::GetView(int width, int height) const {
 	else if (design == "film") wide = 1;
 	wide = std::clamp(wide, .3, 1.);
 	double high = wide * 9 / 16 / tall;
+	// It starts at the top, and a whole column doesn't fit
+	if (design == "vertical" && tall > 1) return {0, .11, 1};
 	if (design == "corner") return {0, 0, std::max(wide * .8, .4)};
 	return {(1 - wide) / 2, std::clamp((tall > 1 ? .38 : .47) - high / 2, 0., std::max(0., 1 - high)), wide};
 }
