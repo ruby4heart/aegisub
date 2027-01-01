@@ -126,6 +126,9 @@ def main(source, target):
             text = re.sub(r'/\((cn_\w+)-1\)\)!', r'/math.max(1,\1-1))!', text)
             # There is no time left for the first ones of many syllables
             text = text.replace('math.random(line.duration)', 'math.random(math.max(1,line.duration))')
+            text = text.replace('math.random((line.duration-delay_do)/10)', 'math.random(math.max(1,(line.duration-delay_do)/10))')
+            # A syllable which is so short that it's made only once
+            text = text.replace('/(maxj-1)', '/math.max(1,maxj-1)')
             # It counted the blanks to know how many words there are
             text = re.sub(r' (word_\w+)\.width = \{\} ', r' \1.n = #\1.text \1.width = {} ', text)
             # A tag without its backslash

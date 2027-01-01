@@ -622,9 +622,11 @@ void TimeStrip::ResetSound() {
 void TimeStrip::SetPosition(int ms, bool follow) {
 	int old = X(position);
 	double old_left = left;
+	bool jumped = position != ms;
 	position = ms;
 	int width = GetClientSize().x, x = X(ms);
-	if (follow && !pressed && (x < 0 || x > width * 3 / 4)) SetLeft(ms - width / 4 / PixelsPerMs());
+	// Scrolling by hand isn't undone as long as the position stays the same
+	if (!pressed && ((follow && x > width * 3 / 4) || ((follow || jumped) && (x < 0 || x > width)))) SetLeft(ms - width / 4 / PixelsPerMs());
 	if (old != X(position) || old_left != left) Refresh();
 }
 

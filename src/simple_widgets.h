@@ -164,7 +164,7 @@ public:
 	std::function<void (std::vector<Move>)> on_change;
 	std::function<void (int n, wxPoint pos)> on_menu;
 	/// Move the line which shows the position
-	/// @param follow Scroll so that it stays visible
+	/// @param follow Scroll in time while it moves. After a jump it's always made visible.
 	void SetPosition(int ms, bool follow);
 	/// Show a sentence which is being timed right now
 	void SetPending(int start, int end, wxString const& text);
