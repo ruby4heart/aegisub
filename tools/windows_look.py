@@ -1,0 +1,206 @@
+"""Starts the program on Windows, clicks through it and takes pictures of it.
+
+python windows_look.py <folder of the program> <folder for the pictures>
+
+Needs Pillow. The build on GitHub uses it to see what people will see.
+"""
+
+import ctypes
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from ctypes import wintypes
+
+from PIL import ImageGrab
+
+user32 = ctypes.windll.user32
+user32.SetProcessDPIAware()
+
+
+class Mode(ctypes.Structure):
+    _fields_ = [
+        ('name', wintypes.WCHAR * 32), ('spec', wintypes.WORD), ('driver', wintypes.WORD), ('size', wintypes.WORD), ('extra', wintypes.WORD),
+        ('fields', wintypes.DWORD), ('x', wintypes.LONG), ('y', wintypes.LONG), ('orientation', wintypes.DWORD), ('fixed', wintypes.DWORD),
+        ('color', wintypes.SHORT), ('duplex', wintypes.SHORT), ('yres', wintypes.SHORT), ('tt', wintypes.SHORT), ('collate', wintypes.SHORT),
+        ('form', wintypes.WCHAR * 32), ('log', wintypes.WORD), ('bits', wintypes.DWORD), ('width', wintypes.DWORD), ('height', wintypes.DWORD),
+        ('flags', wintypes.DWORD), ('frequency', wintypes.DWORD), ('icm', wintypes.DWORD * 8)]
+
+
+def set_resolution(width, height):
+    mode = Mode()
+    mode.size = ctypes.sizeof(Mode)
+    user32.EnumDisplaySettingsW(None, -1, ctypes.byref(mode))
+    print('screen', mode.width, mode.height)
+    mode.width, mode.height, mode.fields = width, height, 0x80000 | 0x100000
+    print('change', user32.ChangeDisplaySettingsW(ctypes.byref(mode), 0))
+
+
+def windows(pid):
+    """Visible windows of the process, the one on top first"""
+    ret = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def add(handle, _):
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(handle, ctypes.byref(owner))
+        if owner.value == pid and user32.IsWindowVisible(handle):
+            text = ctypes.create_unicode_buffer(300)
+            user32.GetWindowTextW(handle, text, 300)
+            rect = wintypes.RECT()
+            user32.GetWindowRect(handle, ctypes.byref(rect))
+            if rect.right > rect.left:
+                ret.append((handle, text.value, (rect.left, rect.top, rect.right, rect.bottom)))
+        return True
+    user32.EnumWindows(add, 0)
+    return ret
+
+
+class Program:
+    def __init__(self, folder, out, name, options, files=()):
+        self.out, self.name = out, name
+        self.user = os.path.join(out, 'user-' + name)
+        shutil.rmtree(self.user, ignore_errors=True)
+        os.makedirs(self.user)
+        app = {'Language': 'zh_CN', 'First Start': False, 'Theme Chosen': True}
+        app.update(options)
+        with open(os.path.join(self.user, 'config.json'), 'w') as f:
+            json.dump({'App': app}, f)
+        self.process = subprocess.Popen([os.path.join(folder, 'aegisub.exe'), *files], cwd=folder, env={**os.environ, 'AEGISUB_USER_DIR': self.user})
+        for _ in range(120):
+            time.sleep(.5)
+            if self.process.poll() is not None or any('Aegisub' in title for _, title, _ in windows(self.process.pid)):
+                break
+        time.sleep(4)
+        if self.process.poll() is not None:
+            print(name, 'ended with', self.process.returncode)
+            return
+        handle = next((h for h, title, _ in windows(self.process.pid) if 'Aegisub' in title), None)
+        if handle:
+            user32.ShowWindow(handle, 1)
+            user32.MoveWindow(handle, 0, 0, 1600, 990, True)
+            user32.SetForegroundWindow(handle)
+        time.sleep(1.5)
+
+    def click(self, x, y, wait=1.0):
+        user32.SetCursorPos(x, y)
+        time.sleep(.2)
+        user32.mouse_event(2, 0, 0, 0, 0)
+        time.sleep(.05)
+        user32.mouse_event(4, 0, 0, 0, 0)
+        time.sleep(wait)
+
+    def move(self, x, y):
+        user32.SetCursorPos(x, y)
+        time.sleep(.4)
+
+    def key(self, *codes, wait=.6):
+        for code in codes:
+            user32.keybd_event(code, 0, 0, 0)
+        for code in reversed(codes):
+            user32.keybd_event(code, 0, 2, 0)
+        time.sleep(wait)
+
+    def type(self, text):
+        for c in text:
+            code = user32.VkKeyScanW(ord(c))
+            keys = ([0x10] if code & 0x100 else []) + [code & 0xFF]
+            self.key(*keys, wait=.04)
+        time.sleep(.6)
+
+    def picture(self, name):
+        alive = self.process.poll() is None
+        print(self.name, name, 'running' if alive else f'ended with {self.process.returncode}', [(t, r) for _, t, r in windows(self.process.pid)][:4])
+        ImageGrab.grab().save(os.path.join(self.out, f'{self.name}-{name}.png'))
+
+    def close(self):
+        alive = self.process.poll() is None
+        self.process.kill()
+        self.process.wait()
+        for folder, _, files in os.walk(self.user):
+            if 'crash' in folder or folder.endswith('log'):
+                for file in files:
+                    print(self.name, 'left', os.path.join(folder, file), os.path.getsize(os.path.join(folder, file)))
+        return alive
+
+
+def main():
+    folder, out = map(os.path.abspath, sys.argv[1:3])
+    os.makedirs(out, exist_ok=True)
+    set_resolution(1920, 1080)
+    time.sleep(2)
+    good = True
+    with open(os.path.join(out, 'demo.ass'), 'w', encoding='utf-8-sig') as f:
+        f.write('[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\n\n[V4+ Styles]\n'
+                'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n'
+                'Style: Default,Microsoft YaHei,90,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,4,2,2,20,20,60,1\n\n[Events]\n'
+                'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n'
+                + ''.join(f'Dialogue: 0,0:00:{i * 4 + 1:02d}.00,0:00:{i * 4 + 5:02d}.00,Default,,0,0,0,,{t}\n' for i, t in enumerate(('星星挂在夜空上', '轻轻眨着小眼睛', '微风吹过小山岗'))))
+
+    for theme in ('light', 'dark'):
+        p = Program(folder, out, theme, {'Theme': theme})
+        p.picture('start')
+        # The tutorial brings its own song and pictures
+        p.click(800, 660, 6)
+        p.picture('tutorial')
+        p.key(0x1B)
+        p.key(0x1B, wait=2)
+        for name, x in (('text', 525), ('time', 640), ('look', 785), ('finish', 885)):
+            p.click(x, 57, 3)
+            p.move(500, 470)
+            p.picture(name)
+        p.key(0x11, ord('F'), wait=1)
+        p.type('yinghua')
+        p.picture('search')
+        p.key(0x0D, wait=6)
+        p.move(500, 470)
+        p.picture('effect')
+        good = p.close() and good
+
+        p = Program(folder, out, theme + '-pro', {'Theme': theme, 'Simple': False}, [os.path.join(out, 'demo.ass')])
+        p.picture('main')
+        good = p.close() and good
+
+    # Everything from a sound and its text to a video, with the real download
+    sound, text = os.path.join(out, 'speech.wav'), os.path.join(out, 'speech.txt')
+    if os.path.exists(sound):
+        p = Program(folder, out, 'listen', {'Theme': 'light'}, [sound, text])
+        p.picture('open')
+        p.click(640, 57, 2)
+        p.click(1380, 210, 2)
+        p.picture('question')
+        p.key(0x0D, wait=8)
+        p.picture('download')
+        model = os.path.join(p.user, 'listen', 'model.int8.onnx')
+        for _ in range(300):
+            if os.path.exists(model) or p.process.poll() is not None:
+                break
+            time.sleep(1)
+        print('model', os.path.exists(model) and os.path.getsize(model))
+        time.sleep(25)
+        p.picture('times')
+        p.click(785, 57, 2)
+        p.click(1275, 480, 6)
+        p.picture('effect')
+        p.click(885, 57, 2)
+        p.click(1340, 332, 3)
+        p.picture('save')
+        target = os.path.join(out, 'result.mp4')
+        p.key(0x11, ord('A'))
+        p.type(target)
+        p.key(0x0D, wait=5)
+        p.picture('making')
+        for _ in range(60):
+            if p.process.poll() is not None or any('\u89c6\u9891\u505a\u597d\u4e86' in title for _, title, _ in windows(p.process.pid)):
+                break
+            time.sleep(1)
+        p.picture('made')
+        print('video', os.path.exists(target) and os.path.getsize(target))
+        good = p.close() and good and os.path.exists(target)
+    sys.exit(0 if good else 1)
+
+
+if __name__ == '__main__':
+    main()
