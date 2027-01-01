@@ -145,8 +145,12 @@ def main():
         # The tutorial brings its own song and pictures
         p.click(800, 603, 6)
         p.picture('tutorial')
-        p.key(0x1B)
-        p.key(0x1B, wait=2)
+        # Fill in the text, go to the times, let the program do them, then an effect
+        for name, x, y, wait in (('filled', 1110, 412, 1), ('times', 1380, 942, 2), ('timed', 1110, 423, 3), ('strip', 353, 825, 1), ('effects', 1380, 942, 3), ('chosen', 1275, 480, 5)):
+            p.click(x, y, wait)
+            p.picture('tour-' + name)
+        p.close()
+        p = Program(folder, out, theme + '-song', {'Theme': theme}, [os.path.join(out, 'speech.wav'), os.path.join(out, 'speech.txt')])
         for name, x in (('text', 525), ('time', 640), ('look', 785), ('finish', 885)):
             p.click(x, 57, 3)
             p.move(500, 470)
@@ -178,8 +182,8 @@ def main():
         p.key(0x0D, wait=8)
         p.picture('download')
         model = os.path.join(p.user, 'listen', 'model.int8.onnx')
-        for _ in range(300):
-            if os.path.exists(model) or p.process.poll() is not None:
+        for n in range(300):
+            if os.path.exists(model) or p.process.poll() is not None or n > 30 and not os.path.exists(os.path.dirname(model)):
                 break
             time.sleep(1)
         print('model', os.path.exists(model) and os.path.getsize(model))
