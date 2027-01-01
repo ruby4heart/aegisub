@@ -15,6 +15,7 @@
 
 #include "ass_dialogue.h"
 #include "ass_style.h"
+#include "karaoke_split.h"
 
 #include <algorithm>
 
@@ -32,8 +33,18 @@ std::string JoinScript(std::vector<std::string> const& styles, std::vector<std::
 	return script;
 }
 
-FxArrangement ArrangeFx(FxEngine& engine, std::vector<std::string> const& styles, std::vector<std::string> const& events, FxEngine::Options const& options) {
+FxArrangement ArrangeFx(FxEngine& engine, std::vector<std::string> const& styles, std::vector<std::string> const& given, FxEngine::Options const& options) {
 	FxArrangement ret;
+	auto events = given;
+	for (auto& event : events) {
+		// A line which is too long is going to be broken, and its second row has
+		// to start when the first one has ended
+		AssDialogue line(event);
+		if (line.Effect.get() != "effect" || HasKaraoke(line.Text) || line.Text.get().find("\\N") != std::string::npos) continue;
+		auto syllables = SplitSyllables(line.Text);
+		line.Text = MakeKaraoke(syllables, EvenDurations(syllables, line.End - line.Start, true));
+		event = line.GetEntryData();
+	}
 	auto places = engine.Arrange(JoinScript(styles, events), options);
 	auto place = places.begin();
 	for (size_t i = 0; i < events.size(); ++i) {

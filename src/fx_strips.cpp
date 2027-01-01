@@ -180,42 +180,52 @@ void BuildLibrary(std::string const& job) {
 		// Written first so that it is known where it stopped if it crashes
 		report << item.id << '\t' << std::flush;
 		auto scene = MakeScene(item);
-		auto result = engine.Run(scene.styles, scene.rows, scene.style, scene.lines, scene.options);
-		// Some templates only work for lines with many syllables
-		if (!result.ok) {
-			scene.lines.assign(1, "Dialogue: 0,0:00:02.00,0:00:04.70,Default,,0,0,0,,{\\k30}特{\\k30}效{\\k30}字{\\k30}幕{\\k30}工{\\k30}作{\\k30}台{\\k30}示{\\k30}例");
-			result = engine.Run(scene.styles, scene.rows, scene.style, scene.lines, scene.options);
-		}
-		auto generated = passed();
+		FxEngine::Result result;
+		long long ink = 0, generated = 0;
+		// Some templates only work for lines with many syllables, some only have
+		// the shapes of English letters
+		static const char *texts[] = {"", "{\\k30}特{\\k30}效{\\k30}字{\\k30}幕{\\k30}工{\\k30}作{\\k30}台{\\k30}示{\\k30}例", "{\\k60}s{\\k60}t{\\k60}a{\\k60}r"};
+		for (std::string text : texts) {
+			if (item.note.find("英文字母") != item.note.npos && text != texts[2]) continue;
+			if (!text.empty()) scene.lines.assign(1, "Dialogue: 0,0:00:02.00,0:00:04.70,Default,,0,0,0,," + text);
+			auto tried = engine.Run(scene.styles, scene.rows, scene.style, scene.lines, scene.options);
+			if (!generated) {
+				result = tried;
+				generated = std::max<long long>(1, passed());
+			}
+			if (!tried.ok) continue;
 
-		double first = 1e9, last = 0;
-		for (auto const& line : result.lines) {
-			first = std::min(first, FxLineStart(line));
-			last = std::max(last, FxLineEnd(line));
-		}
-		first = std::max(first, .5);
-		last = std::min(last, 5.9);
+			double first = 1e9, last = 0;
+			for (auto const& line : tried.lines) {
+				first = std::min(first, FxLineStart(line));
+				last = std::max(last, FxLineEnd(line));
+			}
+			first = std::max(first, .5);
+			last = std::min(last, 5.9);
+			if (last <= first) continue;
 
-		long long ink = 0;
-		std::vector<std::shared_ptr<VideoFrame>> pictures;
-		if (result.ok && last > first) {
 			auto provider = SubtitlesProviderFactory::GetProvider(nullptr);
-			provider->LoadText(scene.ToAss(result.lines));
+			provider->LoadText(scene.ToAss(tried.lines));
 			// Text that flips can be seen edge-on in all of the pictures, so have another go then
 			for (double when : {.5, .3}) {
-				if (ink) break;
-				pictures.clear();
+				long long now = 0;
+				std::vector<std::shared_ptr<VideoFrame>> pictures;
 				for (int n = 0; n < frames; ++n) {
 					auto frame = std::make_shared<VideoFrame>(*shot.background);
 					provider->DrawSubtitles(*frame, first + (last - first) * (n + when) / frames);
 					for (size_t p = 0; p < frame->data.size(); p += 4)
-						ink += abs(frame->data[p] - shot.background->data[p]) + abs(frame->data[p + 1] - shot.background->data[p + 1]) > 16;
+						now += abs(frame->data[p] - shot.background->data[p]) + abs(frame->data[p + 1] - shot.background->data[p + 1]) > 16;
 					pictures.push_back(std::move(frame));
 				}
+				if (now <= ink * 2) continue;
+				ink = now;
+				result = tried;
+				std::ofstream file(folder / (item.id + ".jpg"), std::ios::binary);
+				auto data = Join(pictures);
+				file.write(data.data(), data.size());
+				if (ink) break;
 			}
-			std::ofstream file(folder / (item.id + ".jpg"), std::ios::binary);
-			auto data = Join(pictures);
-			file.write(data.data(), data.size());
+			if (ink > 1000) break;
 		}
 		std::replace_if(result.error.begin(), result.error.end(), [](char c) { return c == '\n' || c == '\t' || c == '\r'; }, ' ');
 		report << (result.ok ? "ok" : "error") << '\t' << result.lines.size() << '\t' << ink << '\t' << generated << '\t' << passed() << '\t' << result.error << std::endl;

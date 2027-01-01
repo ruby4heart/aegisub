@@ -234,6 +234,12 @@ static void UseChineseFont(std::string const& language) {
 }
 #endif
 
+/// OnExit isn't called if there is no window in the end
+static bool GiveUp() {
+	crash_writer::Cleanup();
+	return false;
+}
+
 bool AegisubApp::OnInit() {
 	// App name (yeah, this is a little weird to get rid of an odd warning)
 #if defined(__WXMSW__) || defined(__WXMAC__)
@@ -418,12 +424,14 @@ bool AegisubApp::OnInit() {
 		wxString strips;
 		if (wxGetEnv("AEGISUB_FX_STRIPS", &strips)) {
 			fx_strip::BuildLibrary(from_wx(strips));
-			return false;
+			SetErrorExitCode(0);
+			return GiveUp();
 		}
 		// Used to find out which pieces fit together
 		if (wxGetEnv("AEGISUB_FX_CHECK", &strips)) {
 			CheckFxPieces(from_wx(strips));
-			return false;
+			SetErrorExitCode(0);
+			return GiveUp();
 		}
 
 		StartupLog("Load theme");
@@ -473,16 +481,16 @@ bool AegisubApp::OnInit() {
 	}
 	catch (agi::Exception const& e) {
 		wxMessageBox(to_wx(e.GetMessage()), _("Fatal error while initializing"));
-		return false;
+		return GiveUp();
 	}
 	catch (std::exception const& e) {
 		wxMessageBox(to_wx(e.what()), _("Fatal error while initializing"));
-		return false;
+		return GiveUp();
 	}
 #ifndef _DEBUG
 	catch (...) {
 		wxMessageBox(_("Unhandled exception"), _("Fatal error while initializing"));
-		return false;
+		return GiveUp();
 	}
 #endif
 

@@ -68,6 +68,7 @@ public:
 	void SetLabel(wxString const& label) override;
 	void SetActive(bool new_active) { if (active != new_active) { active = new_active; Refresh(); } }
 	bool IsActive() const { return active; }
+	void SetLook(Look new_look) { look = new_look; Refresh(); }
 private:
 	Look look;
 	wxBitmapBundle icon;

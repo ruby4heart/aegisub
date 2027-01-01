@@ -46,6 +46,9 @@ std::vector<int> Beats(agi::Context *c, wxWindow *parent, bool *cancelled = null
 /// Remember the beats in the templates of the file, for the time when its music isn't there
 void KeepBeats(agi::Context *c);
 
+/// Is this the text of a row with the beats in it?
+bool HasBeats(std::string const& text);
+
 /// Put the beats into templates which follow the music
 /// @return false if someone didn't want to wait
 bool FillBeats(agi::Context *c, std::vector<FxRow>& rows, wxWindow *parent);

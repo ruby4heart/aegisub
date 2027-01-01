@@ -44,6 +44,9 @@ struct Sentence {
 	AssDialogue *second = nullptr;
 	int start = 0, end = 0;
 	wxString text, second_text;
+	/// The text of main with its tags. An effect can have split the line into
+	/// several ones, and main is only the first one of them then.
+	std::string whole;
 
 	/// Does it already have its time?
 	bool IsTimed() const { return end > start; }
@@ -91,6 +94,8 @@ class SimpleModel final : private agi::signal::ConnectionScope {
 	void SetExtra(AssDialogue& line, std::string const& key, std::string const& value);
 	std::string BaseStyle(AssDialogue const& line) const;
 	void Collect();
+	/// The text of a line which was split for its effect
+	std::string Join(std::vector<AssDialogue *> const& rows) const;
 	void Remove(std::function<bool (AssDialogue const&)> const& which);
 	void Plain();
 	/// Make the lines of the title again if something they depend on is different
@@ -136,6 +141,13 @@ public:
 	void SetHeard(int n, hearing::Line const& line);
 	/// Remove a sentence. Only inside of Change.
 	void RemoveSentence(int n);
+	/// How many sentences run out of the picture? Effects break them on their
+	/// own, and players do it between words, but not in Chinese.
+	/// @param second Look at the translations instead
+	/// @param[out] stuck There is something which can't be broken
+	int CountTooWide(bool second, bool& stuck) const;
+	/// Break these sentences. Only inside of Change.
+	void BreakTooWide(bool second);
 	/// Change the texts and keep the times of everything which is still there
 	/// @param texts Sentences and their translations
 	/// @return Was anything different?

@@ -94,6 +94,7 @@ bool WithEngine(wxWindow *parent, std::function<void (FxEngine&)> const& work) {
 FxEngine::Options FileOptions(agi::Context *c) {
 	FxEngine::Options options;
 	c->ass->GetResolution(options.width, options.height);
+	options.wrap = c->ass->GetScriptInfoAsInt("WrapStyle") != 2;
 	auto const& fps = c->project->Timecodes();
 	if (fps.IsLoaded()) options.fps = fps.FPS();
 	return options;

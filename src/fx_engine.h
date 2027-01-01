@@ -52,6 +52,7 @@ public:
 		int width = 1920;
 		int height = 1080;
 		double fps = 24000 / 1001.;
+		bool wrap = true; ///< Lines which are too long get more than one row
 	};
 
 	struct Result {

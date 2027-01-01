@@ -18,6 +18,9 @@
 -- same margins ends up at the same place. They don't know about \pos, \an and
 -- \N either.
 --
+-- Players also break lines which are wider than the picture, while templates
+-- let them run out of it.
+--
 -- This finds out where the lines are shown, and writes it into their margins.
 -- Margins are what templates use, so everything stays in its place afterwards,
 -- in every version of Aegisub and in every player. Works in any Aegisub with
@@ -100,6 +103,7 @@ local function apply_tags(state, block, base, styles)
 		elseif name == "u" and value then style.underline = on
 		elseif name == "s" and value then style.strikeout = on
 		elseif name == "p" and value and value > 0 then state.drawing = true
+		elseif name == "q" and value then state.no_wrap = value == 2
 		end
 	end
 end
@@ -146,6 +150,63 @@ local function read_rows(line, base, styles)
 	return state
 end
 
+-- Can a row start with this character, and can it end with the one before?
+local wide_start = "[\227-\233\234-\237\239\240]" -- first bytes of Chinese, Japanese and Korean characters
+local never_first = {}
+for c in ("，。、！？；：）」』】》〉”’…—～·ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ,.!?;:)"):gmatch("[%z\1-\127\194-\244][\128-\191]*") do never_first[c] = true end
+local never_last = {}
+for c in ("（「『【《〈“‘("):gmatch("[%z\1-\127\194-\244][\128-\191]*") do never_last[c] = true end
+
+-- Break one row of a line in two where it is best, or return nil if that's not
+-- possible. wanted is the width which the first one should have.
+local function break_row(text, number, wanted, available, width_of)
+	local places = {}
+	local row, visible, last, at = 1, "", nil, 1
+	-- The karaoke tag in front of a character belongs to it
+	local function before_tags(from)
+		while true do
+			local rest = text:sub(1, from - 1):match("^(.*){[^{}]*}$")
+			if not rest then return from end
+			from = #rest + 1
+		end
+	end
+	while at <= #text do
+		local block = text:sub(at):match("^%b{}")
+		if block then
+			at = at + #block
+		elseif text:sub(at, at + 1) == "\\N" then
+			row, at = row + 1, at + 2
+		else
+			local piece = text:sub(at):match("^\\[nh]") or text:sub(at):match("^[%z\1-\127\194-\244][\128-\191]*") or text:sub(at, at)
+			if row == number then
+				if piece == " " or piece == "\\n" then
+					local blanks = text:sub(at + #piece):match("^ *")
+					if visible:find("%S") then
+						places[#places + 1] = {cut = before_tags(at), from = at, to = at + #piece + #blanks, before = visible}
+					end
+				elseif last and not never_first[piece] and not never_last[last] and (piece:find("^" .. wide_start) or last:find("^" .. wide_start)) then
+					places[#places + 1] = {cut = before_tags(at), from = at, to = at, before = visible,
+						cost = never_first[last] and -available / 5 or available / 8}
+				end
+				last = piece ~= " " and piece or nil
+				visible = visible .. (#piece == 2 and piece:sub(1, 1) == "\\" and " " or piece)
+			end
+			at = at + #piece
+		end
+	end
+
+	local best, distance
+	for _, place in ipairs(places) do
+		local width = width_of(place.before)
+		-- Between words is better than between characters, and after a comma is best
+		local d = math.abs(width - wanted) + (place.cost or 0)
+		if width <= available and visible:sub(#place.before + 1):find("%S") and (not best or d < distance) then
+			best, distance = place, d
+		end
+	end
+	return best and text:sub(1, best.cut - 1) .. "\\N" .. text:sub(best.cut, best.from - 1) .. text:sub(best.to)
+end
+
 -- The text of one of several rows as a line of its own
 local function row_text(rows, n)
 	local row = rows[n]
@@ -181,6 +242,7 @@ end
 --         which are going to have an effect, "fixed" for those which have one
 --         already, and "plain" for all others.
 -- styles: styles by name, and the first one as styles[1]
+-- no_wrap: true if the file says that lines aren't broken (WrapStyle 2)
 --
 -- Returns an array with what has to be changed:
 --   line              index in lines
@@ -190,7 +252,7 @@ end
 --   style             name of the style
 --   look              style with the changes from the tags of the line, or nil if
 --                     the style fits as it is
-function arrange_lines(lines, styles, width, height)
+function arrange_lines(lines, styles, width, height, no_wrap)
 	local function margins(line, style)
 		local function get(name) return line[name] and line[name] > 0 and line[name] or style[name] end
 		return get("margin_l"), get("margin_r"), get("margin_t")
@@ -221,6 +283,21 @@ function arrange_lines(lines, styles, width, height)
 				box.align = base.align
 			else
 				local state = read_rows(line, base, styles)
+				local available = width - box.l - box.r
+				if box.role == "effect" and not state.drawing and not (state.no_wrap or state.no_wrap == nil and no_wrap) and available > 0 then
+					local n = 1
+					while state.rows[n] and #state.rows < 20 do
+						local row = state.rows[n]
+						local function width_of(text) return (measure(row.style, text)) end
+						local w = width_of(row.visible)
+						local text = w > available and break_row(box.text or line.text, n, w / math.ceil(w / available), available, width_of)
+						if text then
+							box.text = text
+							state = read_rows(setmetatable({text = text}, {__index = line}), base, styles)
+						end
+						n = n + 1
+					end
+				end
 				box.rows, box.x, box.y, box.drawing = state.rows, state.x, state.y, state.drawing
 				box.align = state.align and state.align >= 1 and state.align <= 9 and state.align or base.align
 			end
@@ -233,7 +310,7 @@ function arrange_lines(lines, styles, width, height)
 				box.width = math.max(box.width, row.width)
 				-- Templates don't wrap lines, players do
 				local available = width - box.l - box.r
-				if box.role == "plain" and not box.x and row.width > available and available > 0 then
+				if box.role == "plain" and not box.x and row.width > available and available > 0 and row.visible:find("%S +%S") then
 					row.height = row.height * math.ceil(row.width / available)
 					box.width = available
 				end
@@ -259,8 +336,16 @@ function arrange_lines(lines, styles, width, height)
 	-- The same as what players do: whoever comes first stays, the next one is
 	-- moved until it doesn't touch any other. Lines with \pos neither move nor
 	-- are they in the way.
+	--
+	-- Players don't break Chinese lines though, so there the one which is
+	-- nearer to the edge stays. The translation would jump over its line otherwise.
+	local broken = {}
+	for _, box in ipairs(moving) do
+		if box.text then broken[box.line.start_time] = true end
+	end
 	table.sort(moving, function(a, b)
 		if a.line.start_time ~= b.line.start_time then return a.line.start_time < b.line.start_time end
+		if broken[a.line.start_time] and a.v ~= b.v then return a.v < b.v end
 		return a.index < b.index
 	end)
 	for _, box in ipairs(moving) do
@@ -358,13 +443,15 @@ local function keep_positions(subs, selection)
 	local selected = {}
 	for _, i in ipairs(selection) do selected[i] = true end
 
-	local lines, numbers, styles, last_style = {}, {}, {}, 0
+	local lines, numbers, styles, last_style, no_wrap = {}, {}, {}, 0, false
 	for i = 1, #subs do
 		local line = subs[i]
 		if line.class == "style" then
 			styles[line.name] = line
 			styles[1] = styles[1] or line
 			last_style = i
+		elseif line.class == "info" and line.key == "WrapStyle" then
+			no_wrap = tonumber(line.value) == 2
 		elseif is_usable(line) then
 			line.role = selected[i] and "effect" or line.comment and "fixed" or "plain"
 			lines[#lines + 1] = line
@@ -373,7 +460,7 @@ local function keep_positions(subs, selection)
 	end
 	if not styles[1] then return end
 
-	local changes = arrange_lines(lines, styles, width, height)
+	local changes = arrange_lines(lines, styles, width, height, no_wrap)
 	if #changes == 0 then
 		aegisub.log(tr"All of these lines already are where karaoke templates put them.")
 		return

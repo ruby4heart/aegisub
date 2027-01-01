@@ -8541,6 +8541,9 @@ msgstr "最长的一句翻译超出了画面"
 msgid "The longest sentence is wider than the picture"
 msgstr "最长的一句超出了画面"
 
+msgid "Put it into two rows"
+msgstr "分成两行"
+
 msgid "Make the text smaller"
 msgstr "把字调小"
 

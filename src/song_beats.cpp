@@ -52,8 +52,6 @@ struct Kept {
 	std::vector<int> beats;
 } kept;
 
-bool HasBeats(std::string const& text) { return text.compare(0, sizeof(beats_start) - 1, beats_start) == 0; }
-
 std::vector<int> ReadBeats(std::string const& text) {
 	std::vector<int> ret;
 	int number = -1;
@@ -160,6 +158,8 @@ void KeepBeats(agi::Context *c) {
 		return;
 	}
 }
+
+bool HasBeats(std::string const& text) { return text.compare(0, sizeof(beats_start) - 1, beats_start) == 0; }
 
 bool FillBeats(agi::Context *c, std::vector<FxRow>& rows, wxWindow *parent) {
 	if (std::none_of(rows.begin(), rows.end(), [](FxRow const& row) { return row.code && HasBeats(row.text); })) return true;

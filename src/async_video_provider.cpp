@@ -182,7 +182,11 @@ AsyncVideoProvider::AsyncVideoProvider(agi::fs::path const& video_filename, agi:
 }
 
 AsyncVideoProvider::~AsyncVideoProvider() {
+	// Frames which are decoded in advance aren't needed anymore
+	++version;
 	// Block until all currently queued jobs are complete
+	worker->Sync([]{});
+	// Decoding in advance queues its next step by itself, so there can be one more
 	worker->Sync([]{});
 }
 

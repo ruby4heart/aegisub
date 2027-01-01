@@ -62,6 +62,7 @@
 #include <wx/sizer.h>
 #include <wx/stc/stc.h>
 #include <wx/textdlg.h>
+#include <wx/tokenzr.h>
 #include <wx/utils.h>
 
 namespace {
@@ -1640,28 +1641,27 @@ class ExportPage final : public SimplePage {
 					changed->font = GetNiceFont();
 					changed->UpdateData();
 				})});
+			bool stuck = false;
+			if (!model.CountTooWide(second, stuck)) continue;
+			auto what = second ? _("The longest translation is wider than the picture") : _("The longest sentence is wider than the picture");
+			if (!stuck) {
+				ret.push_back({what, _("Put it into two rows"), change([=, this] { model.BreakTooWide(second); })});
+				continue;
+			}
 			double most = 0;
 			AssStyle copy(*style);
 			for (auto const& s : all) {
-				auto text = second ? s.second_text : s.text;
 				double w = 0, h, d, e;
-				for (size_t start = 0; start < text.size();) {
-					// Every row counts on its own
-					auto stop = text.find(wxUniChar(0x23CE), start);
-					if (stop == text.npos) stop = text.size();
-					if (Automation4::CalculateTextExtents(&copy, from_wx(text.substr(start, stop - start)), w, h, d, e)) most = std::max(most, w);
-					start = stop + 1;
-				}
+				for (wxStringTokenizer words(second ? s.second_text : s.text, wxString::FromUTF8(" ⏎")); words.HasMoreTokens();)
+					if (Automation4::CalculateTextExtents(&copy, from_wx(words.GetNextToken()), w, h, d, e)) most = std::max(most, w);
 			}
-			if (width > 0 && most > width * .97) {
-				double size = std::floor(style->fontsize * width * .92 / most);
-				ret.push_back({second ? _("The longest translation is wider than the picture") : _("The longest sentence is wider than the picture"), _("Make the text smaller"), change([=, this] {
-					auto changed = const_cast<AssStyle *>(model.GetStyle(second));
-					changed->outline_w *= size / changed->fontsize;
-					changed->fontsize = size;
-					changed->UpdateData();
-				})});
-			}
+			double size = std::floor(style->fontsize * width * .92 / std::max(most, width));
+			ret.push_back({what, _("Make the text smaller"), change([=, this] {
+				auto changed = const_cast<AssStyle *>(model.GetStyle(second));
+				changed->outline_w *= size / changed->fontsize;
+				changed->fontsize = size;
+				changed->UpdateData();
+			})});
 		}
 		return ret;
 	}

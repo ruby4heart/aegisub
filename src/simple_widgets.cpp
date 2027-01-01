@@ -1055,6 +1055,17 @@ namespace {
 /// A dialog which begins with an icon and a question
 struct Question final : wxDialog {
 	wxBoxSizer *sizer = new wxBoxSizer(wxVERTICAL);
+	/// Show which answer the Enter key gives. In the order in which the keys go through them.
+	std::vector<std::function<void (bool)>> marks;
+	int chosen = 0;
+
+	void Move(int by) {
+		if (marks.empty()) return;
+		int n = static_cast<int>(marks.size());
+		marks[chosen](false);
+		chosen = (chosen + by + n) % n;
+		marks[chosen](true);
+	}
 
 	struct Head final : Control {
 		wxBitmapBundle icon;
@@ -1092,9 +1103,17 @@ struct Question final : wxDialog {
 		SetSizerAndFit(sizer);
 		CentreOnParent();
 		Bind(wxEVT_CHAR_HOOK, [this](wxKeyEvent& evt) {
-			if (evt.GetKeyCode() == WXK_ESCAPE) EndModal(-1);
-			else if (evt.GetKeyCode() == WXK_RETURN || evt.GetKeyCode() == WXK_NUMPAD_ENTER) EndModal(1000);
-			else evt.Skip();
+			switch (evt.GetKeyCode()) {
+				case WXK_ESCAPE: EndModal(-1); break;
+				case WXK_RETURN: case WXK_NUMPAD_ENTER: case WXK_SPACE: EndModal(1000 + chosen); break;
+				case WXK_TAB: Move(evt.ShiftDown() ? -1 : 1); break;
+				case WXK_DOWN: Move(1); break;
+				case WXK_UP: Move(-1); break;
+				// The first answer is on the right
+				case WXK_LEFT: Move(1); break;
+				case WXK_RIGHT: Move(-1); break;
+				default: evt.Skip();
+			}
 		});
 		int ret = ShowModal();
 		return ret >= 1000 ? ret - 1000 : -1;
@@ -1106,9 +1125,11 @@ int Ask(wxWindow *parent, wxBitmapBundle const& icon, wxString const& title, wxS
 	Question d(parent, icon, title, text);
 	auto row = new wxBoxSizer(wxHORIZONTAL);
 	row->AddStretchSpacer();
+	d.marks.resize(buttons.size());
 	for (size_t i = buttons.size(); i-- > 0;) {
 		auto button = new Button(&d, buttons[i], i ? Button::NORMAL : Button::PRIMARY);
 		button->Bind(wxEVT_BUTTON, [&d, i](wxCommandEvent&) { d.EndModal(1000 + static_cast<int>(i)); });
+		d.marks[i] = [button](bool on) { button->SetLook(on ? Button::PRIMARY : Button::NORMAL); };
 		row->Add(button, wxSizerFlags().Border(wxLEFT, d.FromDIP(8)));
 	}
 	d.sizer->Add(row, wxSizerFlags().Expand().Border(wxALL, d.FromDIP(22)));
@@ -1122,6 +1143,7 @@ int Choose(wxWindow *parent, wxBitmapBundle const& icon, wxString const& title, 
 		// The card is still busy with the click when this is called
 		auto card = new Card(&d, choices[i].icon, choices[i].title, choices[i].text, true, [&d, i] { d.CallAfter([&d, i] { d.EndModal(1000 + static_cast<int>(i)); }); });
 		if (!i) card->SetStrong(true);
+		d.marks.push_back([card](bool on) { card->SetStrong(on); });
 		d.sizer->Add(card, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, d.FromDIP(22)));
 		if (i + 1 < choices.size()) d.sizer->AddSpacer(d.FromDIP(8));
 	}

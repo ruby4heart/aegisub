@@ -711,6 +711,9 @@ function run_text_template(template, tenv, varctx)
 
 	-- Function for evaluating expressions
 	local function expression_evaluator(expression)
+		-- Lines which are wider than the video start left of it, and
+		-- "10-$left" must not become "10--5", which is a comment
+		expression = string.gsub(expression, "%-%-(%d)", "- -%1")
 		local f, err = compile_expression(expression)
 		if not f then
 			aegisub.debug.out(2, "Error parsing expression: %s\nExpression producing error: %s\nTemplate with expression: %s\n\n", err, expression, template)

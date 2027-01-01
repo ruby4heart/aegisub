@@ -263,7 +263,8 @@ std::vector<FxEngine::Place> FxEngine::Arrange(std::string const& script, Option
 	push_value(L, script);
 	push_value(L, options.width);
 	push_value(L, options.height);
-	if (!lua_pcall(L, 3, 1, 0)) {
+	push_value(L, options.wrap);
+	if (!lua_pcall(L, 4, 1, 0)) {
 		std::istringstream lines(get_string_or_default(L, 1));
 		for (std::string line; std::getline(lines, line); ) {
 			Place place;

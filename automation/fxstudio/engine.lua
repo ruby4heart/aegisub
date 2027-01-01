@@ -224,7 +224,7 @@ end
 
 -- Find out where lines are shown, see keep-positions.lua. Their effect field
 -- is the role they have. Returns one line of text for every change.
-function fx_arrange(text, w, h)
+function fx_arrange(text, w, h, wrap)
 	log, resx, resy = {}, w, h
 	local lines, styles = {}, {}
 	for _, line in rawipairs(parse(text)) do
@@ -240,7 +240,7 @@ function fx_arrange(text, w, h)
 
 	local function flag(x) return x and "-1" or "0" end
 	local out = {}
-	for _, change in rawipairs(arrange_lines(lines, styles, w, h)) do
+	for _, change in rawipairs(arrange_lines(lines, styles, w, h, not wrap)) do
 		local look, style = change.look, ""
 		if look then
 			local f = clone(look.fields)

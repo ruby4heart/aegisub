@@ -61,7 +61,10 @@ namespace {
 		IOServiceThreadPool() : work_guard(boost::asio::make_work_guard(io_context)) { }
 		~IOServiceThreadPool() {
 			work_guard.reset();
-#ifndef _WIN32
+#if !defined(_WIN32) || defined(__MINGW32__)
+			// With winpthreads it's the other way round: thread local storage
+			// is going to be deleted after this, and that deadlocks with a
+			// thread which has nothing to do anymore but hasn't ended yet
 			for (auto& thread : threads) thread.join();
 #else
 			// Calling join() after main() returns deadlocks

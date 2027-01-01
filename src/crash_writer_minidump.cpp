@@ -142,7 +142,12 @@ void Initialize(agi::fs::path const& path) {
 }
 
 void Cleanup() {
-	dump_thread->exit = true;
+	if (!dump_thread) return;
+	{
+		// Without this the thread can miss it if it's just about to wait
+		std::lock_guard<std::mutex> lock(dump_thread->start_mutex);
+		dump_thread->exit = true;
+	}
 	dump_thread->start_cv.notify_all();
 	dump_thread->thread.join();
 	dump_thread.reset();
