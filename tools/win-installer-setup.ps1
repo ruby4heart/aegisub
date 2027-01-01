@@ -13,7 +13,9 @@ param (
   [ValidateNotNullOrEmpty()]
   [string]$DepCtrlVersion = "0.8.1",
   # Skip compiling translations, to package without a Meson build tree
-  [switch]$NoBuild
+  [switch]$NoBuild,
+  # Only get what comes from elsewhere, for the portable package
+  [switch]$DepsOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -125,6 +127,8 @@ if (!(Test-Path $DictionariesDir)) {
 	Invoke-WebRequest https://raw.githubusercontent.com/TypesettingTools/Aegisub-dictionaries/master/dicts/en_US.aff -OutFile (Join-Path $DictionariesDir "en_US.aff") -UseBasicParsing
 	Invoke-WebRequest https://raw.githubusercontent.com/TypesettingTools/Aegisub-dictionaries/master/dicts/en_US.dic -OutFile (Join-Path $DictionariesDir "en_US.dic") -UseBasicParsing
 }
+
+if ($DepsOnly) { Exit 0 }
 
 # Installer localization
 $LangsDir = Join-Path $DepsDir "innosetup-langs"

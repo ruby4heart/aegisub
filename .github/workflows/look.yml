@@ -1,6 +1,6 @@
 name: Look at it on Windows
 
-# Uses the newest package of the other workflow, to see changes of the script quickly
+# Uses the newest program of the other workflow, to see changes of the script quickly
 on:
   push:
     branches: [ master, fx-studio ]
@@ -19,11 +19,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Get the newest package
+      - name: Get the newest program
         run: |
-          $run = gh run list --workflow ci.yml --branch fx-studio --status success --limit 1 --json databaseId --jq '.[0].databaseId'
-          gh run download $run --name aegisub-portable --dir package
-          Expand-Archive (Get-ChildItem package/*.zip).FullName -DestinationPath program
+          python -m pip install pillow polib
+          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts?name=aegisub-exe&per_page=1" --jq '.artifacts[0].workflow_run.id'
+          gh run download $run --name aegisub-exe --dir program
+          Copy-Item automation program -Recurse
+          New-Item -ItemType Directory program/locale/zh_CN | Out-Null
+          python -c "import polib; polib.pofile('po/zh_CN.po', encoding='utf-8').save_as_mofile('program/locale/zh_CN/aegisub.mo')"
 
       # These are in the finished packages, but not in this repository
       - name: Get what is needed for listening and videos
@@ -47,7 +50,6 @@ jobs:
 
       - name: Take pictures
         run: |
-          python -m pip install pillow
           $exe = Get-ChildItem program -Recurse -Filter aegisub.exe | Select-Object -First 1
           python tools/windows_look.py $exe.DirectoryName pictures
 

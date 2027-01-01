@@ -79,9 +79,12 @@ jobs:
           meson test -C build --print-errorlogs --suite Aegisub
 
       - name: Portable package
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           Import-Module "$env:VS\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
           Enter-VsDevShell -VsInstallPath $env:VS -SkipAutomaticLocation -DevCmdArguments "-arch=x64 -host_arch=x64"
+          .\tools\win-installer-setup.ps1 "$PWD\build" "$PWD" -DepsOnly
           cd build && ninja win-portable
 
       - name: Upload portable package
