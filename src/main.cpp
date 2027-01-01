@@ -34,6 +34,8 @@
 
 #include "main.h"
 
+#include "ass_file.h"
+
 #include "command/command.h"
 #include "include/aegisub/hotkey.h"
 

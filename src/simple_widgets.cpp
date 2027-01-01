@@ -466,7 +466,7 @@ void SentenceList::Click(wxPoint pos) {
 void SentenceList::Paint(wxDC& dc) {
 	auto const& p = theme::Get();
 	auto const& all = model.Sentences();
-	auto small = GetFont().Scaled(.92f);
+	auto little = GetFont().Scaled(.92f);
 	int current = model.Current();
 	for (int n = scroll / Row(); n < static_cast<int>(all.size()); ++n) {
 		auto rect = GetRowRect(n);
@@ -485,12 +485,12 @@ void SentenceList::Paint(wxDC& dc) {
 			dc.DrawPolygon(3, triangle);
 		}
 		else {
-			dc.SetFont(small);
+			dc.SetFont(little);
 			dc.SetTextForeground(n == current ? p.accent : p.dim);
 			dc.DrawLabel(std::to_string(n + 1), number, wxALIGN_CENTER);
 		}
 
-		dc.SetFont(small);
+		dc.SetFont(little);
 		wxString time = s.IsTimed() ? ShowTime(s.start) : _("no time yet");
 		int time_width = dc.GetTextExtent(time).x + FromDIP(10);
 		dc.SetTextForeground(s.IsTimed() ? p.dim : p.warn);
@@ -508,7 +508,7 @@ void SentenceList::Paint(wxDC& dc) {
 		int height = dc.GetCharHeight(), y = two ? rect.y + (rect.height - 2 * height - FromDIP(2)) / 2 : rect.y + (rect.height - height) / 2;
 		dc.DrawText(wxControl::Ellipsize(s.text, dc, wxELLIPSIZE_END, width), x, y);
 		if (two) {
-			dc.SetFont(small);
+			dc.SetFont(little);
 			dc.SetTextForeground(p.dim);
 			dc.DrawText(wxControl::Ellipsize(s.second_text, dc, wxELLIPSIZE_END, width), x, y + height + FromDIP(3));
 		}
@@ -740,10 +740,10 @@ void TimeStrip::Paint(wxDC& dc) {
 	auto const& p = theme::Get();
 	int width = GetClientSize().x, height = GetClientSize().y;
 	double per_ms = PixelsPerMs();
-	auto small = GetFont().Scaled(.85f);
+	auto little = GetFont().Scaled(.85f);
 
 	// Times at the top
-	dc.SetFont(small);
+	dc.SetFont(little);
 	dc.SetTextForeground(p.dim);
 	int step = 1000;
 	for (int next : {1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000, 300000}) {
@@ -796,7 +796,7 @@ void TimeStrip::Paint(wxDC& dc) {
 		bool two = !second.empty() && rect.height > 2 * line;
 		dc.DrawText(wxControl::Ellipsize(text, dc, wxELLIPSIZE_END, room), x, two ? rect.y + (rect.height - 2 * line) / 2 : rect.y + (rect.height - line) / 2);
 		if (!two) return;
-		dc.SetFont(small);
+		dc.SetFont(little);
 		dc.SetTextForeground(theme::Blend(colour, fill, .35));
 		dc.DrawText(wxControl::Ellipsize(second, dc, wxELLIPSIZE_END, room), x, rect.y + rect.height / 2 + FromDIP(1));
 	};

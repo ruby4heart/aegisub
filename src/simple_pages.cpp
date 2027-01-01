@@ -1784,7 +1784,7 @@ class ExportPage final : public SimplePage {
 		if (!agi::fs::HasExtension(what.target, type)) what.target += "." + type;
 		if (!ExportFx(c, what, &view)) return;
 		int answer = flat::Ask(&view, GETBUNDLE(easy_done, 24), what.output == FxOutput::GIF ? _("Your picture is ready") : _("Your video is ready"),
-			what.target.wstring() + (what.output == FxOutput::OVERLAY ? "\n\n" + _("Put it on a track above your video in the other program. Everything around the text is transparent.") : ""),
+			what.target.wstring() + (what.output == FxOutput::OVERLAY ? "\n\n" + _("Put it on a track above your video in the other program. Everything around the text is transparent.") : wxString()),
 			{what.output == FxOutput::OVERLAY ? _("OK") : _("Watch it"), _("Open its folder"), _("Close")});
 		if (answer == 0 && what.output != FxOutput::OVERLAY) wxLaunchDefaultApplication(what.target.wstring());
 		if (answer == 1) wxLaunchDefaultApplication(what.target.parent_path().wstring());

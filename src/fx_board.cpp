@@ -255,7 +255,7 @@ void FxBoard::Click(wxPoint pos) {
 void FxBoard::Paint(wxDC& dc) {
 	auto const& p = theme::Get();
 	double strength = theme::IsDark() ? .28 : .17;
-	wxFont normal = GetFont(), small = normal.Scaled(.88f);
+	wxFont normal = GetFont(), little = normal.Scaled(.88f);
 	double knob = FromDIP(76) / 10.;
 	bool extra_marked = false;
 
@@ -320,12 +320,12 @@ void FxBoard::Paint(wxDC& dc) {
 				title.clear();
 				for (int n = 0; n < piece.length; ++n) title += (n ? " + " : "") + FxPlaceName(static_cast<FxPlace>(static_cast<int>(piece.place) + n));
 			}
-			dc.SetFont(small);
+			dc.SetFont(little);
 			dc.SetTextForeground(caption_colour);
 			int caption_height = dc.GetCharHeight();
 			dc.SetFont(normal);
 			int y = rect.y + (rect.height - caption_height - dc.GetCharHeight() - FromDIP(1)) / 2;
-			dc.SetFont(small);
+			dc.SetFont(little);
 			dc.DrawText(wxControl::Ellipsize(title, dc, wxELLIPSIZE_END, right), x, y);
 			dc.SetFont(normal);
 			dc.SetTextForeground(piece.enabled ? p.text : p.dim);
@@ -334,7 +334,7 @@ void FxBoard::Paint(wxDC& dc) {
 		}
 		else {
 			if (cell.place == FxPlace::Line) {
-				dc.SetFont(small);
+				dc.SetFont(little);
 				dc.SetTextForeground(caption_colour);
 				dc.DrawText(title, x, rect.y + (rect.height - dc.GetCharHeight()) / 2);
 				int used = dc.GetTextExtent(title).x + FromDIP(10);

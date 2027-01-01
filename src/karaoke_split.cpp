@@ -36,8 +36,8 @@ Class Classify(char32_t c) {
 	if (c == ' ' || c == 0x3000 || c == '\t' || c == 0xA0) return SPACE;
 	if (c < 0x80) return isalnum(static_cast<int>(c)) || c == '\'' ? LATIN : PUNCT;
 	// Small kana, the prolonged sound mark and combining marks belong to the kana before them
-	static constexpr std::u32string_view small = U"ぁぃぅぇぉゃゅょゎァィゥェォャュョヮー〜～";
-	if (small.find(c) != small.npos) return SMALL_KANA;
+	static constexpr std::u32string_view little = U"ぁぃぅぇぉゃゅょゎァィゥェォャュョヮー〜～";
+	if (little.find(c) != little.npos) return SMALL_KANA;
 	if ((c >= 0x3041 && c <= 0x30FF) || (c >= 0xFF66 && c <= 0xFF9D)) return KANA;
 	if (c < 0x250) return LATIN;
 	if ((c >= 0x2000 && c <= 0x2BFF) || (c >= 0x3001 && c <= 0x303F && c != 0x3005) || (c >= 0xFF00 && c <= 0xFF0F) || (c >= 0xFF1A && c <= 0xFF20) || (c >= 0xFF3B && c <= 0xFF40) || (c >= 0xFF5B && c <= 0xFF65)) return PUNCT;

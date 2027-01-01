@@ -222,8 +222,8 @@ void Maker::Film() {
 	double size = Fit(title, 100 * u, most, wide);
 	wide = std::min(wide, size * .5);
 	Add(1, 300, T, At(5, w / 2, middle) + Fade(1100, 900) + Size(size) + "\\b0\\fsp" + N(wide * .45) + Edge(1.5, 5) + To(0, T - 300, "\\fsp" + N(wide)) + To(0, 1000, "\\blur" + N(std::max(.4, .6 * u))), title);
-	double small = Fit(artist, 40 * u, most, 16 * u);
-	Add(1, 1000, T, At(5, w / 2, middle + size * .62 + 46 * u) + Fade(900, 900) + Size(small) + "\\b0\\fsp" + N(16 * u) + Edge(1.5) + Fill(accent), artist);
+	double little = Fit(artist, 40 * u, most, 16 * u);
+	Add(1, 1000, T, At(5, w / 2, middle + size * .62 + 46 * u) + Fade(900, 900) + Size(little) + "\\b0\\fsp" + N(16 * u) + Edge(1.5) + Fill(accent), artist);
 	Add(1, 1300, T, At(5, w / 2, middle + size * .62 + 108 * u) + Fade(900, 900) + Size(Fit(more, 30 * u, most, 6 * u)) + "\\b0\\fsp" + N(6 * u) + Edge(1.5) + "\\1a&H48&", more);
 }
 
@@ -246,8 +246,8 @@ void Maker::Shine() {
 /// Glowing tubes which flicker when they are switched on
 void Maker::Neon() {
 	double size = Fit(title, 120 * u, most * .86), x = w / 2, y = middle;
-	double small = Fit(artist, 46 * u, most * .86);
-	double width = std::max({Width(title, size), Width(artist, small), 300 * u}) + 130 * u, height = size * 1.15 + (artist.empty() ? 40 : 110) * u;
+	double little = Fit(artist, 46 * u, most * .86);
+	double width = std::max({Width(title, size), Width(artist, little), 300 * u}) + 130 * u, height = size * 1.15 + (artist.empty() ? 40 : 110) * u;
 	double ty = artist.empty() ? y : y - 32 * u;
 	auto flicker = [&](std::string const& on, int from) {
 		auto set = [&](int a, std::string const& alpha) { return To(from + a, from + a + 20, "\\alpha&H" + alpha + "&"); };
@@ -264,7 +264,7 @@ void Maker::Neon() {
 	};
 	tube(0, At(5, x, y), Round(width, height, 34 * u), accent, 3, true);
 	tube(250, At(5, x, ty) + Size(size), title, accent, 3.4, false);
-	if (!artist.empty()) tube(600, At(5, x, ty + size * .6 + 34 * u) + Size(small) + "\\fsp" + N(4 * u), artist, "FFE08A", 2, false);
+	if (!artist.empty()) tube(600, At(5, x, ty + size * .6 + 34 * u) + Size(little) + "\\fsp" + N(4 * u), artist, "FFE08A", 2, false);
 	Add(1, 900, T, At(8, x, y + height / 2 + 22 * u) + Fade(500, 450) + Size(Fit(more, 32 * u, most)) + Edge(1.6) + "\\1a&H38&", more);
 }
 
@@ -290,9 +290,9 @@ void Maker::Player() {
 	disc(5, r * .38, Fill(accent));
 	disc(6, r * .09, Fill("241C1A"));
 
-	double size = Fit(title, 66 * u, room), small = Fit(artist, 36 * u, room);
+	double size = Fit(title, 66 * u, room), little = Fit(artist, 36 * u, room);
 	Add(2, 300, T, Move(1, tx + 24 * u, cy - 6 * u, tx, cy - 6 * u, 0, 600) + Fade(450, 500) + Size(size) + "\\bord0\\shad0\\blur0.4" + Fill("FFFFFF"), title);
-	Add(2, 420, T, Move(7, tx + 24 * u, cy + 2 * u, tx, cy + 2 * u, 0, 600) + Fade(450, 500) + Size(small) + "\\b0\\bord0\\shad0\\blur0.4" + Fill("D8D0CC"), artist);
+	Add(2, 420, T, Move(7, tx + 24 * u, cy + 2 * u, tx, cy + 2 * u, 0, 600) + Fade(450, 500) + Size(little) + "\\b0\\bord0\\shad0\\blur0.4" + Fill("D8D0CC"), artist);
 	double by = cy + 72 * u, thick = std::max(2., 6 * u);
 	Draw(2, 500, T, At(4, tx, by) + Fade(450, 500) + Fill("FFFFFF") + "\\1a&HC0&", Round(room, thick, thick / 2));
 	Draw(3, 500, T, At(4, tx, by) + Fade(450, 500) + Fill(accent) + "\\fscx0" + To(0, T - 500, "\\fscx100"), Round(room, thick, thick / 2));
@@ -303,8 +303,8 @@ void Maker::Player() {
 /// Small text in the corner, for songs which start at once
 void Maker::Corner() {
 	double x = w * .055, y = h * .085, gap = 26 * u, thick = std::max(3., 9 * u);
-	double size = Fit(title, 76 * u, w * .62), small = Fit(artist, 42 * u, w * .62), tiny = Fit(more, 30 * u, w * .62);
-	double height = size * 1.02 + (artist.empty() ? 0 : small * 1.12) + (more.empty() ? 0 : tiny * 1.2), left = x + thick + gap;
+	double size = Fit(title, 76 * u, w * .62), little = Fit(artist, 42 * u, w * .62), tiny = Fit(more, 30 * u, w * .62);
+	double height = size * 1.02 + (artist.empty() ? 0 : little * 1.12) + (more.empty() ? 0 : tiny * 1.2), left = x + thick + gap;
 	int off = T - 650;
 	Draw(2, 0, T, At(7, x, y) + Fade(0, 200) + Fill(accent) + "\\org(" + N(x) + "," + N(y + height / 2) + ")\\clip(" + N(x - 2) + "," + N(y + height / 2) + "," + N(x + thick + 2) + "," + N(y + height / 2) + ")" +
 		To(0, 350, "\\clip(" + N(x - 2) + "," + N(y - 2) + "," + N(x + thick + 2) + "," + N(y + height + 2) + ")", .6) +
@@ -319,7 +319,7 @@ void Maker::Corner() {
 		top += line;
 	};
 	row(title, size, size * 1.02, 280, "");
-	row(artist, small, small * 1.12, 420, "\\1a&H18&");
+	row(artist, little, little * 1.12, 420, "\\1a&H18&");
 	row(more, tiny, tiny * 1.2, 540, "\\b0\\1a&H40&");
 }
 
@@ -366,7 +366,7 @@ void Maker::Vertical() {
 
 /// Somebody types it
 void Maker::Typing() {
-	double size = Fit(title, 104 * u, most), small = Fit(artist, 50 * u, most);
+	double size = Fit(title, 104 * u, most), little = Fit(artist, 50 * u, most);
 	double thick = std::max(3., 7 * u);
 	int now = 350;
 	auto total = Characters(title).size() + Characters(artist).size();
@@ -392,7 +392,7 @@ void Maker::Typing() {
 	if (!artist.empty()) {
 		cursor(now, now + 250);
 		now += 500;
-		row(artist, small, middle + size * .55 + 24 * u, "\\1a&H18&");
+		row(artist, little, middle + size * .55 + 24 * u, "\\1a&H18&");
 	}
 	for (int t = now; t < T - 500; t += 900) cursor(t, std::min(t + 500, T - 500));
 	Add(1, now, T, At(5, w / 2, middle + size * .55 + 92 * u) + Fade(500, 500) + Size(Fit(more, 32 * u, most)) + Edge(1.6) + "\\1a&H38&", more);

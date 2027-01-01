@@ -267,8 +267,8 @@ void FxGallery::OnPaint(wxPaintEvent&) {
 		return;
 	}
 
-	wxFont small = GetFont();
-	small.SetPointSize(std::max(7, small.GetPointSize() - 1));
+	wxFont little = GetFont();
+	little.SetPointSize(std::max(7, little.GetPointSize() - 1));
 	wxRect visible = GetClientSize();
 	int gap = FromDIP(10), unscrolled;
 	CalcUnscrolledPosition(0, 0, nullptr, &unscrolled);
@@ -296,7 +296,7 @@ void FxGallery::OnPaint(wxPaintEvent&) {
 
 		// Pieces which are larger than the others
 		if (simple && item.phase != FxItem::Whole && GetFxLength(item) > 1) {
-			dc.SetFont(small);
+			dc.SetFont(little);
 			auto label = FxPlacesName(item);
 			auto size = dc.GetTextExtent(label);
 			wxRect badge(image.x + FromDIP(5), image.y + FromDIP(5), size.x + FromDIP(10), size.y + FromDIP(4));
@@ -318,7 +318,7 @@ void FxGallery::OnPaint(wxPaintEvent&) {
 		dc.DrawText(wxControl::Ellipsize(title, dc, wxELLIPSIZE_END, width), x, y);
 		y += dc.GetCharHeight() + FromDIP(1);
 
-		dc.SetFont(small);
+		dc.SetFont(little);
 		dc.SetTextForeground(p.dim);
 		wxString details = FxPlacesName(item);
 		if (item.phase != FxItem::Whole) details += wxString::FromUTF8(" · ") + FxKindName(item.kind);

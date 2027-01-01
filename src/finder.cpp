@@ -93,7 +93,7 @@ class Results final : public flat::Control {
 		auto const& p = theme::Get();
 		auto size = GetClientSize();
 		if (rows.empty()) {
-			auto text = flat::WrapText(dc, words.empty() ? "" : wxString::Format(_("Nothing is called \"%s\". The first letters of the pinyin are enough, too: \"tx\" finds the effects."), words), size.x - FromDIP(120));
+			auto text = flat::WrapText(dc, words.empty() ? wxString() : wxString::Format(_("Nothing is called \"%s\". The first letters of the pinyin are enough, too: \"tx\" finds the effects."), words), size.x - FromDIP(120));
 			int y = size.y / 3;
 			auto icon = flat::Tinted(GETBUNDLE(easy_search, 32), FromDIP(32), p.dim);
 			dc.DrawBitmap(icon, (size.x - icon.GetWidth()) / 2, y - FromDIP(44), true);
