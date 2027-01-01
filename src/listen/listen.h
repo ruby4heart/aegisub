@@ -65,7 +65,8 @@ struct Line {
 	// The result, in milliseconds
 	int start = 0, end = 0;             ///< Both 0 if it could not be found
 	std::vector<int> times;             ///< Start of every syllable
-	float fit = 0;                      ///< How well the sound fits, 0 is perfect, less than -9 is doubtful
+	float fit = 0;                      ///< How well the sound fits, 0 is perfect
+	bool doubtful = false;              ///< Does a part of the text sound like something else?
 };
 
 enum class Language { AUTO = 0, CHINESE = 3, ENGLISH = 4, CANTONESE = 7, JAPANESE = 11, KOREAN = 12 };

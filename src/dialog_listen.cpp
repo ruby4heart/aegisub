@@ -293,7 +293,7 @@ std::string MakeKaraoke(hearing::Line const& line) {
 	return MakeKaraoke(line.syllables, durations, line.times.empty() ? 0 : std::max(0, line.times.front() - line.start));
 }
 
-bool IsDoubtful(hearing::Line const& line) { return line.end > line.start && line.fit < -9.2f; }
+bool IsDoubtful(hearing::Line const& line) { return line.end > line.start && line.doubtful; }
 
 void SaveMusicOnly(agi::Context *c, agi::fs::path const& target, int start, int end, agi::ProgressSink *ps) {
 	auto audio = c->project->AudioProvider();

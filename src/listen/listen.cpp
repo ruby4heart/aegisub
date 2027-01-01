@@ -693,6 +693,15 @@ std::vector<Piece> FindPieces(Line const& line, int number, Tokens const& tokens
 }
 }
 
+/// Average of the five pieces in a row which fit the least
+static double Worst(std::vector<double> const& close, int a, int b) {
+	int length = std::min(5, b - a);
+	double ret = 0;
+	for (int i = a; i + length <= b; ++i)
+		ret = std::min(ret, std::accumulate(close.begin() + i, close.begin() + i + length, 0.) / length);
+	return ret;
+}
+
 void Listener::Align(Heard const& heard, std::vector<Line>& lines, std::function<std::u32string (std::u32string const&)> const& simplify, Progress const& progress) {
 	impl->heard = &heard;
 	impl->LoadWords();
@@ -818,7 +827,7 @@ void Listener::Align(Heard const& heard, std::vector<Line>& lines, std::function
 		if (row % 512 == 0 && !progress(.9 + .09 * row / rows)) throw Cancelled();
 	}
 	std::vector<int> begin(count, -1), finish(count, -1);
-	std::vector<double> fits(count);
+	std::vector<double> fits(count), close(count, -12);
 	for (int row = rows - 1, s = score[states - 1] >= score[states - 2] ? states - 1 : states - 2; row >= 0;) {
 		auto way = from[static_cast<size_t>(row) * states + s];
 		if (way == SKIP) {
@@ -831,6 +840,8 @@ void Listener::Align(Heard const& heard, std::vector<Line>& lines, std::function
 			begin[i] = row;
 			if (finish[i] < 0) finish[i] = row + 1;
 			fits[i] += value(row, s);
+			// Compared with what it sounds like the most, because singing is never clear
+			close[i] = std::max<double>(close[i], value(row, s) - other[row]);
 		}
 		if (row == 0) break;
 		s -= way;
@@ -854,6 +865,16 @@ void Listener::Align(Heard const& heard, std::vector<Line>& lines, std::function
 		starts[i] = begin[i] < 0 ? -1 : exact(begin[i]);
 		if (i && starts[i] >= 0 && starts[i - 1] >= 0) starts[i] = std::max(starts[i], starts[i - 1] + (line_of[i] == line_of[i - 1] ? 3 : 10));
 	}
+	// Songs are more or less clear, so wrong words stand out from the others
+	double usual = -12;
+	{
+		std::vector<double> found;
+		for (int i = 0; i < count; ++i) if (begin[i] >= 0) found.push_back(close[i]);
+		if (!found.empty()) {
+			std::nth_element(found.begin(), found.begin() + found.size() / 2, found.end());
+			usual = found[found.size() / 2];
+		}
+	}
 	int offset = static_cast<int>(std::lround(heard.start * 1000));
 	for (size_t n = 0; n < lines.size(); ++n) {
 		int a = first[n], b = first[n + 1];
@@ -870,6 +891,7 @@ void Listener::Align(Heard const& heard, std::vector<Line>& lines, std::function
 		int parts = 0;
 		for (int i = a; i < b; ++i) sum += fits[i], parts += finish[i] - begin[i];
 		line.fit = static_cast<float>(sum / parts);
+		line.doubtful = Worst(close, a, b) < std::max(-5.5, usual - 4);
 		int length = 0;
 		std::vector<int> positions;
 		for (auto const& syllable : line.syllables) positions.push_back(length), length += static_cast<int>(Decode(syllable).size());
