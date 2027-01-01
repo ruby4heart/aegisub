@@ -78,7 +78,9 @@
 #include <filesystem>
 #include <optional>
 #include <wx/clipbrd.h>
+#include <wx/fontenum.h>
 #include <wx/msgdlg.h>
+#include <wx/settings.h>
 #include <wx/stackwalk.h>
 #include <wx/utils.h>
 #ifdef _WIN32
@@ -199,6 +201,27 @@ static wxString exception_message = "Oops, Aegisub has crashed!\n\nAn attempt ha
 
 /// @brief Gets called when application starts.
 /// @return bool
+#ifdef _WIN32
+/// Use the font made for Chinese for the whole interface, even if Windows itself isn't Chinese
+///
+/// Otherwise Windows takes each character from the first of several Japanese and
+/// Chinese fonts which has it, so that every sentence is a mix of them.
+static void UseChineseFont(std::string const& language) {
+	wxString name = language == "zh_CN" ? "Microsoft YaHei UI" : language == "zh_TW" ? "Microsoft JhengHei UI" : "";
+	if (name.empty() || !wxFontEnumerator::IsValidFacename(name)) return;
+
+	// wxWidgets has no way to set the default font, but all copies of it share
+	// their data until one is changed. No window exists yet.
+	auto font = wxSystemSettings::GetFont(wxSYS_DEFAULT_GUI_FONT);
+	auto data = font.GetRefData();
+	if (!data || font.GetFaceName() == name) return;
+	int others = data->GetRefCount() - 1;
+	for (int i = 0; i < others; ++i) data->DecRef();
+	font.SetFaceName(name);
+	for (int i = 0; i < others; ++i) data->IncRef();
+}
+#endif
+
 bool AegisubApp::OnInit() {
 	// App name (yeah, this is a little weird to get rid of an odd warning)
 #if defined(__WXMSW__) || defined(__WXMAC__)
@@ -346,6 +369,9 @@ bool AegisubApp::OnInit() {
 			OPT_SET("App/Language")->SetString(lang);
 		}
 		locale.Init(lang);
+#ifdef _WIN32
+		UseChineseFont(lang);
+#endif
 
 #ifdef __APPLE__
 		// When run from an app bundle, LC_CTYPE defaults to "C", which breaks on
