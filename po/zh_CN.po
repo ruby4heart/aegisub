@@ -9916,3 +9916,6 @@ msgstr "替换已有的文件？"
 
 msgid "No sound device was found, so you can't hear anything. Plug in headphones or speakers and play it again. Everything else works without them."
 msgstr "没找到声音设备，所以听不到声音。接上耳机或音箱再播放一次就行，其他功能都不受影响。"
+
+msgid "The search comes at the end of the tutorial. To use it now, end the tutorial first."
+msgstr "教程的最后一步会用到搜索。想现在就用，先点“结束教程”。"

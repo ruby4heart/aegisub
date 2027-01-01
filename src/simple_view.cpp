@@ -948,7 +948,7 @@ void SimpleView::Do(int page, std::string const& what) {
 
 void SimpleView::Search() {
 	// The last step of the tutorial points here
-	if (tour && !tour->AtEnd()) return;
+	if (tour && !tour->AtEnd()) return Say(_("The search comes at the end of the tutorial. To use it now, end the tutorial first."), 5000);
 	tour.reset();
 	Stop();
 	ShowFinder(this, MakeFinderItems(*this));
