@@ -58,6 +58,11 @@ namespace {
 		{nullptr}
 	};
 
+	const char *added_hotkeys_find[][3] = {
+		{"app/find", "Default", "Ctrl-Shift-P"},
+		{nullptr}
+	};
+
 #ifdef __WXMAC__
 	const char *added_hotkeys_minimize[][3] = {
 		{"app/minimize", "Default", "Ctrl-M"},
@@ -131,6 +136,11 @@ void init() {
 	if (boost::find(migrations, "fx") == end(migrations)) {
 		migrate_hotkeys(added_hotkeys_fx);
 		migrations.emplace_back("fx");
+	}
+
+	if (boost::find(migrations, "app/find") == end(migrations)) {
+		migrate_hotkeys(added_hotkeys_find);
+		migrations.emplace_back("app/find");
 	}
 
 #ifdef __WXMAC__

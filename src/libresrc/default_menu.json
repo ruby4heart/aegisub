@@ -126,6 +126,7 @@
     ],
     "main/view" : [
         { "command" : "app/language" },
+        { "command" : "app/find" },
         { "command" : "app/options", "special" : "options" },
         {},
         { "command" : "app/simple" },

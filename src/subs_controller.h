@@ -17,9 +17,11 @@
 #pragma once
 
 #include <libaegisub/fs.h>
+#include <libaegisub/fs.h>
 #include <libaegisub/signal.h>
 
 #include <boost/container/list.hpp>
+#include <vector>
 #include <wx/timer.h>
 
 class SelectionController;
@@ -71,8 +73,15 @@ class SubsController : private agi::signal::ConnectionScope {
 	/// Set the filename, updating things like the MRU and last used path
 	void SetFileName(agi::fs::path const& file);
 
-	/// Autosave the file if there have been any chances since the last autosave
-	void AutoSave();
+	/// Autosaves of this session, which can have other names if the file had none at first
+	std::vector<agi::fs::path> versions;
+	/// File which remembers that there are changes which weren't saved
+	agi::fs::path marker;
+	bool keep_marker = false;
+	/// Everything is saved, or nobody wants it
+	void RemoveMarker();
+	/// Name of the autosaves
+	std::string VersionName() const;
 
 	void OnCommit(AssFileCommit c);
 	void OnActiveLineChanged();
@@ -88,6 +97,28 @@ public:
 	/// Required due to that the selection controller is the subtitles grid, and
 	/// so is created long after the subtitles controller
 	void SetSelectionController(SelectionController *selection_controller);
+
+	/// Autosave the file if there have been any changes since the last autosave
+	void AutoSave();
+
+	/// Earlier versions of the file which still exist
+	struct Version {
+		enum Kind { AUTOMATIC, OPENED, SAVED } kind;
+		agi::fs::path path;
+	};
+	std::vector<Version> GetVersions() const;
+	/// Replace everything with an earlier version. This can be undone.
+	void Restore(agi::fs::path const& version, wxString const& message);
+
+	/// Subtitles which weren't saved when the program stopped
+	struct Unfinished {
+		agi::fs::path marker, copy, original;
+	};
+	static std::vector<Unfinished> FindUnfinished();
+	/// Open a copy, but keep the name of the original
+	ProjectProperties LoadUnfinished(Unfinished const& file);
+	/// The program has to stop now, and this is where everything is
+	void Remember(agi::fs::path const& copy, agi::fs::path const& original);
 
 	/// The file's path and filename if any, or platform-appropriate "untitled"
 	agi::fs::path Filename() const;

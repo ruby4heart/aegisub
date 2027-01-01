@@ -35,6 +35,7 @@
 #include "options.h"
 #include "persist_location.h"
 #include "project.h"
+#include "pinyin.h"
 #include "selection_controller.h"
 #include "song_beats.h"
 #include "theme.h"
@@ -369,8 +370,7 @@ class FxStudioDialog final : public wxDialog {
 			if (ok && !words.empty()) {
 				wxString text = FxItemName(*item) + " " + to_wx(item->source) + " " + to_wx(item->id);
 				for (auto const& tag : item->tags) text += " " + to_wx(tag);
-				text.MakeLower();
-				for (auto const& word : wxSplit(words, ' ')) ok = ok && text.Contains(word);
+				ok = SpokenText(text).Find(words) > 0;
 			}
 			if (ok) items.push_back(item.get());
 		}
@@ -880,6 +880,23 @@ public:
 		saver.Clear();
 	}
 
+	/// Show an effect which was found somewhere else
+	void Try(std::string const& id) {
+		auto item = FxLibrary::Get().Find(id);
+		if (!item) return;
+		search->ChangeValue(FxItemName(*item));
+		origins->SetSelection(0);
+		phases->SetSelection(0);
+		kinds->SetSelection(0);
+		for (size_t i = 0; i < tag_names.size(); ++i) tags->SetActive(i, false);
+		similar->SetActive(false);
+		Filter();
+		gallery->Select(id);
+		trying = item;
+		heavy_allowed = false;
+		Changed();
+	}
+
 	void ShowVariants() {
 		auto r = Previewed();
 		if (r.Rows().empty()) return;
@@ -903,8 +920,11 @@ public:
 };
 }
 
-void ShowFxStudio(agi::Context *c) {
+void ShowFxStudio(agi::Context *c, std::string const& effect) {
 	c->dialog->Show<FxStudioDialog>(c);
+	if (effect.empty()) return;
+	if (auto dialog = c->dialog->Get<FxStudioDialog>())
+		dialog->CallAfter([=] { dialog->Try(effect); });
 }
 
 void ShowFxVariants(agi::Context *c) {

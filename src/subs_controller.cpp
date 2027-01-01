@@ -35,13 +35,24 @@
 #include "subtitle_format.h"
 #include "text_selection_controller.h"
 
+#include <libaegisub/charset.h>
 #include <libaegisub/dispatch.h>
 #include <libaegisub/format_path.h>
 #include <libaegisub/fs.h>
 #include <libaegisub/path.h>
 #include <libaegisub/util.h>
 
+#include <chrono>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <wx/msgdlg.h>
+#include <wx/process.h>
+#include <wx/utils.h>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 namespace {
 	void autosave_timer_changed(wxTimer *timer) {
@@ -51,6 +62,15 @@ namespace {
 		else
 			timer->Stop();
 	}
+}
+
+/// Remember which copy has changes that aren't saved
+static void WriteMarker(agi::fs::path const& marker, agi::fs::path const& copy, agi::fs::path const& original) {
+	try {
+		agi::fs::CreateDirectory(marker.parent_path());
+		std::ofstream(marker, std::ios::binary) << copy.string() << "\n" << original.string() << "\n";
+	}
+	catch (...) { }
 }
 
 struct SubsController::UndoInfo {
@@ -146,6 +166,24 @@ struct SubsController::UndoInfo {
 	}
 };
 
+/// The time at which a process was started, 0 if there is no such process.
+/// Numbers of processes are used again and again, but not at the same time.
+static long long StartOf(int process) {
+#ifdef _WIN32
+	FILETIME start, end, kernel, user;
+	DWORD code = 0;
+	long long ret = 0;
+	if (auto handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process)) {
+		if (GetExitCodeProcess(handle, &code) && code == STILL_ACTIVE && GetProcessTimes(handle, &start, &end, &kernel, &user))
+			ret = static_cast<long long>(start.dwHighDateTime) << 32 | start.dwLowDateTime;
+		CloseHandle(handle);
+	}
+	return ret;
+#else
+	return wxProcess::Exists(process);
+#endif
+}
+
 SubsController::SubsController(agi::Context *context)
 : context(context)
 , undo_connection(context->ass->AddUndoManager(&SubsController::OnCommit, this))
@@ -156,11 +194,13 @@ SubsController::SubsController(agi::Context *context)
 	BindConnection(OPT_SUB("App/Auto/Save", [this] { autosave_timer_changed(&autosave_timer); }));
 	BindConnection(OPT_SUB("App/Auto/Save Every Seconds", [this] { autosave_timer_changed(&autosave_timer); }));
 	autosave_timer.Bind(wxEVT_TIMER, [this](wxTimerEvent&) { AutoSave(); });
+	static int windows = 0;
+	marker = config::path->Decode("?state/unfinished") / agi::format("%d-%d-%d.txt", static_cast<int>(wxGetProcessId()), StartOf(wxGetProcessId()), ++windows);
 }
 
 SubsController::~SubsController() {
-	// Make sure there are no autosaves in progress
-	autosave_queue->Sync([]{ });
+	// Makes sure that there are no autosaves in progress
+	RemoveMarker();
 }
 
 void SubsController::SetSelectionController(SelectionController *selection_controller) {
@@ -183,6 +223,8 @@ ProjectProperties SubsController::Load(agi::fs::path const& filename, const char
 	redo_stack.clear();
 	autosaved_commit_id = saved_commit_id = commit_id + 1;
 	context->ass->Commit("", AssFile::COMMIT_NEW);
+	versions.clear();
+	RemoveMarker();
 
 	// Save backup of file
 	if (CanSave() && OPT_GET("App/Auto/Backup")->GetBool()) {
@@ -216,6 +258,7 @@ void SubsController::Save(agi::fs::path const& filename, const char *encoding) {
 
 		context->ass->CleanExtradata();
 		writer->WriteFile(context->ass.get(), filename, 0, encoding);
+		RemoveMarker();
 		FileSave();
 	}
 	catch (...) {
@@ -231,6 +274,8 @@ void SubsController::Close() {
 	undo_stack.clear();
 	redo_stack.clear();
 	autosaved_commit_id = saved_commit_id = commit_id + 1;
+	versions.clear();
+	RemoveMarker();
 	filename.clear();
 	AssFile blank;
 	blank.swap(*context->ass);
@@ -266,23 +311,22 @@ void SubsController::AutoSave() {
 	if (directory.empty())
 		directory = filename.parent_path();
 
-	auto name = filename.filename();
-	if (name.empty())
-		name = from_wx(_("Untitled"));
+	auto path = directory / agi::format("%s.%s.AUTOSAVE.ass", VersionName(), agi::util::strftime("%Y-%m-%d-%H-%M-%S"));
+	if (std::find(versions.begin(), versions.end(), path) == versions.end()) versions.push_back(path);
 
 	autosaved_commit_id = commit_id;
 	auto frame = context->frame;
 	auto subs_copy = new AssFile(*context->ass);
-	autosave_queue->Async([subs_copy, name, directory, frame] {
+	context->project->KeepPaths(subs_copy->Properties);
+	autosave_queue->Async([subs_copy, path, frame, marker = marker, original = filename] {
 		wxString msg;
 		std::unique_ptr<AssFile> subs(subs_copy);
 
 		try {
-			agi::fs::CreateDirectory(directory);
-			auto path = directory /  agi::format("%s.%s.AUTOSAVE.ass", name.string(),
-			                                     agi::util::strftime("%Y-%m-%d-%H-%M-%S"));
+			agi::fs::CreateDirectory(path.parent_path());
 			SubtitleFormat::GetWriter(path)->WriteFile(subs.get(), path, 0);
 			msg = fmt_tl("File backup saved as \"%s\".", path);
+			WriteMarker(marker, path, original);
 		}
 		catch (const agi::Exception& err) {
 			msg = _("Exception when attempting to autosave file: ") + to_wx(err.GetMessage());
@@ -295,6 +339,118 @@ void SubsController::AutoSave() {
 			frame->StatusTimeout(msg);
 		});
 	});
+}
+
+std::string SubsController::VersionName() const {
+	if (!filename.empty()) return filename.filename().string();
+	// What people would call it
+	auto name = [](agi::fs::path const& file) { return file.string().compare(0, 1, "?") == 0 ? "" : file.stem().string(); };
+	auto project = context->project.get();
+	auto ret = project ? name(project->VideoName()) : "";
+	if (ret.empty() && project) ret = name(project->AudioName());
+	return ret.empty() ? from_wx(_("Untitled")) : ret + " - " + from_wx(_("Untitled"));
+}
+
+std::vector<SubsController::Version> SubsController::GetVersions() const {
+	std::vector<Version> ret;
+	auto add = [&](Version::Kind kind, agi::fs::path const& path) {
+		if (!agi::fs::FileExists(path)) return;
+		if (std::none_of(ret.begin(), ret.end(), [&](Version const& v) { return v.path == path; })) ret.push_back({kind, path});
+	};
+	autosave_queue->Sync([] { });
+	auto directory = context->path->Decode(OPT_GET("Path/Auto/Save")->GetString());
+	if (directory.empty()) directory = filename.parent_path();
+	for (auto const& path : versions) add(Version::AUTOMATIC, path);
+	auto name = VersionName() + ".";
+	std::error_code error;
+	for (auto const& entry : std::filesystem::directory_iterator(directory, error)) {
+		auto file = agi::fs::path(entry.path()).filename().string();
+		if (file.size() > name.size() + 13 && file.compare(0, name.size(), name) == 0 && file.compare(file.size() - 13, 13, ".AUTOSAVE.ass") == 0 && file.size() == name.size() + 19 + 13)
+			add(Version::AUTOMATIC, agi::fs::path(entry.path()));
+	}
+	if (!filename.empty()) {
+		auto backup = context->path->Decode(OPT_GET("Path/Auto/Backup")->GetString());
+		if (backup.empty()) backup = filename.parent_path();
+		add(Version::OPENED, backup / (filename.stem().string() + ".ORIGINAL" + filename.extension().string()));
+		if (IsModified()) add(Version::SAVED, filename);
+	}
+	return ret;
+}
+
+void SubsController::Restore(agi::fs::path const& version, wxString const& message) {
+	AutoSave();
+	AssFile other;
+	auto charset = agi::charset::Detect(version);
+	SubtitleFormat::GetReader(version, charset.c_str())->ReadFile(&other, version, context->project->Timecodes(), charset.c_str());
+	// The video stays the same
+	other.Properties = context->ass->Properties;
+	context->ass->swap(other);
+	context->ass->Commit(message, AssFile::COMMIT_NEW);
+	if (!context->ass->Events.empty()) {
+		auto line = &*context->ass->Events.begin();
+		context->selectionController->SetSelectionAndActive({line}, line);
+	}
+}
+
+void SubsController::RemoveMarker() {
+	autosave_queue->Sync([] { });
+	if (!keep_marker) agi::fs::Remove(marker);
+}
+
+void SubsController::Remember(agi::fs::path const& copy, agi::fs::path const& original) {
+	WriteMarker(marker, copy, original);
+	keep_marker = true;
+}
+
+std::vector<SubsController::Unfinished> SubsController::FindUnfinished() {
+	std::vector<std::pair<std::filesystem::file_time_type, Unfinished>> found;
+	std::error_code error;
+	for (auto const& entry : std::filesystem::directory_iterator(config::path->Decode("?state/unfinished"), error)) {
+		agi::fs::path file(entry.path());
+		// It may belong to another window which is still open
+		auto name = file.filename().string();
+		auto line = name.find('-');
+		long long start = line == name.npos ? 0 : atoll(name.c_str() + line + 1);
+		if (start && StartOf(atoi(name.c_str())) == start) continue;
+		std::ifstream in(file, std::ios::binary);
+		std::string copy, original;
+		std::getline(in, copy);
+		std::getline(in, original);
+		in.close();
+		auto age = std::filesystem::file_time_type::clock::now() - entry.last_write_time(error);
+		if (copy.empty() || !agi::fs::FileExists(copy) || age > std::chrono::hours(24 * 30)) {
+			agi::fs::Remove(file);
+			continue;
+		}
+		found.push_back({entry.last_write_time(error), {file, copy, original}});
+	}
+	std::sort(found.begin(), found.end(), [](auto const& a, auto const& b) { return a.first > b.first; });
+	std::vector<Unfinished> ret;
+	for (auto& [time, file] : found) ret.push_back(std::move(file));
+	return ret;
+}
+
+ProjectProperties SubsController::LoadUnfinished(Unfinished const& file) {
+	AssFile temp;
+	SubtitleFormat::GetReader(file.copy, "utf-8")->ReadFile(&temp, file.copy, context->project->Timecodes(), "utf-8");
+	context->ass->swap(temp);
+	auto props = context->ass->Properties;
+	filename = file.original;
+	SubtitlesProvider::SetImageFolder(filename.parent_path().string());
+	undo_stack.clear();
+	redo_stack.clear();
+	versions.assign(1, file.copy);
+	autosaved_commit_id = commit_id + 1;
+	// It isn't saved yet
+	saved_commit_id = -1;
+	context->ass->Commit("", AssFile::COMMIT_NEW);
+	// If this stops before the first change as well, it's still there the next time
+	if (file.marker != marker) {
+		WriteMarker(marker, file.copy, file.original);
+		agi::fs::Remove(file.marker);
+	}
+	FileOpen(filename);
+	return props;
 }
 
 bool SubsController::CanSave() const {

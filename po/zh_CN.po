@@ -8358,13 +8358,13 @@ msgid "Earlier"
 msgstr "早一点"
 
 msgid "All sentences 0.1 seconds earlier"
-msgstr "所有句子提前 0.1 秒"
+msgstr "全部提前 0.1 秒"
 
 msgid "Later"
 msgstr "晚一点"
 
 msgid "All sentences 0.1 seconds later"
-msgstr "所有句子推后 0.1 秒"
+msgstr "全部推后 0.1 秒"
 
 msgid "Next: choose the look"
 msgstr "下一步：选特效"
@@ -8480,7 +8480,7 @@ msgid "Use the same effect for the translation. Otherwise it's only faded in and
 msgstr "翻译也用同样的特效。不选的话，翻译只会淡入淡出。"
 
 msgid "Sentences"
-msgstr "原文"
+msgstr "句子"
 
 #, c-format
 msgid "Font: %s"
@@ -8909,7 +8909,7 @@ msgid "Play or stop (space bar)"
 msgstr "播放 / 停止（空格键）"
 
 msgid "no time yet"
-msgstr "未对时间"
+msgstr "还没对时间"
 
 msgid "Drag to move the sentence, double-click to hear it"
 msgstr "拖动可以移动这一句，双击可以听"
@@ -9579,3 +9579,185 @@ msgstr "再放一遍"
 
 msgid "Without a title"
 msgstr "不要片头"
+
+msgid "Finding the beats"
+msgstr "正在找节拍"
+
+msgid "Listening to the music..."
+msgstr "正在听音乐…"
+
+#, c-format
+msgid "Nothing is called \"%s\". The first letters of the pinyin are enough, too: \"tx\" finds the effects."
+msgstr "没有找到“%s”。打拼音首字母也行，比如 tx 就能找到特效。"
+
+msgid "Used just now"
+msgstr "刚刚用过"
+
+#, c-format
+msgid "Show %d more"
+msgstr "还有 %d 个，点开看"
+
+msgid "Up and down to choose, Enter to do it, Esc to close. Pinyin works, too."
+msgstr "↑↓ 选择，回车执行，Esc 关闭。打拼音或首字母也能搜到。"
+
+msgid "What are you looking for?"
+msgstr "想找什么？功能、特效、歌词都能搜"
+
+msgid "Functions"
+msgstr "功能"
+
+msgid "the computer listens and writes"
+msgstr "电脑边听边写"
+
+msgid "Add a translation"
+msgstr "加上翻译（双语）"
+
+msgid "with the space bar"
+msgstr "跟着歌按空格"
+
+msgid "Find all times automatically"
+msgstr "自动对时间"
+
+msgid "the computer listens"
+msgstr "电脑听歌来对"
+
+msgid "Put an effect together"
+msgstr "自己拼特效"
+
+msgid "Name of the song at the beginning"
+msgstr "片头歌名"
+
+msgid "Transparent video for other programs"
+msgstr "透明背景视频（给剪映、PR 用）"
+
+msgid "Video without the voice"
+msgstr "伴奏版视频"
+
+msgid "for karaoke"
+msgstr "去掉人声"
+
+msgid "Light colours"
+msgstr "换成浅色"
+
+msgid "Dark colours"
+msgstr "换成深色"
+
+msgid "Pieces of effects"
+msgstr "零件"
+
+msgid "Earlier versions..."
+msgstr "历史版本…"
+
+msgid "Find a function, an effect or a sentence (Ctrl+F)"
+msgstr "找功能、特效、歌词（Ctrl+F）"
+
+msgid "This is the earlier version. Undo brings the other one back."
+msgstr "已经回到之前的版本。点撤销可以换回来。"
+
+msgid "Your last work wasn't saved. Go on with it"
+msgstr "上次的字幕没保存就关掉了，接着做"
+
+#, c-format
+msgid "%s, as it was on %s"
+msgstr "%s，停在 %s"
+
+msgid "Don't need it"
+msgstr "不用了"
+
+msgid "Everything is back. Don't forget to save it."
+msgstr "都找回来了，记得保存一下。"
+
+msgid "Your last work wasn't saved. Go on with it?"
+msgstr "上次的字幕没保存就关掉了，要接着做吗？"
+
+msgid "Go on with it"
+msgstr "接着做"
+
+msgid "Today"
+msgstr "今天"
+
+msgid "Yesterday"
+msgstr "昨天"
+
+msgid "just now"
+msgstr "刚刚"
+
+#, c-format
+msgid "%d minutes ago"
+msgstr "%d 分钟前"
+
+#, c-format
+msgid "%d hours ago"
+msgstr "%d 小时前"
+
+#, c-format
+msgid "%d days ago"
+msgstr "%d 天前"
+
+msgid "saved the last time"
+msgstr "上次保存的"
+
+msgid "when it was opened"
+msgstr "打开时的样子"
+
+msgid "This version can't be read any more"
+msgstr "这个版本已经读不出来了"
+
+msgid "The same as now"
+msgstr "和现在一模一样"
+
+msgid "The effects and the look will be the ones of that time"
+msgstr "特效和样子会换回那时候的"
+
+#, c-format
+msgid "%d sentences get the time they had"
+msgstr "%d 句的时间会换回那时候的"
+
+msgid "comes back"
+msgstr "会回来"
+
+msgid "goes away"
+msgstr "会消失"
+
+msgid "changes"
+msgstr "会变"
+
+#, c-format
+msgid "%s, %d sentences. If you go back to it:"
+msgstr "%s，一共 %d 句。如果回到这里："
+
+msgid "Earlier versions"
+msgstr "历史版本"
+
+msgid "The program keeps a copy every minute while you work."
+msgstr "做字幕的时候，软件每分钟自动留一份。"
+
+msgid "Go back to this version"
+msgstr "回到这个版本"
+
+msgid "go back to an earlier version"
+msgstr "回到历史版本"
+
+msgid "There are no earlier versions yet"
+msgstr "还没有历史版本"
+
+msgid "While you work, the program keeps a copy every minute. You can come back to each of them here."
+msgstr "做字幕的时候，软件每分钟会自动留一份。以后在这里可以回到任何一份。"
+
+msgid "&Search everything..."
+msgstr "搜索一切(&S)…"
+
+msgid "Search everything"
+msgstr "搜索一切"
+
+msgid "Find a function, an effect, a sentence or a file"
+msgstr "找功能、特效、句子或文件"
+
+msgid "&Earlier versions..."
+msgstr "历史版本(&E)…"
+
+msgid "Look at the copies which were made while you worked, and go back to one of them"
+msgstr "看看软件自动留下的每一份，想回到哪一份都行"
+
+msgid "Somebody was writing at that moment. The effects come back by themselves."
+msgstr "当时正在改字，特效会自动加回来"

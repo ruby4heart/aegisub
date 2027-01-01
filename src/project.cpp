@@ -74,6 +74,13 @@ void Project::UpdateRelativePaths() {
 	context->ass->Properties.keyframes_file = context->path->MakeRelative(keyframes_file, "?script"sv).generic_string();
 }
 
+void Project::KeepPaths(ProjectProperties& properties) const {
+	properties.audio_file     = audio_file.generic_string();
+	properties.video_file     = video_file.generic_string();
+	properties.timecodes_file = timecodes_file.generic_string();
+	properties.keyframes_file = keyframes_file.generic_string();
+}
+
 void Project::ReloadAudio() {
 	if (audio_provider)
 		LoadAudio(audio_file);
@@ -170,6 +177,20 @@ void Project::LoadSubtitles(agi::fs::path path, std::string encoding, bool load_
 		LoadUnloadFiles(properties);
 	else
 		UpdateRelativePaths();
+}
+
+bool Project::LoadUnfinished(agi::fs::path const& marker, agi::fs::path const& copy, agi::fs::path const& original) {
+	context->path->SetToken("?script", original.parent_path());
+	try {
+		auto properties = context->subsController->LoadUnfinished({marker, copy, original});
+		auto line = &*context->ass->Events.begin();
+		context->selectionController->SetSelectionAndActive({line}, line);
+		LoadUnloadFiles(properties);
+		return true;
+	}
+	catch (agi::Exception const& e) { ShowError(e.GetMessage()); }
+	catch (std::exception const& e) { ShowError(std::string(e.what())); }
+	return false;
 }
 
 void Project::SetSubtitlesFilename(agi::fs::path path) {

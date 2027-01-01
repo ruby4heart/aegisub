@@ -41,6 +41,8 @@ wxBitmap Tinted(wxBitmapBundle const& icon, int size, wxColour const& colour);
 
 /// Time as people read it, like 1:05.3
 wxString ShowTime(int ms, bool tenths = true);
+/// "Today", "Yesterday" or the date
+wxString ShowDay(wxDateTime const& time);
 
 /// Text which takes as many rows as it needs
 class Text final : public Control {

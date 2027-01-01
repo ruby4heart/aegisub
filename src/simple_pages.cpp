@@ -352,6 +352,13 @@ public:
 	}
 
 	wxWindow *Find(std::string const& name) override { return name == "text" ? static_cast<wxWindow *>(text) : name == "field" ? text->GetParent() : name == "import" ? static_cast<wxWindow *>(two) : name == "write" ? hear : nullptr; }
+	void Do(std::string const& what) override {
+		if (what == "write") WriteDown();
+		if (what == "two" && !bilingual) {
+			wxCommandEvent evt(wxEVT_BUTTON, two->GetId());
+			two->GetEventHandler()->ProcessEvent(evt);
+		}
+	}
 };
 
 // ---------------------------------------------------------- 2. The times
@@ -701,6 +708,11 @@ public:
 	}
 
 	wxWindow *Find(std::string const& name) override { return name == "pad" ? static_cast<wxWindow *>(pad) : name == "list" ? static_cast<wxWindow *>(list) : name == "listen" ? automatic : nullptr; }
+	void Do(std::string const& what) override {
+		if (what == "listen") Listen();
+		if (what == "earlier") Shift(-100);
+		if (what == "later") Shift(100);
+	}
 };
 
 // ----------------------------------------------------------- 3. The look
@@ -1521,6 +1533,31 @@ public:
 
 	bool IsBusy() const override { return !queue.empty() || wxGetMouseState().LeftIsDown(); }
 
+	void Do(std::string const& what) override {
+		auto rest = what.substr(what.find(':') + 1);
+		if (what.compare(0, 4, "tab:") == 0) return ShowTab(rest == "puzzle" ? 1 : rest == "looks" ? 2 : rest == "title" ? 3 : 0);
+		if (what == "none") {
+			if (!effects->IsShown()) ShowTab(0);
+			return Use({});
+		}
+		auto item = FxLibrary::Get().Find(rest);
+		if (!item) return;
+		if (what.compare(0, 6, "piece:") == 0) {
+			ShowTab(1);
+			ChoosePlace(GetFxPlace(*item), -1);
+			return PutPiece(*item);
+		}
+		ShowTab(0);
+		SimpleEffect effect;
+		effect.id = IdOf(*item);
+		effect.second = Chosen().second;
+		Use(effect);
+		groups->SetSelection(0);
+		for (size_t i = 0; i < group_names.size(); ++i)
+			if (group_names[i] == (item->origin == FxItem::Mine ? "mine" : item->origin == FxItem::Original && item->id[0] == 'p' ? "all" : "*")) groups->SetSelection(static_cast<int>(i));
+		ShowGroup();
+	}
+
 	wxWindow *Find(std::string const& name) override {
 		if (name == "tab effects" || name == "tab puzzle" || name == "tab looks" || name == "tab title") { ShowTab(name == "tab title" ? 3 : name == "tab looks" ? 2 : name == "tab puzzle"); return tabs; }
 		if (name == "board") return puzzle && effects->IsShown() ? board : nullptr;
@@ -1768,6 +1805,13 @@ public:
 	void Enter() override { MakeChecks(); }
 	void OnChange() override { MakeChecks(); }
 	wxWindow *Find(std::string const& name) override { return name == "video" ? static_cast<wxWindow *>(video) : name == "checks" ? static_cast<wxWindow *>(checks) : name == "transparent" ? transparent : name == "clip" ? clip : nullptr; }
+	void Do(std::string const& what) override {
+		if (what == "video") MakeVideo();
+		if (what == "karaoke") sound->SetSelection(1), MakeVideo();
+		if (what == "transparent") MakeTransparent();
+		if (what == "clip") MakeClip();
+		if (what == "pack" && view.Save(false)) PackImages(c);
+	}
 };
 }
 

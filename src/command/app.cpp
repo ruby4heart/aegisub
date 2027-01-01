@@ -39,6 +39,7 @@
 #include "../dialog_detached_video.h"
 #include "../dialog_manager.h"
 #include "../dialogs.h"
+#include "../finder.h"
 #include "../frame_main.h"
 #include "../include/aegisub/context.h"
 #include "../libresrc/libresrc.h"
@@ -386,6 +387,16 @@ struct app_theme_classic final : public app_theme {
 	STR_HELP("The original look of Aegisub")
 };
 
+struct app_find final : public Command {
+	CMD_NAME("app/find")
+	CMD_ICON(easy_search)
+	STR_MENU("&Search everything...")
+	STR_DISP("Search everything")
+	STR_HELP("Find a function, an effect, a sentence or a file")
+
+	void operator()(agi::Context *c) override { ShowFinder(c->parent, MakeFinderItems(c)); }
+};
+
 struct app_simple final : public Command {
 	CMD_NAME("app/simple")
 	CMD_ICON(easy_magic)
@@ -440,6 +451,7 @@ namespace cmd {
 		reg(std::make_unique<app_new_window>());
 		reg(std::make_unique<app_options>());
 		reg(std::make_unique<app_toggle_global_hotkeys>());
+		reg(std::make_unique<app_find>());
 		reg(std::make_unique<app_simple>());
 		reg(std::make_unique<app_theme_classic>());
 		reg(std::make_unique<app_theme_dark>());

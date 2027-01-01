@@ -27,8 +27,7 @@
 #include <wx/mstream.h>
 #include <wx/control.h>
 
-/// Where a piece belongs in the line
-static wxString FxPlacesName(FxItem const& item) {
+wxString FxPlacesName(FxItem const& item) {
 	if (item.phase == FxItem::Whole) return _("Complete");
 	int first = static_cast<int>(GetFxPlace(item));
 	wxString ret;
@@ -204,6 +203,17 @@ static int BestPicture(wxImage const& image, FxItem::Phase phase) {
 		for (int n = fx_strip::frames - 1; n > most; --n)
 			if (ink[n] * 4 > ink[most]) return n;
 	return most;
+}
+
+wxImage GetFxPicture(FxItem const& item) {
+	auto data = FxLibrary::Get().GetStrip(item.id);
+	if (data.empty()) return {};
+	wxLogNull no_messages;
+	wxMemoryInputStream stream(data.data(), data.size());
+	wxImage image(stream, wxBITMAP_TYPE_JPEG);
+	if (!image.IsOk()) return {};
+	int width = image.GetWidth() / fx_strip::frames;
+	return image.GetSubImage(wxRect(BestPicture(image, item.phase) * width, 0, width, image.GetHeight()));
 }
 
 FxGallery::Strip& FxGallery::GetStrip(FxItem const& item) {

@@ -23,6 +23,8 @@
 #include "audio_provider_factory.h"
 #include "command/command.h"
 #include "compat.h"
+#include "dialogs.h"
+#include "finder.h"
 #include "format.h"
 #include "frame_main.h"
 #include "include/aegisub/context.h"
@@ -52,6 +54,7 @@
 #include <cmath>
 #include <fstream>
 #include <sstream>
+#include <wx/filename.h>
 #include <wx/menu.h>
 #include <wx/msgdlg.h>
 #include <wx/sizer.h>
@@ -132,10 +135,12 @@ public:
 /// Page which is open when there isn't anything to work on
 class WelcomePage final : public wxPanel {
 	SimpleView& view;
-	wxBoxSizer *recent;
+	wxBoxSizer *recent, *unfinished;
 	flat::Text *recent_title;
+	bool dismissed = false;
 public:
 	flat::Card *practice;
+	wxWindow *space;
 	WelcomePage(wxWindow *parent, SimpleView& view) : wxPanel(parent, -1, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL | wxCLIP_CHILDREN), view(view) {
 		theme::Apply(this);
 		auto column = new wxBoxSizer(wxVERTICAL);
@@ -143,6 +148,11 @@ public:
 		auto title = new flat::Text(this, _("What do you want to put subtitles on?"), flat::Text::TITLE);
 		auto hint = new flat::Text(this, _("Choose one, or drag a file into the window."), flat::Text::DIM);
 		column->SetMinSize(width, -1);
+		unfinished = new wxBoxSizer(wxHORIZONTAL);
+		column->Add(unfinished, wxSizerFlags().Expand());
+		space = new wxPanel(this, -1, wxDefaultPosition, wxSize(1, FromDIP(26)));
+		theme::Apply(space);
+		column->Add(space);
 		column->Add(title, wxSizerFlags().Expand());
 		column->Add(hint, wxSizerFlags().Expand().Border(wxTOP, FromDIP(4)));
 
@@ -158,7 +168,6 @@ public:
 		column->Add(cards, wxSizerFlags().Expand().Border(wxTOP, FromDIP(18)));
 
 		practice = new flat::Card(this, GETBUNDLE(easy_learn, 24), _("Is it your first time? Learn it in 3 minutes"), _("You make a real one together with the program, everything you need is already there"), true, [&view] { view.StartTour(); });
-		practice->SetStrong(true);
 		column->Add(practice, wxSizerFlags().Expand().Border(wxTOP, gap));
 
 		recent_title = new flat::Text(this, _("Opened recently"), flat::Text::DIM);
@@ -175,6 +184,28 @@ public:
 	}
 
 	void Reload() {
+		unfinished->Clear(true);
+		if (auto all = SubsController::FindUnfinished(); !all.empty() && !dismissed) {
+			auto file = all.front();
+			auto name = (file.original.empty() ? file.copy.stem().stem().stem() : file.original.filename()).wstring();
+			auto when = wxFileName(file.copy.wstring()).GetModificationTime();
+			auto card = new flat::Card(this, GETBUNDLE(easy_history, 24), _("Your last work wasn't saved. Go on with it"),
+				fmt_tl("%s, as it was on %s", name, flat::ShowDay(when) + " " + when.Format("%H:%M")), true, [this, file] { CallAfter([=, this] { view.OpenUnfinished(file.marker, file.copy, file.original); }); });
+			card->SetStrong(true);
+			auto no = new flat::Button(this, _("Don't need it"), flat::Button::GHOST);
+			no->Bind(wxEVT_BUTTON, [this, all](wxCommandEvent&) {
+				for (auto const& file : all) agi::fs::Remove(file.marker);
+				dismissed = true;
+				CallAfter([this] { Reload(); });
+			});
+			unfinished->Add(card, wxSizerFlags(1).Expand());
+			unfinished->Add(no, wxSizerFlags().Center().Border(wxLEFT, FromDIP(8)));
+			unfinished->AddSpacer(1);
+			unfinished->SetMinSize(wxSize(-1, card->GetMinSize().y));
+		}
+		space->Show(!unfinished->IsEmpty());
+		// Only one thing can be the most important one
+		practice->SetStrong(unfinished->IsEmpty());
 		recent->Clear(true);
 		int count = 0;
 		for (auto const& file : *config::mru->Get("Subtitle")) {
@@ -339,6 +370,7 @@ void SimpleView::MakeHeader() {
 	};
 	undo = add("", GETBUNDLE(undo_button, 18), _("Undo the last step (Ctrl+Z)"), [this] { Stop(); c->subsController->Undo(); });
 	redo = add("", GETBUNDLE(redo_button, 18), _("Do it again (Ctrl+Y)"), [this] { Stop(); c->subsController->Redo(); });
+	search = add(_("Search"), GETBUNDLE(easy_search, 18), _("Find a function, an effect or a sentence (Ctrl+F)"), [this] { Search(); });
 	learn = add(_("Tutorial"), GETBUNDLE(easy_learn, 18), _("Make your first subtitles together with the program"), [this] { StartTour(); });
 	professional = add(_("Professional mode"), GETBUNDLE(easy_pro, 18), _("All functions of Aegisub. You can come back at any time."), [this] { GoProfessional(); });
 	more = add("", GETBUNDLE(easy_more, 18), _("Save, open and more"), [this] { ShowMore(); });
@@ -348,7 +380,7 @@ void SimpleView::MakeHeader() {
 	bar->AddStretchSpacer();
 	bar->Add(steps, wxSizerFlags().Center());
 	bar->AddStretchSpacer();
-	for (auto button : {undo, redo, learn, professional, more}) bar->Add(button, wxSizerFlags().Center().Border(wxLEFT, gap));
+	for (auto button : {undo, redo, search, learn, professional, more}) bar->Add(button, wxSizerFlags().Center().Border(wxLEFT, gap));
 	bar->AddSpacer(FromDIP(10));
 	auto rows = new wxBoxSizer(wxVERTICAL);
 	rows->Add(bar, wxSizerFlags(1).Expand().Border(wxTOP | wxBOTTOM, FromDIP(7)));
@@ -538,6 +570,14 @@ void SimpleView::PlaySentence(int n) {
 	// Effects can start a bit earlier and end later
 	int more = step >= 2 ? 500 : 0;
 	PlayRange(s.start - more, s.end + more);
+}
+
+void SimpleView::ShowSentence(int n) {
+	if (n < 0 || n >= static_cast<int>(model.Sentences().size()) || !model.Sentences()[n].IsTimed()) return;
+	auto const& s = model.Sentences()[n];
+	// With an effect nothing may be there yet at the very beginning
+	Seek(step >= 2 ? (s.start + s.end) / 2 : s.start);
+	strip->Reveal(s.start, s.end);
 }
 
 void SimpleView::TogglePlay() {
@@ -799,6 +839,16 @@ void SimpleView::Open(std::vector<agi::fs::path> const& files) {
 	AfterOpen(empty);
 }
 
+void SimpleView::OpenUnfinished(agi::fs::path const& marker, agi::fs::path const& copy, agi::fs::path const& original) {
+	if (!MayClose()) return;
+	tour.reset();
+	c->project->CloseVideo();
+	c->project->CloseAudio();
+	if (!c->project->LoadUnfinished(marker, copy, original)) return;
+	AfterOpen(false);
+	Say(_("Everything is back. Don't forget to save it."), 6000);
+}
+
 bool SimpleView::Save(bool other_name) {
 	Stop();
 	Settle();
@@ -823,7 +873,7 @@ bool SimpleView::Save(bool other_name) {
 // ----------------------------------------------------------------- Menus
 
 void SimpleView::ShowMore() {
-	enum { NEW = 1, OPEN, SAVE, SAVE_AS, BACKGROUND, LYRICS, DARK, LIGHT, MANUAL, RECENT = 100 };
+	enum { NEW = 1, OPEN, SAVE, SAVE_AS, BACKGROUND, LYRICS, DARK, LIGHT, MANUAL, VERSIONS, RECENT = 100 };
 	wxMenu menu;
 	menu.Append(NEW, _("Start something new"));
 	menu.Append(OPEN, _("Open...") + "\tCtrl+O");
@@ -839,6 +889,7 @@ void SimpleView::ShowMore() {
 	menu.AppendSeparator();
 	menu.Append(SAVE, _("Save") + "\tCtrl+S")->Enable(step >= 0);
 	menu.Append(SAVE_AS, _("Save with another name..."))->Enable(step >= 0);
+	menu.Append(VERSIONS, _("Earlier versions..."))->Enable(step >= 0);
 	menu.AppendSeparator();
 	menu.Append(BACKGROUND, _("Change the video or background..."))->Enable(step >= 0);
 	menu.Append(LYRICS, _("Take lyrics from a file..."))->Enable(step >= 0);
@@ -860,7 +911,8 @@ void SimpleView::ShowMore() {
 		case LYRICS: Go(0); OpenLyrics(); break;
 		case DARK: cmd::call("app/theme/dark", c); break;
 		case LIGHT: cmd::call("app/theme/light", c); break;
-		case MANUAL: wxLaunchDefaultApplication(c->path->Decode("?data/使用说明.html").wstring()); break;
+		case MANUAL: ShowManual(); break;
+		case VERSIONS: ShowVersions(); break;
 		default: if (id >= RECENT) Open({files[id - RECENT]});
 	}
 }
@@ -882,6 +934,25 @@ void SimpleView::ShowSentenceMenu(int n, wxPoint pos) {
 	if (id == 3 && now > s.start) model.Change(_("change the time"), [&] { model.SetTime(n, s.start, now); });
 	if (id == 4) model.Change(_("change the time"), [&] { model.SetTime(n, 0, 0); });
 	if (id == 5) model.Change(_("delete sentence"), [&] { model.RemoveSentence(n); });
+}
+
+void SimpleView::ShowManual() { wxLaunchDefaultApplication(c->path->Decode("?data/使用说明.html").wstring()); }
+
+void SimpleView::Do(int page, std::string const& what) {
+	Go(page);
+	if (step == page && !what.empty()) pages[page]->Do(what);
+}
+
+void SimpleView::Search() {
+	if (tour) return;
+	Stop();
+	ShowFinder(this, MakeFinderItems(*this));
+}
+
+void SimpleView::ShowVersions() {
+	Stop();
+	Settle();
+	if (ShowHistory(c, this)) Say(_("This is the earlier version. Undo brings the other one back."), 6000);
 }
 
 void SimpleView::GoProfessional() {
@@ -916,6 +987,7 @@ wxWindow *SimpleView::Find(std::string const& name) {
 	if (name == "steps") return steps;
 	if (name == "more") return more;
 	if (name == "learn") return learn;
+	if (name == "search") return search;
 	if (step < 0) return nullptr;
 	return name == "next" ? pages[step]->next : pages[step]->Find(name);
 }
@@ -931,6 +1003,7 @@ bool SimpleView::OnKey(wxKeyEvent& evt) {
 			case 'S': if (step >= 0) Save(evt.ShiftDown()); return true;
 			case 'O': OpenSubtitles(); return true;
 			case 'N': New(); return true;
+			case 'F': case 'P': Search(); return true;
 			case 'Z': case 'Y': {
 				// The text field has its own undo while typing
 				if (step == 0 && pages[0]->OnKey(evt)) return true;

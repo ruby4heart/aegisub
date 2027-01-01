@@ -88,6 +88,7 @@
         "fx/mask",
         "fx/render",
         "",
+        "app/find",
         "tool/style/manager",
         "time/shift",
         "tool/font_collector",

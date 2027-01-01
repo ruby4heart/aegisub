@@ -85,6 +85,7 @@ public:
 	bool IsActive(size_t i) const { return chips[i].active; }
 	int GetSelection() const;
 	void SetSelection(size_t i);
+	void SetActive(size_t i, bool active) { chips[i].active = active; Refresh(); }
 	/// Height needed for a width
 	int Layout(int width);
 private:

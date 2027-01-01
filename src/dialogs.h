@@ -84,7 +84,11 @@ struct FxExport {
 /// Make a video with subtitles without any questions
 /// @return Did it work? Shows the error if there was one.
 bool ExportFx(agi::Context *c, FxExport const& wanted, wxWindow *parent);
-void ShowFxStudio(agi::Context *c);
+/// @param effect Id of an effect to try
+void ShowFxStudio(agi::Context *c, std::string const& effect = "");
+/// Look at earlier versions of the subtitles
+/// @return Was the file replaced by one of them?
+bool ShowHistory(agi::Context *c, wxWindow *parent);
 /// Open the studio and its window with nine versions of the templates in the file
 void ShowFxVariants(agi::Context *c);
 void ShowExportDialog(agi::Context *c);

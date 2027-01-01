@@ -291,6 +291,16 @@ struct subtitle_open_autosave final : public Command {
 	}
 };
 
+struct subtitle_history final : public Command {
+	CMD_NAME("subtitle/history")
+	CMD_ICON(easy_history)
+	STR_MENU("&Earlier versions...")
+	STR_DISP("Earlier versions")
+	STR_HELP("Look at the copies which were made while you worked, and go back to one of them")
+
+	void operator()(agi::Context *c) override { ShowHistory(c, c->parent); }
+};
+
 struct subtitle_open_charset final : public Command {
 	CMD_NAME("subtitle/open/charset")
 	CMD_ICON(open_with_toolbutton)
@@ -461,6 +471,7 @@ namespace cmd {
 		reg(std::make_unique<subtitle_new>());
 		reg(std::make_unique<subtitle_close>());
 		reg(std::make_unique<subtitle_open>());
+		reg(std::make_unique<subtitle_history>());
 		reg(std::make_unique<subtitle_open_autosave>());
 		reg(std::make_unique<subtitle_open_charset>());
 		reg(std::make_unique<subtitle_open_video>());

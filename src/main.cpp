@@ -51,6 +51,8 @@
 #include "libresrc/libresrc.h"
 #include "options.h"
 #include "project.h"
+#include "simple_model.h"
+#include "simple_widgets.h"
 #include "subs_controller.h"
 #include "subtitles_provider_libass.h"
 #include "utils.h"
@@ -416,6 +418,18 @@ bool AegisubApp::OnInit() {
 		auto const& args = argv.GetArguments();
 		if (args.size() > 1)
 			OpenFiles(wxArrayStringsAdapter(args.size() - 1, &args[1]));
+		else if (!OPT_GET("App/Simple")->GetBool())
+			CallAfter([this] {
+				// The simple mode has this on its first page
+				auto all = SubsController::FindUnfinished();
+				if (all.empty() || frames.empty()) return;
+				auto const& file = all.front();
+				auto name = (file.original.empty() ? file.copy.stem().stem().stem() : file.original.filename()).wstring();
+				int answer = flat::Ask(frames[0], GETBUNDLE(easy_history, 24), _("Your last work wasn't saved. Go on with it?"), name, {_("Go on with it"), _("Don't need it")});
+				if (answer == 0 && frames[0]->context->project->LoadUnfinished(file.marker, file.copy, file.original)) SettleEffects(frames[0]->context.get());
+				if (answer == 1)
+					for (auto const& other : all) agi::fs::Remove(other.marker);
+			});
 	}
 	catch (agi::Exception const& e) {
 		wxMessageBox(to_wx(e.GetMessage()), _("Fatal error while initializing"));
@@ -515,10 +529,13 @@ void AegisubApp::UnhandledException([[maybe_unused]] bool stackWalk) {
 		path = config::path->Decode("?state/recovered");
 		agi::fs::CreateDirectory(path);
 
-		auto filename = c->subsController->Filename().stem();
+		auto original = c->subsController->Filename();
+		auto filename = original.stem();
 		filename.replace_extension(agi::format("%s.ass", agi::util::strftime("%Y-%m-%d-%H-%M-%S")));
 		path /= filename;
+		if (c->project) c->project->KeepPaths(c->ass->Properties);
 		c->subsController->Save(path);
+		c->subsController->Remember(path, original.has_parent_path() ? original : agi::fs::path());
 
 		any = true;
 	}

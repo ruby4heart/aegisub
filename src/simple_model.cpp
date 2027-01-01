@@ -32,6 +32,7 @@
 #include "karaoke_split.h"
 #include "listen/listen.h"
 #include "lyrics_import.h"
+#include "options.h"
 #include "project.h"
 #include "selection_controller.h"
 #include "song_beats.h"
@@ -45,11 +46,12 @@
 #include <set>
 #include <wx/intl.h>
 
+const char *const simple_effect_key = "aegisub-fx-effect";
+
 namespace {
 /// Style of the translations
 constexpr const char *second_style = "翻译";
 /// Extradata of a line: what was chosen for it, and how it was before it got its effect
-constexpr const char *effect_key = "aegisub-fx-effect";
 constexpr const char *source_key = "aegisub-fx-source";
 /// On the first line of a title: what it depends on, and what it shows
 constexpr const char *title_key = "aegisub-fx-title";
@@ -222,7 +224,7 @@ void SimpleModel::Reset() {
 	};
 	for (auto& line : c->ass->Events) {
 		if (!line.Comment || GetExtra(line, source_key).empty()) continue;
-		auto chosen = GetExtra(line, effect_key);
+		auto chosen = GetExtra(line, simple_effect_key);
 		if (!checked.insert({line.Style, chosen}).second) continue;
 		auto effect = SimpleEffect::Read(chosen);
 		// Translations have another effect than the one which was chosen
@@ -237,7 +239,7 @@ void SimpleModel::Reset() {
 	for (auto& line : c->ass->Events)
 		if (line.Comment && changed.count(line.Style) && IsFxLine(line)) {
 			SetExtra(line, source_key, "");
-			SetExtra(line, effect_key, "");
+			SetExtra(line, simple_effect_key, "");
 		}
 }
 
@@ -502,6 +504,10 @@ bool SimpleModel::MakeEffects(wxWindow *parent) {
 	return true;
 }
 
+void SettleEffects(agi::Context *c) {
+	if (!OPT_GET("App/Simple")->GetBool()) SimpleModel(c).Settle(c->parent);
+}
+
 int SimpleModel::Change(wxString const& name, std::function<void ()> const& work, wxWindow *effects, int merge) {
 	busy = true;
 	int keep = current;
@@ -698,10 +704,10 @@ bool SimpleModel::SetTexts(std::vector<std::pair<wxString, wxString>> const& tex
 		// New sentences look like the ones around them
 		SimpleEffect effect;
 		for (size_t n = 0; n < lines.size() && effect.id.empty(); ++n)
-			if (!gone.count(lines[n].main)) effect = SimpleEffect::Read(GetExtra(*lines[n].main, effect_key));
+			if (!gone.count(lines[n].main)) effect = SimpleEffect::Read(GetExtra(*lines[n].main, simple_effect_key));
 		if (!effect.id.empty())
 			for (auto& line : c->ass->Events)
-				if (IsFxLine(line) && line.ExtradataIds.get().empty() && line.Start == line.End) SetExtra(line, effect_key, effect.Write());
+				if (IsFxLine(line) && line.ExtradataIds.get().empty() && line.Start == line.End) SetExtra(line, simple_effect_key, effect.Write());
 	}, nullptr, merge ? *merge : -1);
 	if (merge) *merge = id;
 	return true;
@@ -743,7 +749,7 @@ void SimpleModel::Import(Lyrics const& lyrics) {
 
 SimpleEffect SimpleModel::GetEffect(int n) const {
 	if (n < 0 || n >= static_cast<int>(sentences.size())) return {};
-	auto effect = SimpleEffect::Read(GetExtra(*sentences[n].main, effect_key));
+	auto effect = SimpleEffect::Read(GetExtra(*sentences[n].main, simple_effect_key));
 	auto recipe = effect.Recipe();
 	// The library of somebody else can be a smaller one
 	bool known = std::any_of(recipe.pieces.begin(), recipe.pieces.end(), [](FxPiece const& piece) { return piece.Item(); });
@@ -758,7 +764,7 @@ void SimpleModel::SetEffect(int n, SimpleEffect const& effect, wxWindow *parent,
 			Remove([](AssDialogue const& line) { return IsFxTemplate(line); });
 		}
 		for (size_t i = 0; i < sentences.size(); ++i)
-			if (n < 0 || n == static_cast<int>(i)) SetExtra(*sentences[i].main, effect_key, effect.Write());
+			if (n < 0 || n == static_cast<int>(i)) SetExtra(*sentences[i].main, simple_effect_key, effect.Write());
 	}, parent, merge);
 }
 

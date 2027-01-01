@@ -73,12 +73,17 @@ public:
 	void LoadSubtitles(agi::fs::path path, std::string encoding="", bool load_linked=true);
 	void SetSubtitlesFilename(agi::fs::path path);
 	void CloseSubtitles();
+	/// Open a copy of subtitles which weren't saved when the program stopped
+	/// @param original Where the subtitles should be, or empty
+	bool LoadUnfinished(agi::fs::path const& marker, agi::fs::path const& copy, agi::fs::path const& original);
 	bool CanLoadSubtitlesFromVideo() const { return video_has_subtitles; }
 
 	void LoadAudio(agi::fs::path path);
 	void CloseAudio();
 	agi::AudioProvider *AudioProvider() const { return audio_provider.get(); }
 	agi::fs::path const& AudioName() const { return audio_file; }
+	/// Write the files which belong to the subtitles into a copy which is kept somewhere else
+	void KeepPaths(ProjectProperties& properties) const;
 
 	void LoadVideo(agi::fs::path path);
 	void CloseVideo();

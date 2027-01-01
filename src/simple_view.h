@@ -65,6 +65,8 @@ public:
 	virtual bool IsBusy() const { return false; }
 	/// Control which the tutorial wants to point to
 	virtual wxWindow *Find(std::string const&) { return nullptr; }
+	/// Do something which was found with the search
+	virtual void Do(std::string const&) { }
 	virtual void OnNext();
 };
 
@@ -74,7 +76,7 @@ class SimpleView final : public wxPanel, private agi::signal::ConnectionScope {
 
 	wxPanel *header, *work, *left, *start;
 	flat::Steps *steps;
-	flat::Button *undo, *redo, *learn, *professional, *more;
+	flat::Button *undo, *redo, *search, *learn, *professional, *more;
 	flat::Toast *toast;
 	flat::PlayButton *play;
 	flat::SeekBar *seek, *volume;
@@ -133,6 +135,8 @@ public:
 	void Play(int from);
 	void PlayRange(int from, int to);
 	void PlaySentence(int n);
+	/// Go to the time of a sentence
+	void ShowSentence(int n);
 	void TogglePlay();
 	void Stop();
 
@@ -147,6 +151,8 @@ public:
 	void ChooseBackground();
 	/// Open files whose kind isn't known yet
 	void Open(std::vector<agi::fs::path> const& files);
+	/// Go on with something which wasn't saved when the program stopped
+	void OpenUnfinished(agi::fs::path const& marker, agi::fs::path const& copy, agi::fs::path const& original);
 	/// Use the text of a file for the sentences
 	bool ImportLyrics(agi::fs::path const& file);
 	/// Start again with a song for practice
@@ -154,6 +160,13 @@ public:
 	void StartTour();
 	void New();
 	void GoProfessional();
+	void ShowManual();
+	/// Go to a page and do something there
+	void Do(int page, std::string const& what = "");
+	/// Search for functions, effects and sentences
+	void Search();
+	/// Go back to an earlier state of the subtitles
+	void ShowVersions();
 
 	/// Part of the window for the tutorial
 	wxWindow *Find(std::string const& name);

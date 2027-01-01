@@ -177,6 +177,11 @@ public:
 
 /// Text without codes, line breaks are shown as \u23CE
 wxString GetPlainText(AssDialogue const& line);
+/// A file could have been saved while the effects of the simple mode were away.
+/// In the professional mode nobody else brings them back.
+void SettleEffects(agi::Context *c);
+/// Extradata with the effect somebody chose for a sentence
+extern const char *const simple_effect_key;
 
 /// Font for Chinese text which is there on this computer
 std::string GetNiceFont();

@@ -32,6 +32,10 @@ wxString FxItemName(FxItem const& item);
 /// Title with the number if there are several ones
 wxString FxItemTitle(FxItem const& item);
 wxString FxKindName(FxItem::Kind kind);
+/// Where a piece belongs in the line
+wxString FxPlacesName(FxItem const& item);
+/// The picture which shows best what an effect does, if there is one
+wxImage GetFxPicture(FxItem const& item);
 
 class FxGallery final : public wxScrolled<wxWindow> {
 public:

@@ -88,6 +88,13 @@ wxBitmap Tinted(wxBitmapBundle const& icon, int size, wxColour const& colour) {
 	return wxBitmap(image);
 }
 
+wxString ShowDay(wxDateTime const& time) {
+	auto today = wxDateTime::Today();
+	if (time >= today) return _("Today");
+	if (time >= today - wxDateSpan::Day()) return _("Yesterday");
+	return time.FormatDate();
+}
+
 wxString ShowTime(int ms, bool tenths) {
 	ms = std::max(0, tenths ? ms + 50 : ms);
 	int seconds = ms / 1000;
