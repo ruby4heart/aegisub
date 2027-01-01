@@ -9875,3 +9875,41 @@ msgstr "视频没写明颜色标准，已按最可能的一种显示（%s）"
 
 msgid "This is an HDR video. The colours of the subtitles can look different from the ones in the picture."
 msgstr "这是 HDR 视频，字幕的颜色和画面里的可能对不准"
+
+msgid "Audio and Video Formats"
+msgstr "视频和音频"
+
+msgid "Load linked AviSynth script?"
+msgstr "要打开字幕里写的脚本吗？"
+
+msgid "The subtitle file references AviSynth scripts. AviSynth scripts can execute arbitrary code with your user permissions. Only load them if you trust the subtitle's author. You do not need to load these scripts to view or edit this subtitle file.\n\nScripts:"
+msgstr "这个字幕要用到 AviSynth 脚本。脚本是会在你电脑上运行的程序，只有信得过作者时才打开。不打开也能正常看字幕、改字幕。\n\n脚本："
+
+msgid "The subtitle file references an AviSynth script. AviSynth scripts can execute arbitrary code with your user permissions. Only load it if you trust the subtitle's author. You do not need to load this script to view or edit this subtitle file.\n\nScript:"
+msgstr "这个字幕要用到一个 AviSynth 脚本。脚本是会在你电脑上运行的程序，只有信得过作者时才打开。不打开也能正常看字幕、改字幕。\n\n脚本："
+
+msgid "\n\nDo you want to load these scripts now?"
+msgstr "\n\n现在要打开这些脚本吗？"
+
+msgid "\n\nDo you want to load this script now?"
+msgstr "\n\n现在要打开这个脚本吗？"
+
+msgid "Trust author && load"
+msgstr "信得过，打开"
+
+msgid "Do not load"
+msgstr "不打开"
+
+#, c-format
+msgid "The attachment \"%s\" was not extracted because its filename is unsafe."
+msgstr "附件“%s”的文件名有问题，可能不安全，所以没有取出来。"
+
+msgid "Attachment not extracted"
+msgstr "附件没有取出来"
+
+#, c-format
+msgid "The file \"%s\" already exists. Do you want to replace it?"
+msgstr "已经有一个叫“%s”的文件了，要替换它吗？"
+
+msgid "Replace existing file?"
+msgstr "替换已有的文件？"
