@@ -20,6 +20,7 @@
 
 #include <libaegisub/exception.h>
 
+#include <algorithm>
 #include <vector>
 #include <typeinfo>
 #include <wx/dialog.h>
@@ -35,6 +36,8 @@ class DialogManager {
 	using dialog_pair = std::pair<const std::type_info *, wxDialog *>;
 	/// Dialogs which currently exist
 	std::vector<dialog_pair> created_dialogs;
+	/// Dialogs which are shown again by HideAll(false)
+	std::vector<wxDialog *> hidden;
 
 	/// Close handler which deletes and unregisters closed modeless dialogs
 	template<typename Event>
@@ -101,6 +104,20 @@ public:
 			throw;
 		}
 		created_dialogs.erase(Find(typeid(DialogType)));
+	}
+
+	/// Hide all modeless dialogs, or show those again which were hidden by this
+	void HideAll(bool hide) {
+		auto before = std::move(hidden);
+		hidden.clear();
+		for (auto const& it : created_dialogs) {
+			if (hide && it.second->IsShown() && !it.second->IsModal()) {
+				hidden.push_back(it.second);
+				it.second->Hide();
+			}
+			else if (!hide && std::find(before.begin(), before.end(), it.second) != before.end())
+				it.second->Show();
+		}
 	}
 
 	/// Get the dialog of the given type

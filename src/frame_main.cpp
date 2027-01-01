@@ -193,6 +193,7 @@ void FrameMain::SetSimple(bool on) {
 	context->videoController->Stop();
 	if (on) {
 		if (auto detached = context->dialog->Get<DialogDetachedVideo>()) detached->Close();
+		context->dialog->HideAll(true);
 		menuBar = GetMenuBar();
 		SetMenuBar(nullptr);
 		GetStatusBar()->Hide();
@@ -220,6 +221,7 @@ void FrameMain::SetSimple(bool on) {
 		if (context->project->VideoProvider()) ResetZoom();
 		UpdateStatus();
 		context->videoController->JumpToFrame(context->videoController->GetFrameN());
+		context->dialog->HideAll(false);
 		context->subsGrid->SetFocus();
 	}
 	try {
