@@ -251,11 +251,12 @@ class Toast final : public wxFrame {
 public:
 	Toast(wxWindow *owner);
 	void Say(wxString const& message, int ms = 4000);
+	void Place();
+	std::function<wxRect ()> avoid; ///< Something on the screen which shouldn't be covered
 private:
 	wxWindow *owner;
 	wxString text;
 	wxTimer timer;
-	void Place();
 	bool AcceptsFocus() const override { return false; }
 };
 

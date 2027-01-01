@@ -293,6 +293,7 @@ SimpleView::SimpleView(wxWindow *parent, agi::Context *c)
 	all->Add(start, wxSizerFlags(1).Expand());
 	SetSizer(all);
 	toast = new flat::Toast(this);
+	toast->avoid = [this] { return tour ? tour->BubbleRect() : wxRect(); };
 	work->Hide();
 
 	BindConnection(model.AddChangeListener([this] { OnModel(); }));
@@ -511,6 +512,8 @@ void SimpleView::OnTick() {
 }
 
 void SimpleView::Say(wxString const& message, int ms) { toast->Say(message, ms); }
+
+void SimpleView::PlaceToast() { if (toast->IsShown()) toast->Place(); }
 
 void SimpleView::Go(int new_step) {
 	if (new_step >= static_cast<int>(pages.size()) || (new_step == step && step >= 0)) return;

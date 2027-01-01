@@ -66,8 +66,9 @@ wxTranslations *AegisubLocale::GetTranslations() {
 void AegisubLocale::Init(std::string const& language) {
 	wxTranslations *translations = GetTranslations();
 	translations->SetLanguage(to_wx(language));
-	translations->AddCatalog(AEGISUB_CATALOG);
+	// The last one is asked first. wx has other meanings for some words.
 	translations->AddStdCatalog();
+	translations->AddCatalog(AEGISUB_CATALOG);
 
 	setlocale(LC_NUMERIC, "C");
 	setlocale(LC_CTYPE, "C");

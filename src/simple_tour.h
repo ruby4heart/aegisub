@@ -57,5 +57,7 @@ class SimpleTour {
 public:
 	SimpleTour(SimpleView& view, std::function<void ()> on_end);
 	~SimpleTour();
+	/// Where the text is on the screen, empty if it is hidden
+	wxRect BubbleRect() const;
 	bool AtEnd() const { return current + 1 == static_cast<int>(steps.size()); }
 };

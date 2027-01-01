@@ -200,12 +200,14 @@ void Card::Paint(wxDC& dc) {
 	int title_height = dc.GetCharHeight();
 	dc.SetFont(GetFont());
 	auto rows = WrapText(dc, text, width, wide ? 2 : 3);
-	int row_height = dc.GetCharHeight() + FromDIP(3);
-	int y = wide ? (rect.height - title_height - FromDIP(4) - row_height * static_cast<int>(rows.size())) / 2 : disc.GetBottom() + FromDIP(14);
+	// Two rows need to be closer to each other, as some fonts are tall
+	bool tight = wide && rows.size() > 1;
+	int row_height = dc.GetCharHeight() + FromDIP(tight ? 0 : 3), gap = FromDIP(tight ? 1 : wide ? 4 : 7);
+	int y = wide ? (rect.height - title_height - gap - row_height * static_cast<int>(rows.size())) / 2 : disc.GetBottom() + FromDIP(14);
 	dc.SetFont(GetFont().Scaled(wide ? 1.1f : 1.25f).Bold());
 	dc.SetTextForeground(title_colour);
 	dc.DrawText(wxControl::Ellipsize(title, dc, wxELLIPSIZE_END, width), x, y);
-	y += title_height + FromDIP(wide ? 4 : 7);
+	y += title_height + gap;
 	dc.SetFont(GetFont());
 	dc.SetTextForeground(text_colour);
 	for (auto const& row : rows) {
@@ -1016,7 +1018,14 @@ Toast::Toast(wxWindow *owner)
 
 void Toast::Place() {
 	auto room = owner->GetScreenRect();
-	Move(room.x + (room.width - GetSize().x) / 2, room.y + FromDIP(66));
+	wxRect rect(wxPoint(room.x + (room.width - GetSize().x) / 2, room.y + FromDIP(66)), GetSize());
+	auto other = avoid ? avoid() : wxRect();
+	if (!other.IsEmpty() && rect.Intersects(other)) {
+		int left = other.x - FromDIP(12) - rect.width;
+		if (left >= room.x + FromDIP(8)) rect.x = left;
+		else rect.y = other.GetBottom() + FromDIP(12);
+	}
+	if (rect.GetPosition() != GetPosition()) Move(rect.GetPosition());
 }
 
 void Toast::Say(wxString const& message, int ms) {

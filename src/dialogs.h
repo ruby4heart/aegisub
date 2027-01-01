@@ -83,7 +83,8 @@ struct FxExport {
 };
 /// Make a video with subtitles without any questions
 /// @return Did it work? Shows the error if there was one.
-bool ExportFx(agi::Context *c, FxExport const& wanted, wxWindow *parent);
+/// @param wanted The target becomes the file which was really written
+bool ExportFx(agi::Context *c, FxExport& wanted, wxWindow *parent);
 /// @param effect Id of an effect to try
 void ShowFxStudio(agi::Context *c, std::string const& effect = "");
 /// Look at earlier versions of the subtitles

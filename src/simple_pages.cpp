@@ -585,7 +585,7 @@ public:
 	TimingPage(wxWindow *parent, SimpleView& view) : SimplePage(parent, view) {
 		AddHead(_("Set the times"), _("Start the song. Hold the space bar down while a sentence is sung and let go when it ends. That's all."));
 		int pad_size = FromDIP(18), gap = FromDIP(8);
-		automatic = new flat::Card(this, GETBUNDLE(easy_listen, 32), _("Let the computer do it"), _("It listens to the song and finds the time of every sentence and every word. Takes about half a minute."), true, [this] { Listen(); });
+		automatic = new flat::Card(this, GETBUNDLE(easy_listen, 32), _("Let the computer do it"), _("It listens to the song and times every word. Takes about half a minute."), true, [this] { Listen(); });
 		rows->Add(automatic, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT | wxTOP, pad_size));
 		pad = new flat::HoldPad(this);
 		pad->on_down = [this] { Down(false); };
@@ -1226,7 +1226,7 @@ class LookPage final : public SimplePage {
 
 		auto name = [&](wxString const& label) { return new flat::Text(options, label, flat::Text::LABEL); };
 		auto line = new wxBoxSizer(wxHORIZONTAL);
-		strength = new flat::Segments(options, {_("Soft"), _("Normal"), _("Strong")}, {_("Less movement"), _("As in the picture"), _("More movement")}, [this](int n) {
+		strength = new flat::Segments(options, {_("Soft"), _("Medium"), _("Strong")}, {_("Less movement"), _("As in the picture"), _("More movement")}, [this](int n) {
 			auto effect = Chosen();
 			FxPiece changed;
 			if (puzzle) {
@@ -1872,7 +1872,7 @@ public:
 		transparent = card(GETBUNDLE(easy_alpha, 24), _("For other programs"), _("Only the subtitles on a transparent video"), [this] { MakeTransparent(); });
 		clip = card(GETBUNDLE(easy_gif, 24), _("Only one sentence"), _("As GIF or as a short video"), [this] { MakeClip(); });
 		card(GETBUNDLE(easy_photo, 24), _("Save a picture"), _("This moment, as a cover"), [this] { MakePicture(); });
-		lyrics = card(GETBUNDLE(easy_music, 24), _("For players and websites"), _("SRT, LRC or only text"), [this] { MakeLyrics(); });
+		lyrics = card(GETBUNDLE(easy_music, 24), _("For players and websites"), _("SRT, LRC, text"), [this] { MakeLyrics(); });
 		card(GETBUNDLE(easy_text, 24), _("Save the subtitles"), _("To open and change them again later"), [this] { this->view.Save(true); });
 		card(GETBUNDLE(easy_package, 24), _("Pack everything"), _("Subtitles and their pictures in one file"), [this] { if (this->view.Save(false)) PackImages(c); });
 		rows->Add(more, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, pad));

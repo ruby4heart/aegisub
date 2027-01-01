@@ -250,7 +250,10 @@ void SimpleTour::Place() {
 	}
 	ring->Place(target->GetScreenRect());
 	bubble->Place(target->GetScreenRect(), view.GetScreenRect());
+	view.PlaceToast();
 }
+
+wxRect SimpleTour::BubbleRect() const { return bubble->IsShown() ? bubble->GetScreenRect() : wxRect(); }
 
 void SimpleTour::OnTimer() {
 	if (current < 0) return;

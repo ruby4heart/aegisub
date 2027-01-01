@@ -60,6 +60,7 @@ struct VideoOutGL::TextureInfo {
 	int sourceY = 0;
 	int sourceH = 0;
 	int sourceW = 0;
+	bool extraRow = false, extraCol = false; ///< Is there unused space after the frame?
 };
 
 /// @brief Test if a texture can be created
@@ -199,18 +200,20 @@ void VideoOutGL::InitTextures(int width, int height, GLenum format, int bpp, boo
 			}
 
 			// Location where this texture is placed
-			// X2/Y2 will be offscreen unless the video frame happens to
-			// exactly use all of the texture
+			// The unused rest of the last textures isn't drawn, as it would
+			// be visible next to a video which doesn't fill the window
 			float x1 = sourceX + (col != 0);
 			float y1 = sourceY + (row != 0);
-			float x2 = sourceX + textureWidth - (col != lastCol);
-			float y2 = sourceY + textureHeight - (row != lastRow);
+			float x2 = sourceX + ti.sourceW - (col != lastCol);
+			float y2 = sourceY + ti.sourceH - (row != lastRow);
 
 			// Portion of the texture actually used
 			float top    = row == 0 ? 0 : 1.0f / textureHeight;
 			float left   = col == 0 ? 0 : 1.0f / textureWidth;
-			float bottom = row == lastRow ? 1.0f : 1.0f - 1.0f / textureHeight;
-			float right  = col == lastCol ? 1.0f : 1.0f - 1.0f / textureWidth;
+			float bottom = float(ti.sourceH - (row != lastRow)) / textureHeight;
+			float right  = float(ti.sourceW - (col != lastCol)) / textureWidth;
+			ti.extraRow = ti.sourceH < textureHeight;
+			ti.extraCol = ti.sourceW < textureWidth;
 
 			// Store the stuff needed later
 			ti.textureID = textureIdList[row * textureCols + col];
@@ -259,6 +262,14 @@ void VideoOutGL::UploadFrameData(VideoFrame const& frame) {
 		CHECK_ERROR(glBindTexture(GL_TEXTURE_2D, ti.textureID));
 		CHECK_ERROR(glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, ti.sourceW,
 			ti.sourceH, GL_BGRA_EXT, GL_UNSIGNED_BYTE, &frame.data[offset]));
+		// Repeat the edges of the frame, as they are mixed with what is next
+		// to them when the video is scaled
+		if (ti.extraRow)
+			CHECK_ERROR(glTexSubImage2D(GL_TEXTURE_2D, 0, 0, ti.sourceH, ti.sourceW, 1,
+				GL_BGRA_EXT, GL_UNSIGNED_BYTE, &frame.data[offset + (ti.sourceH - 1) * frame.pitch]));
+		if (ti.extraCol)
+			CHECK_ERROR(glTexSubImage2D(GL_TEXTURE_2D, 0, ti.sourceW, 0, 1, ti.sourceH,
+				GL_BGRA_EXT, GL_UNSIGNED_BYTE, &frame.data[offset + (ti.sourceW - 1) * 4]));
 	}
 
 	CHECK_ERROR(glPixelStorei(GL_UNPACK_ROW_LENGTH, 0));

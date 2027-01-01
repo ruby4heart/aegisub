@@ -127,6 +127,7 @@ public:
 
 	/// Short message on top of everything
 	void Say(wxString const& message, int ms = 4000);
+	void PlaceToast();
 
 	// Playback
 	int Now() const;

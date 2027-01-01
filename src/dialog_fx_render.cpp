@@ -244,9 +244,20 @@ std::string LastLines(agi::fs::path const& log) {
 	return text.size() > 1500 ? text.substr(text.size() - 1500) : text;
 }
 
+/// What to do about the error, for the reasons which are common
+wxString Explain(std::string const& message, agi::fs::path const& target) {
+	wxDiskspaceSize_t room;
+	if (wxGetDiskSpace(target.parent_path().wstring(), nullptr, &room) && room < 20 * 1024 * 1024 || message.find("No space left") != std::string::npos)
+		return _("The disk is full. Make some room or save the video somewhere else, then try again.");
+	// The file is moved to its place at the end, which fails when a player has it open
+	if (message.find("ermission denied") != std::string::npos || message.find("ccess denied") != std::string::npos || message.find("being used") != std::string::npos)
+		return _("The video can't be saved here. Is it open in a player at the moment? Close it, or use another name or folder.");
+	return _("The video could not be encoded:") + "\n\n" + to_wx(message);
+}
+
 class Render {
 	agi::Context *c;
-	Settings const& settings;
+	Settings& settings;
 	std::string error;
 	agi::fs::path sound;
 
@@ -265,7 +276,7 @@ class Render {
 		bool mp4 = agi::fs::HasExtension(settings.target, "mp4"), transparent = settings.output == FxOutput::OVERLAY;
 		std::vector<std::string> args{Program().string(), "-hide_banner", "-loglevel", "warning", "-y",
 			"-f", "rawvideo", "-pix_fmt", transparent ? "bgra" : "bgr0", "-video_size", agi::format("%dx%d", provider->GetWidth(), provider->GetHeight()),
-			"-framerate", settings.rate, "-thread_queue_size", "64", "-i", "-"};
+			"-framerate", settings.rate, "-i", "-"};
 		auto add = [&](std::initializer_list<std::string> more) { args.insert(args.end(), more); };
 
 		if (transparent) {
@@ -441,8 +452,27 @@ class Render {
 		return true;
 	}
 
+	/// Give the finished file its name
+	void Keep(agi::fs::path const& output) {
+		try { return agi::fs::Rename(output, settings.target); }
+		catch (agi::Exception const&) {
+			// Most likely the old video is open in a player. Nobody wants to
+			// wait for the new one again, so it gets another name.
+			for (int n = 2; n < 20; ++n) {
+				auto other = settings.target;
+				other.replace_filename(agi::format("%s (%d)%s", settings.target.stem().string(), n, settings.target.extension().string()));
+				if (agi::fs::FileExists(other)) continue;
+				agi::fs::Rename(output, other);
+				settings.target = other;
+				return;
+			}
+			throw;
+		}
+	}
+
 public:
-	Render(agi::Context *c, Settings const& settings) : c(c), settings(settings) { }
+	/// @param settings The target changes if that file can't be replaced
+	Render(agi::Context *c, Settings& settings) : c(c), settings(settings) { }
 
 	/// @return Did it work? Shows the error if there was one.
 	bool Run(wxWindow *parent) {
@@ -492,12 +522,12 @@ public:
 
 		try {
 			if (audio && agi::fs::FileExists(sound)) agi::fs::Remove(sound);
-			if (done) agi::fs::Rename(output, settings.target);
+			if (done) Keep(output);
 			else if (agi::fs::FileExists(output)) agi::fs::Remove(output);
 		}
 		catch (agi::Exception const& e) { message = e.GetMessage(); done = false; }
 		if (!done && !cancelled)
-			wxMessageBox(_("The video could not be encoded:") + "\n\n" + to_wx(message), _("Encode video"), wxOK | wxICON_ERROR | wxCENTER, parent);
+			wxMessageBox(Explain(message, settings.target), _("Encode video"), wxOK | wxICON_ERROR | wxCENTER, parent);
 		return done;
 	}
 };
@@ -590,7 +620,7 @@ public:
 		range = add(_("Part"), ranges, 0);
 		rate = add(_("Frame rate"), {constant.empty() ? _("Constant 59.94") : fmt_tl("Like the video (%.3f)", Value(constant)), _("60 (smoother effects)")}, 0);
 		quality = add(_("Quality"), {_("Small file"), _("Good"), _("Very good"), _("Nearly lossless")}, 1);
-		speed = add(_("Speed"), {_("Fast"), _("Normal"), _("Thorough")}, 1);
+		speed = add(_("Speed"), {_("Fast"), _("Medium"), _("Thorough")}, 1);
 		sound = add(_("Sound"), {_("With sound"), _("Without the voice"), _("Without sound")}, 0);
 
 		auto info = new wxStaticText(this, -1, fmt_tl("%d × %d. The video is going to look exactly like the preview.", provider->GetWidth(), provider->GetHeight()));
@@ -628,7 +658,7 @@ void ShowFxRenderDialog(agi::Context *c) {
 	RenderDialog(c).ShowModal();
 }
 
-bool ExportFx(agi::Context *c, FxExport const& wanted, wxWindow *parent) {
+bool ExportFx(agi::Context *c, FxExport& wanted, wxWindow *parent) {
 	c->videoController->Stop();
 	int quality = wanted.quality;
 	auto provider = c->project->VideoProvider();
@@ -657,5 +687,7 @@ bool ExportFx(agi::Context *c, FxExport const& wanted, wxWindow *parent) {
 		s.original_rate = false;
 		s.end = std::min(s.end, s.start + most_gif);
 	}
-	return Render(c, s).Run(parent);
+	bool ok = Render(c, s).Run(parent);
+	wanted.target = s.target;
+	return ok;
 }

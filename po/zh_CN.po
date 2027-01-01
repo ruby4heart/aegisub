@@ -6452,7 +6452,7 @@ msgstr "对数 (Logarithmic)"
 
 #: ../src/preferences.cpp:460
 msgid "Medium"
-msgstr "中频 (Medium)"
+msgstr "正常"
 
 #: ../src/preferences.cpp:462
 msgid "Frequency mapping"
@@ -9174,8 +9174,8 @@ msgstr "先点拼图板上的一格，再点下面的一块零件，就换上去
 msgid "Let the computer do it"
 msgstr "让电脑自动对时间"
 
-msgid "It listens to the song and finds the time of every sentence and every word. Takes about half a minute."
-msgstr "它会听一遍歌，把每一句、每个字的时间都对好。大约半分钟。"
+msgid "It listens to the song and times every word. Takes about half a minute."
+msgstr "听一遍歌，把每句、每个字的时间都对好，约半分钟。"
 
 msgid "Write it for me"
 msgstr "电脑听写"
@@ -9866,8 +9866,8 @@ msgstr "图片存好了"
 msgid "This moment, as a cover"
 msgstr "用来做封面"
 
-msgid "SRT, LRC or only text"
-msgstr "SRT、LRC、纯文字"
+msgid "SRT, LRC, text"
+msgstr "SRT、LRC、文字"
 
 #, c-format
 msgid "This video doesn't say which colours it uses. It's shown with the most likely ones (%s)."
@@ -9919,3 +9919,9 @@ msgstr "没找到声音设备，所以听不到声音。接上耳机或音箱再
 
 msgid "The search comes at the end of the tutorial. To use it now, end the tutorial first."
 msgstr "教程的最后一步会用到搜索。想现在就用，先点“结束教程”。"
+
+msgid "The disk is full. Make some room or save the video somewhere else, then try again."
+msgstr "磁盘满了。清理一点空间，或者换个地方保存，再试一次。"
+
+msgid "The video can't be saved here. Is it open in a player at the moment? Close it, or use another name or folder."
+msgstr "视频没法存到这里。是不是正在播放器里开着？关掉它，或者换个名字、换个文件夹。"
