@@ -35,6 +35,8 @@ if [ ! -f "$work/wx/bin/wx-config" ]; then
 		-DwxUSE_WEBVIEW=OFF -DwxUSE_MEDIACTRL=OFF -DwxUSE_LIBWEBP=OFF -DwxUSE_LIBTIFF=OFF -DwxUSE_ZLIB=builtin -DwxUSE_LIBPNG=builtin \
 		-DwxBUILD_TESTS=OFF -DwxBUILD_SAMPLES=OFF -DwxBUILD_PRECOMP=ON
 	ninja -C wx-build install > wx.log || { tail -50 wx.log; exit 1; }
+	# wx-config doesn't know this part of the name
+	for lib in wx/lib/*-Windows.a; do mv "$lib" "${lib%-Windows.a}.a"; done
 fi
 
 printf '#!/bin/sh\nexec env HOME="%s" WINEDEBUG=-all %s "$@"\n' "$work/wine" "$(command -v wine64 || echo /usr/lib/wine/wine64)" > wine.sh

@@ -317,7 +317,8 @@ class Render {
 		auto matrix = name(used.matrix, false), tag = name(real.matrix, true);
 		if (matrix.empty()) matrix = hd ? "bt709" : "bt601";
 		if (tag.empty()) tag = hd ? "bt709" : "smpte170m";
-		bool full = used.range == agi::ycbcr_range::JPEG;
+		// Pictures and plain backgrounds have no range. The usual one works everywhere.
+		bool full = used.range == agi::ycbcr_range::JPEG && used.matrix != ycbcr_matrix::RGB;
 		std::string filter = agi::format("scale=out_color_matrix=%s:out_range=%s:flags=bicubic+accurate_rnd+full_chroma_int+full_chroma_inp", matrix, full ? "pc" : "tv");
 		// The size has to be even for the usual kind of video
 		if (provider->GetWidth() % 2 || provider->GetHeight() % 2) filter += ":w=trunc(iw/2)*2:h=trunc(ih/2)*2";

@@ -28,7 +28,7 @@ jobs:
           sudo apt-get install -qy g++-mingw-w64-x86-64-posix nasm cmake ninja-build ccache wine64 gettext pkg-config
           pipx install meson
 
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cache/ccache
@@ -44,6 +44,15 @@ jobs:
 
       - name: Build ffmpeg
         run: bash tools/build-ffmpeg.sh ~/fx/ff > ff.log 2>&1 || { tail -60 ff.log; exit 1; }
+
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: |
+            ~/.cache/ccache
+            ~/fx/wx
+            ~/fx/ff/inst
+          key: package-${{ hashFiles('subprojects/*.wrap', 'tools/build-*.sh') }}-${{ github.run_id }}
 
       - name: Put it together
         run: |
