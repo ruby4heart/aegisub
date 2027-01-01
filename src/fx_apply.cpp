@@ -20,6 +20,7 @@
 #include "compat.h"
 #include "dialog_progress.h"
 #include "fx_arrange.h"
+#include "fx_title.h"
 #include "include/aegisub/context.h"
 #include "karaoke_split.h"
 #include "project.h"
@@ -135,7 +136,7 @@ size_t AddGenerated(agi::Context *c, std::vector<std::string> const& lines) {
 }
 
 bool IsFxLine(AssDialogue const& line) {
-	return !IsRow(line) && !IsGenerated(line) && line.Actor.get() != "fx mask" && (!line.Comment || IsKaraokeSource(line));
+	return !IsRow(line) && !IsGenerated(line) && line.Actor.get() != "fx mask" && line.Actor.get() != fx_title_actor && (!line.Comment || IsKaraokeSource(line));
 }
 
 bool IsFxGenerated(AssDialogue const& line) { return IsGenerated(line); }

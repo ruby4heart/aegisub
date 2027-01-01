@@ -34,6 +34,7 @@ class AssStyle;
 class wxWindow;
 struct FxItem;
 struct FxRow;
+struct FxTitle;
 struct Lyrics;
 namespace hearing { struct Line; }
 
@@ -92,6 +93,8 @@ class SimpleModel final : private agi::signal::ConnectionScope {
 	void Collect();
 	void Remove(std::function<bool (AssDialogue const&)> const& which);
 	void Plain();
+	/// Make the lines of the title again if something they depend on is different
+	void WriteTitle(FxTitle const& title);
 	bool MakeEffects(wxWindow *parent);
 	/// Throw away what doesn't fit to the file any more
 	void Reset();
@@ -145,6 +148,14 @@ public:
 	bool HasEffects() const;
 	/// Was the effect made with the templates of the professional view?
 	bool HasOtherEffects() const;
+
+	/// The name of the song which is shown before the first sentence. Empty if there isn't one.
+	FxTitle GetTitle() const;
+	/// @return Commit id
+	int SetTitle(FxTitle const& title, int merge = -1);
+	/// Start and end of a title
+	/// @param seconds Wanted duration, 0 for what fits
+	std::pair<int, int> GetTitleTime(int seconds) const;
 
 	/// Style of the sentences or of their translations. Null if there isn't one yet.
 	AssStyle const* GetStyle(bool second) const;

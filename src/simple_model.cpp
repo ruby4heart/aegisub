@@ -25,6 +25,7 @@
 #include "fx_apply.h"
 #include "fx_library.h"
 #include "fx_params.h"
+#include "fx_title.h"
 #include "include/aegisub/context.h"
 #include "karaoke_auto.h"
 #include "font_picker.h"
@@ -33,6 +34,7 @@
 #include "lyrics_import.h"
 #include "project.h"
 #include "selection_controller.h"
+#include "video_controller.h"
 
 #include <libaegisub/format.h>
 #include <libaegisub/split.h>
@@ -48,6 +50,8 @@ constexpr const char *second_style = "翻译";
 /// Extradata of a line: what was chosen for it, and how it was before it got its effect
 constexpr const char *effect_key = "aegisub-fx-effect";
 constexpr const char *source_key = "aegisub-fx-source";
+/// On the first line of a title: what it depends on, and what it shows
+constexpr const char *title_key = "aegisub-fx-title";
 /// Effect for translations, as nobody sings them
 constexpr const char *quiet_effect = "p1";
 constexpr int everything = AssFile::COMMIT_STYLES | AssFile::COMMIT_DIAG_ADDREM | AssFile::COMMIT_DIAG_FULL;
@@ -512,6 +516,7 @@ int SimpleModel::Change(wxString const& name, std::function<void ()> const& work
 	work();
 	if (effects) MakeEffects(effects);
 	Collect();
+	WriteTitle(GetTitle());
 	current = find(line);
 	if (current < 0 && !sentences.empty()) current = std::clamp<int>(keep, 0, sentences.size() - 1);
 
@@ -766,6 +771,76 @@ bool SimpleModel::HasOtherEffects() const {
 	return std::any_of(sentences.begin(), sentences.end(), [&](Sentence const& s) { return s.main->Comment && GetExtra(*s.main, source_key).empty(); });
 }
 
+static bool IsTitle(AssDialogue const& line) { return line.Actor.get() == fx_title_actor; }
+
+FxTitle SimpleModel::GetTitle() const {
+	for (auto const& line : c->ass->Events) {
+		if (!IsTitle(line)) continue;
+		auto text = GetExtra(line, title_key);
+		if (auto pos = text.find('\n'); pos != text.npos) return FxTitle::Read(text.substr(pos + 1));
+	}
+	return {};
+}
+
+std::pair<int, int> SimpleModel::GetTitleTime(int seconds) const {
+	int first = 1 << 30, last = 1 << 30;
+	for (auto const& s : sentences) if (s.IsTimed()) first = std::min(first, s.start);
+	if (auto provider = c->project->VideoProvider()) last = c->videoController->TimeAtFrame(provider->GetFrameCount() - 1);
+	int room = std::min(first, last) - 500;
+	int length = seconds ? seconds * 1000 : std::min(6000, room);
+	// It has to be readable even if somebody starts to sing at once
+	if (!seconds && length < 3000) length = 4000;
+	length = std::min(length, std::max(1500, last - 100));
+	int start = std::clamp((room - length) / 2, 200, 1000);
+	return {start, start + length};
+}
+
+void SimpleModel::WriteTitle(FxTitle const& title) {
+	AssDialogue *old = nullptr;
+	for (auto& line : c->ass->Events) if (IsTitle(line)) { old = &line; break; }
+	if (!old && title.IsEmpty()) return;
+
+	auto base = GetStyle(false);
+	AssStyle style = MakeTitleStyle(base ? *base : AssStyle());
+	int width = c->ass->GetScriptInfoAsInt("PlayResX"), height = c->ass->GetScriptInfoAsInt("PlayResY");
+	if (width <= 0 || height <= 0) width = 384, height = 288;
+	auto [start, end] = GetTitleTime(title.seconds);
+	auto state = agi::format("%s|%d|%d|%d|%d\n%s", style.GetEntryData(), width, height, start, end, title.Write());
+	if (old && GetExtra(*old, title_key) == state) return;
+
+	Remove(IsTitle);
+	c->ass->Styles.remove_and_dispose_if([](AssStyle const& s) { return s.name == fx_title_style; }, [](AssStyle *s) { delete s; });
+	if (title.IsEmpty()) return;
+
+	c->ass->Styles.push_back(*new AssStyle(style));
+	bool first = true;
+	for (auto const& part : MakeTitle(title, style, width, height, end - start)) {
+		auto line = new AssDialogue;
+		line->Layer = 20 + part.layer;
+		line->Start = start + part.start;
+		line->End = std::min(end, start + part.end);
+		line->Style = fx_title_style;
+		line->Actor = fx_title_actor;
+		line->Text = part.text;
+		if (first) SetExtra(*line, title_key, state);
+		first = false;
+		c->ass->Events.push_back(*line);
+	}
+}
+
+int SimpleModel::SetTitle(FxTitle const& title, int merge) {
+	busy = true;
+	WriteTitle(title);
+	int id = last_commit = c->ass->Commit(_("change the title"), everything, merge);
+	last_name = _("change the title");
+	auto active = current >= 0 ? sentences[current].main : &c->ass->Events.front();
+	c->selectionController->SetSelectionAndActive({active}, active);
+	removed.clear();
+	busy = false;
+	AnnounceChange();
+	return id;
+}
+
 AssStyle const* SimpleModel::GetStyle(bool second) const {
 	// The file has the styles of the effects as well, the original ones are what people change
 	std::string name = second ? "" : "Default";
@@ -865,6 +940,7 @@ bool SimpleModel::IsComplicated() const {
 	for (auto const& line : c->ass->Events) {
 		if (IsFxGenerated(line) || IsFxTemplate(line)) continue;
 		if (line.Comment && !IsFxLine(line)) continue;
+		if (line.Actor.get() == fx_title_actor) continue;
 		++lines;
 		auto const& text = line.Text.get();
 		// Signs which were put on top of something in the video

@@ -39,6 +39,7 @@
 #include "lyrics_import.h"
 #include "options.h"
 #include "project.h"
+#include "simple_title.h"
 #include "simple_widgets.h"
 #include "subs_controller.h"
 #include "theme.h"
@@ -724,6 +725,7 @@ std::string ToBGR(agi::Color const& colour) { return agi::format("%02X%02X%02X",
 class LookPage final : public SimplePage {
 	flat::Segments *tabs;
 	wxPanel *effects, *looks;
+	TitlePage *title;
 
 	// Pieces
 	bool puzzle = false;
@@ -1412,10 +1414,17 @@ class LookPage final : public SimplePage {
 
 	void ShowTab(int n) {
 		Flush();
+		if (title->Window()->IsShown()) title->Leave();
 		tabs->SetSelection(n);
 		effects->Show(n < 2);
 		looks->Show(n == 2);
-		if (n == 2) {
+		title->Window()->Show(n == 3);
+		if (n == 3) {
+			view.Stop();
+			Layout();
+			title->Enter();
+		}
+		else if (n == 2) {
 			view.Stop();
 			MakeControls();
 			ShowText();
@@ -1445,7 +1454,7 @@ public:
 	LookPage(wxWindow *parent, SimpleView& view) : SimplePage(parent, view) {
 		head = AddHead(_("Choose the look"), _("Click on an effect and it's played at once. You can change your mind as often as you want."));
 		int pad = FromDIP(18);
-		tabs = new flat::Segments(this, {_("Effects"), _("Build your own"), _("Font and colours")}, {_("Ready-made effects"), _("Put your own effect together from small pieces"), ""}, [this](int n) { ShowTab(n); });
+		tabs = new flat::Segments(this, {_("Effects"), _("Build your own"), _("Font and colours"), _("Title")}, {_("Ready-made effects"), _("Put your own effect together from small pieces"), "", _("The name of the song before the first sentence")}, [this](int n) { ShowTab(n); });
 		rows->AddSpacer(FromDIP(12));
 		rows->Add(tabs, wxSizerFlags().Border(wxLEFT | wxRIGHT, pad));
 		MakeEffects();
@@ -1454,7 +1463,9 @@ public:
 		looks->SetSizer(new wxBoxSizer(wxVERTICAL));
 		looks->Hide();
 		rows->AddSpacer(FromDIP(12));
-		for (auto part : {effects, looks}) rows->Add(part, wxSizerFlags(1).Expand().Border(wxLEFT | wxRIGHT, pad));
+		title = MakeTitlePage(this, view);
+		title->Window()->Hide();
+		for (auto part : {effects, looks, title->Window()}) rows->Add(part, wxSizerFlags(1).Expand().Border(wxLEFT | wxRIGHT, pad));
 		AddFoot(_("Next: finish the video"));
 		queue_timer.Bind(wxEVT_TIMER, [this](wxTimerEvent&) { Flush(); });
 	}
@@ -1472,9 +1483,14 @@ public:
 		ShowGroup();
 		ShowText();
 	}
-	void Leave() override { Flush(); merge = -1; }
+	void Leave() override {
+		Flush();
+		merge = -1;
+		if (title->Window()->IsShown()) title->Leave();
+	}
 
 	void OnChange() override {
+		if (title->Window()->IsShown()) return title->OnChange();
 		if (effects->IsShown()) {
 			if (puzzle) ShowBoard();
 			return UpdateOptions();
@@ -1492,9 +1508,9 @@ public:
 	bool IsBusy() const override { return !queue.empty() || wxGetMouseState().LeftIsDown(); }
 
 	wxWindow *Find(std::string const& name) override {
-		if (name == "tab effects" || name == "tab puzzle" || name == "tab looks") { ShowTab(name == "tab looks" ? 2 : name == "tab puzzle"); return tabs; }
+		if (name == "tab effects" || name == "tab puzzle" || name == "tab looks" || name == "tab title") { ShowTab(name == "tab title" ? 3 : name == "tab looks" ? 2 : name == "tab puzzle"); return tabs; }
 		if (name == "board") return puzzle && effects->IsShown() ? board : nullptr;
-		return name == "gallery" ? static_cast<wxWindow *>(gallery) : name == "tabs" ? static_cast<wxWindow *>(tabs) : name == "options" ? options : name == "looks" && looks->IsShown() ? looks : nullptr;
+		return name == "gallery" ? static_cast<wxWindow *>(gallery) : name == "tabs" ? static_cast<wxWindow *>(tabs) : name == "options" ? options : name == "looks" && looks->IsShown() ? looks : name == "title" && title->Window()->IsShown() ? title->Window() : nullptr;
 	}
 };
 

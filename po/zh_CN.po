@@ -9489,3 +9489,93 @@ msgstr "打包给别人"
 
 msgid "Subtitles and their pictures in one file"
 msgstr "字幕和图片一起"
+
+msgid "Title"
+msgstr "片头"
+
+msgid "The name of the song before the first sentence"
+msgstr "在第一句之前显示歌名"
+
+msgid "change the title"
+msgstr "修改片头"
+
+msgid "Simple"
+msgstr "简约"
+
+msgid "Letter by letter"
+msgstr "逐字浮现"
+
+msgid "Gleam"
+msgstr "流光"
+
+msgid "Film"
+msgstr "电影"
+
+msgid "Record"
+msgstr "唱片"
+
+msgid "Neon"
+msgstr "霓虹"
+
+msgid "In the corner"
+msgstr "左上角"
+
+msgid "From top to bottom"
+msgstr "竖排"
+
+msgid "Typewriter"
+msgstr "打字机"
+
+msgid "Name of the song"
+msgstr "歌名"
+
+msgid "Singer"
+msgstr "歌手"
+
+msgid "Song"
+msgstr "歌名"
+
+msgid "Who sings it"
+msgstr "谁唱的"
+
+msgid "Small"
+msgstr "小字"
+
+msgid "Anything else, for example who wrote it"
+msgstr "可以不填，比如作词、作曲、翻译"
+
+msgid "Colour of the small parts"
+msgstr "点缀的颜色"
+
+msgid "Click on a design to use it. It's shown before the first sentence."
+msgstr "点一个样式就能用，会在第一句之前出现。"
+
+msgid "The first sentence comes early, so both are visible at the same time. \"In the corner\" fits best then."
+msgstr "第一句开始得很早，会和片头同时出现，用“左上角”最合适。"
+
+msgid "It's shown before the first sentence. Everything can still be changed."
+msgstr "会在第一句之前出现，随时都能改。"
+
+msgid "Write the name of the song first."
+msgstr "先写上歌名。"
+
+msgid "Duration"
+msgstr "时长"
+
+msgid "Automatic"
+msgstr "自动"
+
+msgid "3 seconds"
+msgstr "3 秒"
+
+msgid "5 seconds"
+msgstr "5 秒"
+
+msgid "8 seconds"
+msgstr "8 秒"
+
+msgid "Play it again"
+msgstr "再放一遍"
+
+msgid "Without a title"
+msgstr "不要片头"
