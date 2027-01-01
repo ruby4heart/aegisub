@@ -9175,7 +9175,7 @@ msgid "Let the computer do it"
 msgstr "让电脑自动对时间"
 
 msgid "It listens to the song and times every word. Takes about half a minute."
-msgstr "听一遍歌，把每句、每个字的时间都对好，约半分钟。"
+msgstr "听一遍歌，自动对好每一句、每个字，约半分钟。"
 
 msgid "Write it for me"
 msgstr "电脑听写"
