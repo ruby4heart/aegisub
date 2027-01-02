@@ -94,9 +94,13 @@ std::vector<FinderItem> MakeFinderItems(SimpleView& view) {
 	if (timed) {
 		add(_("All sentences 0.1 seconds earlier"), "提前 早一点 整体 平移 shift", "", GETBUNDLE(easy_rewind, 18), false, page(1, "earlier"));
 		add(_("All sentences 0.1 seconds later"), "延后 晚一点 推迟 整体 平移 shift", "", GETBUNDLE(easy_next, 18), false, page(1, "later"));
+		add(_("Repair flickering subtitles"), "闪轴 闪烁 空隙 接上 太短 连轴 重叠 flicker gap", "", GETBUNDLE(fx_flicker, 18), false, page(1, "flicker"));
 		add(_("Choose the look"), "特效 样子 效果 effects", "", GETBUNDLE(easy_magic, 18), step != 2, page(2, "tab:effects"));
 		add(_("Put an effect together"), "自己拼 拼图 零件 组合 自定义 puzzle pieces", "", GETBUNDLE(easy_puzzle, 18), step == 2, page(2, "tab:puzzle"));
 		add(_("Font and colours"), "字体 颜色 大小 字号 描边 阴影 位置 style size", "", GETBUNDLE(easy_palette, 18), step == 2, page(2, "tab:looks"));
+		if (model.IsBilingual())
+			add(_("Match the translation word by word"), "中文k 日文k 双语 对应 对齐 翻译 逐字 match karaoke", _("for effects which follow the singer"), GETBUNDLE(fx_match, 18), false, page(2, "match"));
+		add(_("Effects which meet"), "特效 太长 重叠 影响 下一句 开头 结尾 撞 overlap", "", GETBUNDLE(fx_meeting, 18), false, page(2, "meeting"));
 		add(_("Name of the song at the beginning"), "片头 歌名 标题 歌手 opening title", "", GETBUNDLE(easy_title, 18), step == 2, page(2, "tab:title"));
 		add(_("No effect"), "去掉特效 不要特效 取消 remove", "", GETBUNDLE(easy_none, 18), false, page(2, "none"));
 		add(_("Make a video"), "导出 压制 渲染 输出 合成 保存视频 mp4 export render", "MP4", GETBUNDLE(easy_export, 18), step >= 2, page(3, "video"));

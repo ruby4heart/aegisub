@@ -21,8 +21,11 @@
 
 #include <functional>
 #include <string>
+#include <utility>
+#include <vector>
 #include <wx/string.h>
 
+class AssDialogue;
 class AssFile;
 class AsyncVideoProvider;
 class wxArrayInt;
@@ -95,7 +98,8 @@ void ShowFxVariants(agi::Context *c);
 void ShowExportDialog(agi::Context *c);
 void ShowFontsCollectorDialog(agi::Context *c);
 void ShowJumpToDialog(agi::Context *c);
-void ShowKanjiTimerDialog(agi::Context *c);
+/// Give translations the karaoke of the original
+void ShowKaraokeMatchDialog(agi::Context *c);
 void ShowLogWindow(agi::Context *c);
 void ShowPreferences(wxWindow *parent);
 void ShowPropertiesDialog(agi::Context *c);
@@ -105,4 +109,9 @@ void ShowShiftTimesDialog(agi::Context *c);
 void ShowSpellcheckerDialog(agi::Context *c);
 void ShowStyleManagerDialog(agi::Context *c);
 void ShowTimingProcessorDialog(agi::Context *c);
+/// Repair places where subtitles flicker
+void ShowTimingRepairDialog(agi::Context *c);
+/// The same for certain lines, and somebody else changes them
+/// @param repair Gets the lines and when each of them should end
+void ShowTimingRepairDialog(agi::Context *c, wxWindow *parent, std::vector<AssDialogue *> const& lines, std::function<void (std::vector<std::pair<AssDialogue *, int>> const&)> repair);
 void ShowVideoDetailsDialog(agi::Context *c);

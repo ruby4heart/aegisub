@@ -433,6 +433,12 @@ bool AegisubApp::OnInit() {
 			SetErrorExitCode(0);
 			return GiveUp();
 		}
+		// Used to find out if effects can be made shorter
+		if (wxGetEnv("AEGISUB_FX_ROOM", &strips)) {
+			CheckFxRoom(from_wx(strips));
+			SetErrorExitCode(0);
+			return GiveUp();
+		}
 
 		StartupLog("Load theme");
 		theme::Init();

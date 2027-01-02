@@ -32,6 +32,7 @@
 #include <wx/dcbuffer.h>
 #include <wx/dcclient.h>
 #include <wx/dcmemory.h>
+#include <wx/display.h>
 #include <wx/menu.h>
 #include <wx/settings.h>
 #include <wx/sizer.h>
@@ -178,6 +179,64 @@ void Card::SetText(wxString const& new_title, wxString const& new_text) {
 	title = new_title;
 	text = new_text;
 	Refresh();
+}
+
+void SetDialogSize(wxTopLevelWindow *dialog, wxSize wanted, wxSize least) {
+	int n = wxDisplay::GetFromWindow(dialog->GetParent() ? dialog->GetParent() : dialog);
+	auto frame = dialog->GetSize() - dialog->GetClientSize();
+	wxSize most = wxDisplay(n == wxNOT_FOUND ? 0u : static_cast<unsigned>(n)).GetClientArea().GetSize() - frame;
+	wanted = dialog->FromDIP(wanted);
+	least = dialog->FromDIP(least);
+	wanted.DecTo(most);
+	least.DecTo(most);
+	dialog->SetMinClientSize(least);
+	dialog->SetClientSize(wanted);
+	dialog->Layout();
+}
+
+Notice::Notice(wxWindow *parent, wxBitmapBundle const& icon, wxString const& action, std::function<void ()> on_click)
+: Control(parent)
+, icon(icon), action(action)
+, on_click(std::move(on_click))
+{
+	SetCursor(wxCursor(wxCURSOR_HAND));
+	SetMinSize(FromDIP(wxSize(200, 46)));
+}
+
+void Notice::SetText(wxString const& new_text, wxString const& new_action, bool new_warn) {
+	if (text == new_text && action == new_action && warn == new_warn) return;
+	text = new_text;
+	action = new_action;
+	warn = new_warn;
+	SetToolTip(text);
+	Refresh();
+}
+
+void Notice::Paint(wxDC& dc) {
+	auto const& p = theme::Get();
+	wxRect rect = GetClientRect();
+	auto colour = warn ? p.warn : p.dim;
+	Round(dc, rect, FromDIP(10), theme::Blend(p.panel, colour, hovered ? .17 : .11), theme::Blend(p.panel, colour, hovered ? .55 : .35));
+	int pad = FromDIP(12), x = pad;
+	auto bitmap = Tinted(icon, FromDIP(20), colour);
+	dc.DrawBitmap(bitmap, x, (rect.height - bitmap.GetHeight()) / 2, true);
+	x += FromDIP(20) + FromDIP(10);
+
+	dc.SetFont(GetFont().Bold());
+	auto size = dc.GetTextExtent(action);
+	wxRect button(rect.width - size.x - FromDIP(34), FromDIP(8), size.x + FromDIP(26), rect.height - FromDIP(16));
+	Round(dc, button, FromDIP(8), Fill(p, hovered, pressed, p.raised), p.border);
+	dc.SetTextForeground(p.text);
+	dc.DrawText(action, button.x + (button.width - size.x) / 2, button.y + (button.height - size.y) / 2);
+
+	dc.SetFont(GetFont());
+	int width = button.x - x - FromDIP(10);
+	auto rows = WrapText(dc, text, width, 2);
+	int height = dc.GetCharHeight(), y = (rect.height - height * static_cast<int>(rows.size())) / 2;
+	for (auto const& row : rows) {
+		dc.DrawText(row, x, y);
+		y += height;
+	}
 }
 
 wxSize Card::DoGetBestSize() const { return FromDIP(wide ? wxSize(220, 72) : wxSize(200, 168)); }
@@ -513,6 +572,140 @@ void SentenceList::Paint(wxDC& dc) {
 			dc.SetFont(little);
 			dc.SetTextForeground(p.dim);
 			dc.DrawText(wxControl::Ellipsize(s.second_text, dc, wxELLIPSIZE_END, width), x, y + height + FromDIP(3));
+		}
+	}
+	if (auto thumb = Thumb(); !thumb.IsEmpty()) Round(dc, thumb, thumb.width / 2., theme::Blend(p.border, p.dim, hovered ? .6 : .2));
+}
+
+// ------------------------------------------------------------ ReviewList
+
+ReviewList::ReviewList(wxWindow *parent)
+: Control(parent)
+{
+	SetMinSize(FromDIP(wxSize(200, 100)));
+	Bind(wxEVT_MOUSEWHEEL, [this](wxMouseEvent& evt) { ScrollTo(scroll - evt.GetWheelRotation() * Height() * 2 / std::max(1, evt.GetWheelDelta())); });
+	Bind(wxEVT_SIZE, [this](wxSizeEvent& evt) { evt.Skip(); ScrollTo(scroll); });
+	Bind(wxEVT_MOTION, [this](wxMouseEvent& evt) {
+		if (grab >= 0) {
+			auto thumb = Thumb();
+			return ScrollTo(static_cast<int>(static_cast<double>(evt.GetY() - grab) * Range() / std::max(1, GetClientSize().y - thumb.height)));
+		}
+		int now = Find(evt.GetPosition());
+		if (now == hover) return;
+		hover = now;
+		SetCursor(now >= 0 ? wxCursor(wxCURSOR_HAND) : wxNullCursor);
+		Refresh();
+	});
+	Bind(wxEVT_LEFT_DOWN, [this](wxMouseEvent& evt) {
+		evt.Skip();
+		auto thumb = Thumb();
+		grab = !thumb.IsEmpty() && evt.GetX() >= thumb.x - FromDIP(4) ? evt.GetY() - thumb.y : -1;
+	});
+	Bind(wxEVT_LEFT_UP, [this](wxMouseEvent& evt) { evt.Skip(); CallAfter([this] { grab = -1; }); });
+	Bind(wxEVT_LEFT_DCLICK, [this](wxMouseEvent& evt) {
+		evt.Skip();
+		int n = Find(evt.GetPosition());
+		if (n >= 0 && !OnTick(n, evt.GetPosition()) && on_play) on_play(n);
+	});
+}
+
+int ReviewList::Height() const { return FromDIP(std::any_of(rows.begin(), rows.end(), [](Row const& row) { return !row.below.empty(); }) ? 52 : 38); }
+int ReviewList::Range() const { return std::max(0, static_cast<int>(rows.size()) * Height() - GetClientSize().y); }
+
+void ReviewList::ScrollTo(int pos) {
+	scroll = std::clamp(pos, 0, Range());
+	Refresh();
+}
+
+void ReviewList::SetRows(std::vector<Row> new_rows) {
+	rows = std::move(new_rows);
+	if (current >= static_cast<int>(rows.size())) current = -1;
+	ScrollTo(scroll);
+}
+
+void ReviewList::SetCurrent(int n) {
+	current = n;
+	int row = Height(), height = GetClientSize().y;
+	if (n >= 0 && n * row < scroll) ScrollTo(n * row - row / 2);
+	else if (n >= 0 && (n + 1) * row > scroll + height) ScrollTo((n + 1) * row + row / 2 - height);
+	Refresh();
+}
+
+wxRect ReviewList::RowRect(int n) const { return wxRect(0, n * Height() - scroll, GetClientSize().x - (Range() ? FromDIP(12) : 0), Height()); }
+
+wxRect ReviewList::Thumb() const {
+	int range = Range(), height = GetClientSize().y;
+	if (!range) return {};
+	int size = std::max(FromDIP(30), static_cast<int>(static_cast<double>(height) * height / (range + height)));
+	return wxRect(GetClientSize().x - FromDIP(7), static_cast<int>(static_cast<double>(scroll) * (height - size) / range), FromDIP(5), size);
+}
+
+int ReviewList::Find(wxPoint pos) const {
+	if (pos.x < 0 || pos.y < 0 || pos.x >= GetClientSize().x - (Range() ? FromDIP(12) : 0)) return -1;
+	int n = (pos.y + scroll) / Height();
+	return n < static_cast<int>(rows.size()) ? n : -1;
+}
+
+bool ReviewList::OnTick(int n, wxPoint pos) const { return rows[n].tick >= 0 && pos.x < FromDIP(38); }
+
+void ReviewList::Click(wxPoint pos) {
+	if (grab >= 0) return;
+	int n = Find(pos);
+	if (n < 0) return;
+	if (OnTick(n, pos)) {
+		rows[n].tick = !rows[n].tick;
+		Refresh();
+		if (on_tick) on_tick(n);
+		return;
+	}
+	current = n;
+	Refresh();
+	if (on_select) on_select(n);
+}
+
+void ReviewList::Paint(wxDC& dc) {
+	auto const& p = theme::Get();
+	auto little = GetFont().Scaled(.92f);
+	for (int n = scroll / Height(); n < static_cast<int>(rows.size()); ++n) {
+		auto rect = RowRect(n);
+		if (rect.y > GetClientSize().y) break;
+		auto const& row = rows[n];
+		if (n == current || (hovered && n == hover)) Round(dc, wxRect(rect).Deflate(0, FromDIP(1)), FromDIP(8), n == current ? p.accent_soft : p.hover);
+		int x = rect.x + FromDIP(10);
+		if (row.tick >= 0) {
+			int size = FromDIP(18);
+			wxRect box(x, rect.y + (rect.height - size) / 2, size, size);
+			Round(dc, box, FromDIP(5), row.tick ? p.primary : p.window, row.tick ? p.primary : p.dim);
+			if (row.tick) {
+				double s = size / 18.;
+				Lines(dc, {wxRealPoint(box.x + 4.5 * s, box.y + 9.3 * s), wxRealPoint(box.x + 7.8 * s, box.y + 12.6 * s), wxRealPoint(box.x + 13.6 * s, box.y + 5.8 * s)}, 1.9 * s, p.primary_text);
+			}
+			x = box.GetRight() + FromDIP(12);
+		}
+		dc.SetFont(little);
+		dc.SetTextForeground(p.dim);
+		dc.DrawLabel(row.time, wxRect(x, rect.y, FromDIP(58), rect.height), wxALIGN_CENTER_VERTICAL);
+		x += FromDIP(62);
+		int right = rect.GetRight() - FromDIP(10);
+		if (!row.note.empty()) {
+			int width = dc.GetTextExtent(row.note).x;
+			dc.SetTextForeground(row.warn ? p.warn : p.dim);
+			dc.DrawLabel(row.note, wxRect(right - width, rect.y, width, rect.height), wxALIGN_CENTER_VERTICAL);
+			right -= width + FromDIP(12);
+		}
+		if (row.warn) {
+			int size = FromDIP(8);
+			Round(dc, wxRect(right - size, rect.y + (rect.height - size) / 2, size, size), size / 2., p.warn);
+			right -= size + FromDIP(8);
+		}
+		dc.SetFont(GetFont());
+		dc.SetTextForeground(p.text);
+		int height = dc.GetCharHeight(), y = rect.y + (rect.height - (row.below.empty() ? height : 2 * height + FromDIP(2))) / 2;
+		dc.DrawText(wxControl::Ellipsize(row.text, dc, wxELLIPSIZE_END, std::max(10, right - x)), x, y);
+		if (!row.below.empty()) {
+			dc.SetFont(little);
+			dc.SetTextForeground(p.dim);
+			dc.DrawText(wxControl::Ellipsize(row.below, dc, wxELLIPSIZE_END, std::max(10, right - x)), x, y + height + FromDIP(3));
 		}
 	}
 	if (auto thumb = Thumb(); !thumb.IsEmpty()) Round(dc, thumb, thumb.width / 2., theme::Blend(p.border, p.dim, hovered ? .6 : .2));

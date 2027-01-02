@@ -18,6 +18,9 @@
 #include "fx_recipe.h"
 
 #include "ass_style.h"
+#include "fx_library.h"
+#include "fx_meeting.h"
+#include "fx_recipe.h"
 #include "fx_strips.h"
 #include "include/aegisub/subtitles_provider.h"
 #include "video_frame.h"
@@ -181,5 +184,36 @@ void CheckFxPieces(std::string const& job) {
 			for (auto const& area : areas) report << '\t' << Measure(picture, area.inside) << ' ' << Measure(picture, area.around);
 			report << '\n';
 		}
+	}
+}
+
+void CheckFxRoom(std::string const& job) {
+	int index = 0, count = 1;
+	sscanf(job.c_str(), "%d/%d", &index, &count);
+	std::ofstream report(agi::fs::path(job.substr(job.find(';') + 1)) / agi::format("room%d.tsv", index), std::ios::binary);
+	int n = 0;
+	for (auto const& item : FxLibrary::Get().Items()) {
+		if (n++ % count != index) continue;
+		report << item->id << '\t' << item->origin << '\t' << item->phase << '\t' << item->heavy;
+		for (bool force : {false, true})
+			for (int room : {0, FX_SHORT_START + 0, FX_LATE_START + 0, FX_SHORT_END + 0, FX_SHORT + 0}) {
+				if (force && !room) continue;
+				std::vector<FxRow> rows;
+				if (item->phase == FxItem::Whole)
+					rows = item->rows;
+				else {
+					FxRecipe recipe;
+					FxPiece piece;
+					piece.id = item->id;
+					recipe.pieces.push_back(std::move(piece));
+					rows = recipe.Rows();
+				}
+				if (room) ShortenFxRows(rows, room, force);
+				std::string error;
+				auto reach = GetNaturalFxReach(rows, 7, 8, &error);
+				if (!error.empty()) reach = {-99999, -99999};
+				report << '\t' << reach.lead << ' ' << reach.tail;
+			}
+		report << std::endl;
 	}
 }

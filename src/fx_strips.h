@@ -51,3 +51,7 @@ std::vector<FxRow> MakeFillRows(bool in, bool sing, bool out);
 /// Measure what pieces do to the text, see fx_check.cpp
 /// @param job "index/count;folder"
 void CheckFxPieces(std::string const& job);
+
+/// Measure how far all effects reach out of a line, and how much is left of that if they have to be short
+/// @param job number/count;folder for the reports
+void CheckFxRoom(std::string const& job);

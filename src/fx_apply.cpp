@@ -20,6 +20,7 @@
 #include "compat.h"
 #include "dialog_progress.h"
 #include "fx_arrange.h"
+#include "fx_meeting.h"
 #include "fx_title.h"
 #include "include/aegisub/context.h"
 #include "karaoke_split.h"
@@ -211,6 +212,7 @@ FxApplyResult ApplyFx(agi::Context *c, std::vector<AssDialogue *> const& lines, 
 		bool replace;           ///< Delete the effect which the style already has
 		std::vector<FxPart> parts;
 		std::vector<std::string> generated;
+		std::vector<FxReach> reach; ///< Of every part
 	};
 	std::vector<Target> targets;
 
@@ -265,6 +267,9 @@ FxApplyResult ApplyFx(agi::Context *c, std::vector<AssDialogue *> const& lines, 
 				ret.cancelled = result.cancelled;
 				return;
 			}
+			std::vector<AssDialogue> members;
+			for (auto const& part : target.parts) members.emplace_back(part.event);
+			target.reach = MeasureFxReach(members, result.lines, result.from);
 			target.generated = std::move(result.lines);
 		}
 		ret.ok = !targets.empty();
@@ -324,6 +329,7 @@ FxApplyResult ApplyFx(agi::Context *c, std::vector<AssDialogue *> const& lines, 
 			members[i]->Style = target.style;
 			members[i]->Comment = true;
 			members[i]->Effect = "karaoke";
+			SetFxReach(c, *members[i], target.reach[i]);
 		}
 	}
 	for (auto& target : targets) {
@@ -383,6 +389,7 @@ FxApplyResult RegenerateFx(agi::Context *c, wxWindow *parent, bool commit) {
 		std::vector<std::string> script;
 		std::vector<size_t> parts; ///< Numbers of its lines
 		FxEngine::Result result;
+		std::vector<FxReach> reach;
 	};
 	std::vector<Run> runs;
 	auto find_style = [&](FxEngine::Place const& place) {
@@ -453,6 +460,9 @@ FxApplyResult RegenerateFx(agi::Context *c, wxWindow *parent, bool commit) {
 				ret.cancelled = run.result.cancelled;
 				return;
 			}
+			std::vector<AssDialogue> members;
+			for (size_t n : run.parts) members.push_back(parts[n]);
+			run.reach = MeasureFxReach(members, run.result.lines, run.result.from);
 		}
 		ret.ok = true;
 	});
@@ -515,6 +525,7 @@ FxApplyResult RegenerateFx(agi::Context *c, wxWindow *parent, bool commit) {
 			auto line = parts[run.parts[n]];
 			line->Comment = true;
 			line->Effect = "karaoke";
+			SetFxReach(c, *line, run.reach[n]);
 			sources.push_back(line);
 		}
 		ret.generated += AddGenerated(c, run.result.lines);

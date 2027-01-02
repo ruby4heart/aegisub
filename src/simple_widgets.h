@@ -78,6 +78,25 @@ private:
 	wxSize DoGetBestSize() const override;
 };
 
+/// Give a window a size in pixels of a normal screen, but never more than there is space for
+void SetDialogSize(wxTopLevelWindow *dialog, wxSize wanted, wxSize least);
+
+/// Something people should know, and what they can do about it
+class Notice final : public Control {
+public:
+	Notice(wxWindow *parent, wxBitmapBundle const& icon, wxString const& action, std::function<void ()> on_click);
+	void SetText(wxString const& new_text) { SetText(new_text, action, warn); }
+	/// @param warn Is it something which should be changed?
+	void SetText(wxString const& new_text, wxString const& new_action, bool warn);
+private:
+	wxBitmapBundle icon;
+	wxString text, action;
+	bool warn = true;
+	std::function<void ()> on_click;
+	void Paint(wxDC& dc) override;
+	void Click(wxPoint) override { on_click(); }
+};
+
 /// The way from the first to the last page
 class Steps final : public Control {
 public:
@@ -149,6 +168,38 @@ private:
 	wxRect Thumb() const;
 	wxRect PlayRect(int n) const;
 	int Find(wxPoint pos) const;
+	void Paint(wxDC& dc) override;
+	void Click(wxPoint pos) override;
+	wxSize DoGetBestSize() const override { return FromDIP(wxSize(300, 200)); }
+};
+
+/// Places in the subtitles to look at, which can be ticked
+class ReviewList final : public Control {
+public:
+	struct Row {
+		wxString time, text;
+		wxString below;      ///< Second line, may be empty
+		wxString note;       ///< What is wrong, at the right
+		int tick = -1;       ///< 0 or 1, or -1 for no box
+		bool warn = false;   ///< People have to decide here
+	};
+	ReviewList(wxWindow *parent);
+	std::function<void (int)> on_select, on_play, on_tick;
+	/// Keeps the position in the list
+	void SetRows(std::vector<Row> new_rows);
+	std::vector<Row>& Rows() { return rows; }
+	void SetCurrent(int n);
+	int Current() const { return current; }
+private:
+	std::vector<Row> rows;
+	int current = -1, scroll = 0, hover = -1, grab = -1;
+	int Height() const;
+	int Range() const;
+	void ScrollTo(int pos);
+	wxRect RowRect(int n) const;
+	wxRect Thumb() const;
+	int Find(wxPoint pos) const;
+	bool OnTick(int n, wxPoint pos) const;
 	void Paint(wxDC& dc) override;
 	void Click(wxPoint pos) override;
 	wxSize DoGetBestSize() const override { return FromDIP(wxSize(300, 200)); }

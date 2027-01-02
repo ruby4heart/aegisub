@@ -278,6 +278,62 @@ bool ListenForTimes(wxWindow *parent, agi::Context *c, std::vector<hearing::Line
 	});
 }
 
+bool ListenWithinTimes(wxWindow *parent, agi::Context *c, std::vector<hearing::Line>& lines) {
+	constexpr int forever = 1 << 28;
+	struct Place { size_t n; int from, to; bool timed; };
+	std::vector<Place> places;
+	for (size_t i = 0; i < lines.size(); ++i) {
+		auto& line = lines[i];
+		line.times.clear();
+		if (line.end > line.start) {
+			places.push_back({i, line.start, line.end, true});
+			continue;
+		}
+		int from = 0, to = forever;
+		for (size_t j = i; j-- > 0;)
+			if (lines[j].end > lines[j].start) { from = lines[j].end; break; }
+		for (size_t j = i + 1; j < lines.size(); ++j)
+			if (lines[j].end > lines[j].start) { to = lines[j].start; break; }
+		// There is no room between the others
+		if (to - from >= 500) places.push_back({i, from, to, false});
+	}
+	std::stable_sort(places.begin(), places.end(), [](Place const& a, Place const& b) { return a.from < b.from; });
+
+	// Lines at the same time have to be searched one after the other
+	while (!places.empty()) {
+		std::vector<Place> now, later;
+		for (auto const& place : places) {
+			bool same = !now.empty() && !now.back().timed && !place.timed && now.back().from == place.from;
+			(now.empty() || same || now.back().to <= place.from + 200 ? now : later).push_back(place);
+		}
+		std::vector<hearing::Line> heard;
+		for (auto const& place : now) {
+			auto& line = heard.emplace_back();
+			line.syllables = lines[place.n].syllables;
+			line.from = std::max(0, place.from - (place.timed ? 250 : 0));
+			line.to = place.to + (place.timed ? 250 : 0);
+		}
+		bool all = now.back().to >= forever;
+		if (!ListenForTimes(parent, c, heard, all ? 0 : std::max(0, now.front().from - 4000), all ? 0 : now.back().to + 4000)) return false;
+		for (size_t i = 0; i < now.size(); ++i) {
+			auto const& place = now[i];
+			auto const& found = heard[i];
+			auto& line = lines[place.n];
+			if (found.end <= found.start || found.fit < -14) continue;
+			line.times = found.times;
+			line.fit = found.fit;
+			line.doubtful = found.doubtful;
+			if (!place.timed) {
+				line.start = std::max(found.start, place.from);
+				line.end = std::min(found.end, place.to);
+			}
+			for (auto& time : line.times) time = std::clamp(time, line.start, line.end);
+		}
+		places = std::move(later);
+	}
+	return true;
+}
+
 std::optional<std::vector<hearing::Line>> ListenForText(wxWindow *parent, agi::Context *c) {
 	std::vector<hearing::Line> ret;
 	bool done = Listen(parent, c, _("Listening to the song"), _("Writing down what can be heard..."), 0, 0, [&](auto& listener, auto const& heard, auto const& progress) {

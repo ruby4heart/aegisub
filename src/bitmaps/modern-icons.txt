@@ -175,3 +175,8 @@ fx_listen ear
 fx_write microphone-2
 fx_search search
 fx_history history
+easy_end arrow-bar-to-left
+easy_start arrow-bar-to-right
+fx_meeting layers-intersect
+fx_match language-hiragana
+fx_flicker bolt

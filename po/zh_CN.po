@@ -9928,3 +9928,343 @@ msgstr "磁盘满了。清理一点空间，或者换个地方保存，再试一
 
 msgid "The video can't be saved here. Is it open in a player at the moment? Close it, or use another name or folder."
 msgstr "视频没法存到这里。是不是正在播放器里开着？关掉它，或者换个名字、换个文件夹。"
+
+msgid "Change the end"
+msgstr "改结尾"
+
+msgid "Change the start"
+msgstr "改开头"
+
+msgid "Leave it"
+msgstr "不动"
+
+#, c-format
+msgid "together for %s s"
+msgstr "叠在一起 %s 秒"
+
+msgid ", and a bit of the other side"
+msgstr "，另一边也让一点"
+
+msgid "Effects which meet"
+msgstr "特效撞车检查"
+
+#, c-format
+msgid "At %d places, one sentence isn't gone yet when the next one appears"
+msgstr "有 %d 处，前一句还没走完，下一句就出来了"
+
+msgid "What should give way? Only the effects change. The times of the subtitles stay exactly as they are."
+msgstr "想怎么改？只动特效，字幕本身的时间一点都不会变。"
+
+msgid "The first sentence goes away faster, and the next one appears as it is."
+msgstr "前一句走得快一点，后一句照常出来"
+
+msgid "The next sentence appears later, and the first one goes away as it is."
+msgstr "后一句出来得晚一点，前一句照常走"
+
+msgid "I decide myself"
+msgstr "我自己改"
+
+msgid "Something else for every place in the list below."
+msgstr "在下面的清单里一处一处决定"
+
+msgid "Both are shown at the same time for a moment."
+msgstr "就让两句一起显示一小会儿"
+
+msgid "This place:"
+msgstr "这一处："
+
+msgid "Play the chosen place (double click)"
+msgstr "播放选中的这一处（双击也行）"
+
+msgid "Do it like that"
+msgstr "就这样改"
+
+msgid "These effects can't be checked"
+msgstr "这些特效没法检查"
+
+msgid "No effects get in the way of each other"
+msgstr "没有特效撞在一起"
+
+msgid "Every sentence is gone before the next one appears."
+msgstr "每一句都走完了，下一句才出来。"
+
+msgid "make room between effects"
+msgstr "特效让位"
+
+msgid "The effects could not be made again"
+msgstr "特效没能重新生成"
+
+msgid "These places stay as they are and aren't shown again"
+msgstr "这几处保持原样，以后不再提醒"
+
+#, c-format
+msgid "The effects make room now. %d places are still close, because there is no time between the lines."
+msgstr "特效已经让开了。还有 %d 处挨得很紧，因为两句之间本来就没有空。"
+
+msgid "No effects get in the way of each other any more. The times of the lines are the same as before."
+msgstr "特效不再撞在一起了，字幕的时间和原来一样。"
+
+msgid "Done. Only the effects are different, the times of the sentences are the same."
+msgstr "改好了。只动了特效，字幕的时间和原来一样。"
+
+#, c-format
+msgid "%d sentences have a time already"
+msgstr "有 %d 句已经有时间了"
+
+msgid "Keep the times and find the others"
+msgstr "已有的时间不动，只找没有的"
+
+msgid "Keep the times"
+msgstr "时间不动"
+
+msgid "Not a single start or end is changed. Only every word gets its time, for effects which follow the singer."
+msgstr "开头和结尾一点都不会改，只找出每个字是什么时候唱的，给跟着唱的特效用。"
+
+msgid "Find all times again"
+msgstr "全部重新找"
+
+msgid "The times as they are now are thrown away"
+msgstr "现在的时间会被丢掉"
+
+msgid "find the words"
+msgstr "找每个字的时间"
+
+#, c-format
+msgid "Every word of %d sentences has its time. The sentences start and end as before."
+msgstr "%d 句的每个字都有时间了，每句的开头和结尾和原来一样。"
+
+msgid "Every word has its time now. The sentences start and end as before."
+msgstr "每个字都有时间了，每句的开头和结尾和原来一样。"
+
+msgid "One sentence flickers: it's gone for a moment too short to be seen"
+msgstr "有 1 处会闪一下：字幕刚消失又马上出来"
+
+#, c-format
+msgid "%d places flicker: the text is gone for just a moment"
+msgstr "有 %d 处会闪一下：字幕刚消失又马上出来"
+
+msgid "repair flickering subtitles"
+msgstr "闪轴处理"
+
+#, c-format
+msgid "%d places don't flicker any more. Undo brings back how it was."
+msgstr "%d 处不会再闪了。点撤销可以变回去。"
+
+msgid "Have a look"
+msgstr "看一看"
+
+msgid "At one place, a sentence isn't gone yet when the next one appears"
+msgstr "有 1 处，前一句还没走完，下一句就出来了"
+
+#, c-format
+msgid "At %d places, a sentence isn't gone yet when the next one appears"
+msgstr "有 %d 处，前一句还没走完，下一句就出来了"
+
+msgid "Decide"
+msgstr "选怎么改"
+
+msgid "Sentences close to each other: as you wanted it"
+msgstr "挨得近的句子：已经按你选的处理了"
+
+msgid "No sentence with a translation has a time yet"
+msgstr "带翻译的句子还没有时间"
+
+msgid "match the translation"
+msgstr "翻译对上原文"
+
+msgid "The translation lights up together with the original now"
+msgstr "现在翻译会跟着原文一起亮"
+
+msgid "Look which characters of the translation light up together with which word, and correct it"
+msgstr "看看翻译的每个字跟着哪个词一起亮，不对可以改"
+
+#, c-format
+msgid "%d places flicker: gaps or sentences which are too short to be seen"
+msgstr "有 %d 处会闪一下：空隙太小，或者一句太短"
+
+msgid "Repair flickering subtitles"
+msgstr "闪轴处理"
+
+msgid "Match the translation word by word"
+msgstr "翻译和原文逐字对上"
+
+msgid "for effects which follow the singer"
+msgstr "给跟着唱的特效用"
+
+msgid "had karaoke already"
+msgstr "本来就有 K"
+
+msgid "by hand"
+msgstr "手动调过"
+
+msgid "only by the rhythm"
+msgstr "只按节奏对的"
+
+#, c-format
+msgid "%d sentences in two languages"
+msgstr "%d 句双语字幕"
+
+msgid "Every character of the translation lights up when its word is sung. The same colour means the same word."
+msgstr "唱到哪个词，翻译里对应的字就一起亮。颜色一样的就是同一个意思。"
+
+#, c-format
+msgid "%d sentences with a dot have no words in common, so look at them."
+msgstr "带圆点的 %d 句没认出相同的词，请看一眼。"
+
+#, c-format
+msgid "%d originals had no karaoke yet, so it was found by listening and is written as well."
+msgstr "有 %d 句原文还没打 K，已经按声音估好，会一起写进去。"
+
+#, c-format
+msgid "Use it for %d sentences"
+msgstr "用在这 %d 句上"
+
+msgid "Use it"
+msgstr "就用它"
+
+msgid "Listen"
+msgstr "听一遍"
+
+msgid "Match the karaoke of two languages"
+msgstr "日文 K 对中文 K"
+
+msgid "Play this sentence and watch the characters (space bar)"
+msgstr "播放这一句，看字怎么亮（空格键）"
+
+msgid "Match it again"
+msgstr "重新对"
+
+msgid "Forget what was moved by hand in this sentence"
+msgstr "这一句手动调过的都不要了"
+
+msgid "Evenly"
+msgstr "平均分"
+
+msgid "Only spread the characters over the sentence"
+msgstr "把字平均分到整句里"
+
+msgid "Drag the left edge of a character. Or click on a character and then on the syllable above with which it starts."
+msgstr "拖动字的左边缘来调整。也可以先点一个字，再点上面它该跟着哪个音开始。"
+
+msgid "Both languages are in the same line"
+msgstr "两种语言写在同一行里"
+
+#, c-format
+msgid "In %d lines, the translation is the second row of the original. For karaoke, each language needs a line of its own. They stay at the same place in the picture."
+msgstr "有 %d 行把翻译写在原文下面。要打 K 的话，每种语言得各占一行。画面上的位置不会变。"
+
+msgid "Make two lines"
+msgstr "分成两行"
+
+msgid "There are no sentences in two languages"
+msgstr "没有找到双语字幕"
+
+msgid "The original and the translation have to be lines with different styles and the same times. The original gets its karaoke first, then the translation follows it."
+msgstr "原文和翻译要用不同的样式、相同的时间。先给原文打 K，翻译就会跟着它。"
+
+msgid "separate the languages"
+msgstr "分开两种语言"
+
+msgid "match the karaoke"
+msgstr "对上 K"
+
+#, c-format
+msgid "%d translations have the karaoke of their original now. Choose an effect for them next."
+msgstr "%d 句翻译已经对上原文的 K，接下来可以给它们套特效了。"
+
+#, c-format
+msgid "Gap of %s s: stays until the next one"
+msgstr "空了 %s 秒 → 接到下一句"
+
+#, c-format
+msgid "%s s too long: ends with the next one"
+msgstr "多出 %s 秒 → 到下一句为止"
+
+#, c-format
+msgid "Only %s s: stays for %s s"
+msgstr "只有 %s 秒 → 拉长到 %s 秒"
+
+#, c-format
+msgid "Only %s s, and no room. Look at it yourself."
+msgstr "只有 %s 秒，后面没空，请自己看看"
+
+msgid "something else at that time"
+msgstr "同一时间还有别的字幕"
+
+msgid "Nothing flickers here"
+msgstr "没有会闪的地方"
+
+#, c-format
+msgid "%d places flicker"
+msgstr "有 %d 处会闪"
+
+msgid "Only the ends of lines are changed. Everything still starts when it's said."
+msgstr "只改每句的结尾，开头一点都不动。"
+
+#, c-format
+msgid "%d lines which belong to something in the picture stay as they are."
+msgstr "%d 行跟着画面走的字幕（对帧、屏幕字）不会动。"
+
+#, c-format
+msgid "%d long overlaps, where several people talk, stay as well."
+msgstr "%d 处叠得比较久的（几个人一起说话）也不会动。"
+
+#, c-format
+msgid "Repair %d places"
+msgstr "修好这 %d 处"
+
+msgid "Tick all"
+msgstr "全部勾上"
+
+msgid "Tick none"
+msgstr "全部不勾"
+
+msgid "Flickering subtitles"
+msgstr "闪轴处理"
+
+msgid "Close gaps below"
+msgstr "接上空隙小于"
+
+msgid "Shown for at least"
+msgstr "每句至少显示"
+
+msgid "Click: look at it. Double click: play it."
+msgstr "单击看画面，双击播放"
+
+msgid "&Match the karaoke of two languages..."
+msgstr "日文 K 对中文 K(&K)..."
+
+msgid "Give every character of the translation the time at which its word is sung in the original"
+msgstr "原文唱到哪个词，翻译里对应的字就在那时候亮"
+
+msgid "Repair &flickering subtitles..."
+msgstr "闪轴处理(&F)..."
+
+msgid "Find short gaps, small overlaps and lines which are too short, and repair them"
+msgstr "找出太小的空隙、一点点重叠和太短的句子，一次修好"
+
+msgid "These lines have a time already"
+msgstr "这些行已经有时间了"
+
+#, c-format
+msgid "%d of %d lines have one."
+msgstr "%d 行（共 %d 行）已经有时间。"
+
+msgid "Not a single start or end is changed. Only the syllables get their times (karaoke)."
+msgstr "开头和结尾一点都不会改，只给每个字打 K。"
+
+msgid "find the syllables"
+msgstr "找每个字的时间"
+
+#, c-format
+msgid "The syllables of %d lines have their time. The lines start and end as before."
+msgstr "%d 行的每个字都有时间了，每行的开头和结尾和原来一样。"
+
+msgid "Effects which &meet..."
+msgstr "特效撞车检查(&M)..."
+
+msgid "Find places where the end of an effect covers the start of the next line, and decide what should give way"
+msgstr "找出前一句特效还没走完、下一句就出来的地方，再决定让哪一边"
+
+msgid "Choose again"
+msgstr "重新选"

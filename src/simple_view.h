@@ -159,6 +159,8 @@ public:
 	/// Start again with a song for practice
 	void OpenPractice();
 	void StartTour();
+	/// Is the tutorial running?
+	bool IsLearning() const { return !!tour; }
 	void New();
 	void GoProfessional();
 	void ShowManual();

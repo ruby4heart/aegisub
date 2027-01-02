@@ -985,7 +985,13 @@ void SimpleView::StartTour() {
 	if (!MayClose()) return;
 	tour.reset();
 	OpenPractice();
-	tour = std::make_unique<SimpleTour>(*this, [this] { CallAfter([this] { tour.reset(); }); });
+	tour = std::make_unique<SimpleTour>(*this, [this] {
+		CallAfter([this] {
+			tour.reset();
+			// What the tutorial kept quiet about can be said now
+			if (step >= 0 && step < static_cast<int>(pages.size())) pages[step]->OnChange();
+		});
+	});
 }
 
 wxWindow *SimpleView::Find(std::string const& name) {

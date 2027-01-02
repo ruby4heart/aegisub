@@ -23,10 +23,13 @@
 #include "async_video_provider.h"
 #include "auto4_base.h"
 #include "compat.h"
+#include "dialog_karaoke_match.h"
 #include "dialog_listen.h"
 #include "fx_apply.h"
 #include "fx_library.h"
+#include "fx_meeting.h"
 #include "fx_params.h"
+#include "fx_recipe.h"
 #include "fx_title.h"
 #include "include/aegisub/context.h"
 #include "karaoke_auto.h"
@@ -287,12 +290,15 @@ FxRecipe SimpleEffect::Recipe() const {
 	return recipe;
 }
 
-std::vector<FxRow> SimpleEffect::Rows(bool quick) const {
-	if (!id.empty() && id[0] == '=') return Recipe().Rows(true, quick);
+std::vector<FxRow> SimpleEffect::Rows(int room) const {
+	if (!id.empty() && id[0] == '=') return Recipe().Rows(true, room);
 	auto item = FxLibrary::Get().Find(id);
 	if (!item) return {};
 	auto rows = AdjustFxRows(item->rows, strength, colours);
-	if (quick) HurryFxRows(rows);
+	if (room) {
+		if (item->origin == FxItem::Original) HurryFxRows(rows, room);
+		else if (!(room & FX_FORMER)) ShortenFxRows(rows, room, true);
+	}
 	int n = 0;
 	for (auto& row : rows) row.number = ++n;
 	return rows;
@@ -329,10 +335,12 @@ void SimpleModel::Reset() {
 		}
 		return ret;
 	};
+	constexpr int rooms[] = {0, FX_SHORT_START, FX_SHORT_END, FX_SHORT, FX_SHORT | FX_FORMER, FX_LATE_START, FX_LATE_START | FX_SHORT_END,
+		FX_LATE_START | FX_SHORT_START, FX_LATE_START | FX_SHORT};
 	// Translations don't know what was chosen, and have the same effect or a quiet one
 	std::set<std::vector<std::string>> known;
 	auto add = [&](SimpleEffect const& effect) {
-		for (bool quick : {false, true}) known.insert(describe(effect.Rows(quick)));
+		for (int room : rooms) known.insert(describe(effect.Rows(room)));
 	};
 	for (auto& line : c->ass->Events) {
 		if (!line.Comment || GetExtra(line, source_key).empty()) continue;
@@ -348,7 +356,7 @@ void SimpleModel::Reset() {
 		if (!checked.insert({line.Style, chosen}).second) continue;
 		auto effect = SimpleEffect::Read(chosen);
 		auto found = describe(GetFileRows(c, line.Style, true));
-		if (effect.id.empty() ? !known.count(found) : found != describe(effect.Rows()) && found != describe(effect.Rows(true)))
+		if (effect.id.empty() ? !known.count(found) : std::none_of(std::begin(rooms), std::end(rooms), [&](int room) { return found == describe(effect.Rows(room)); }))
 			changed.insert(line.Style);
 	}
 	if (changed.empty()) return;
@@ -575,6 +583,71 @@ void SimpleModel::Plain() {
 	}
 }
 
+std::string SimpleModel::TimeSyllables(AssDialogue const& line, bool *guessed) const {
+	auto text = GetKnownKaraoke(c, line);
+	if (guessed) *guessed = text.empty();
+	if (text.empty()) text = KaraokeBySound(line, c->project->AudioProvider());
+	if (!text.empty()) return text;
+	auto syllables = GetSyllables(line);
+	return MakeKaraoke(syllables, EvenDurations(syllables, line.End - line.Start, true));
+}
+
+bool SimpleModel::Meeting::IsClash() const { return Overlap() > fx_crossfade; }
+
+std::vector<SimpleModel::Meeting> SimpleModel::Meetings() const {
+	std::vector<int> order;
+	for (size_t i = 0; i < sentences.size(); ++i)
+		if (sentences[i].IsTimed()) order.push_back(static_cast<int>(i));
+	std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return sentences[a].start < sentences[b].start; });
+	// It only has to be measured once for sentences of about the same length
+	static std::map<std::string, FxReach> known;
+	auto reach = [&](int n) {
+		auto effect = GetEffect(n);
+		if (effect.id.empty()) return FxReach();
+		size_t syllables = (GetSyllables(*sentences[n].main).size() + 3) / 4 * 4;
+		auto key = effect.Write() + "\n" + std::to_string(syllables);
+		auto it = known.find(key);
+		if (it == known.end()) it = known.emplace(key, GetNaturalFxReach(effect.Rows(), effect.seed, syllables)).first;
+		return it->second;
+	};
+	std::vector<Meeting> ret;
+	for (size_t i = 0; i < order.size(); ++i) {
+		auto const& before = sentences[order[i]];
+		for (size_t j = i + 1; j < order.size(); ++j) {
+			auto const& after = sentences[order[j]];
+			int gap = after.start - before.end;
+			// Somebody else who talks at the same time has another place
+			if (gap < -200) continue;
+			if (gap > 5000) break;
+			auto first = reach(order[i]), second = reach(order[j]);
+			if (!GetEffect(order[i]).id.empty() || !GetEffect(order[j]).id.empty())
+				ret.push_back({order[i], order[j], gap, first.tail, second.lead, GetFxGiveWay(c, *before.main)});
+			break;
+		}
+	}
+	return ret;
+}
+
+std::vector<SimpleModel::Meeting> SimpleModel::Clashes() const {
+	auto ret = Meetings();
+	std::erase_if(ret, [](Meeting const& meeting) { return !meeting.IsClash(); });
+	return ret;
+}
+
+void SimpleModel::SetMeeting(int before, FxGiveWay choice) { SetFxGiveWay(c, *sentences[before].main, choice); }
+
+void SimpleModel::SetSecondKaraoke(int n, std::string const& text) {
+	if (sentences[n].second) SetExtra(*sentences[n].second, known_karaoke_key, text);
+}
+
+std::string SimpleModel::GetSecondKaraoke(int n) const { return sentences[n].second ? GetKnownKaraoke(c, *sentences[n].second) : ""; }
+
+std::string SimpleModel::GetMainKaraoke(int n, bool& guessed) const {
+	guessed = false;
+	if (HasKaraoke(sentences[n].whole)) return sentences[n].whole;
+	return TimeSyllables(*sentences[n].main, &guessed);
+}
+
 bool SimpleModel::MakeEffects(wxWindow *parent) {
 	error.clear();
 	bool templates = false, generated = false;
@@ -593,39 +666,48 @@ bool SimpleModel::MakeEffects(wxWindow *parent) {
 
 	struct Job {
 		SimpleEffect effect;
-		bool quick;
+		int room;
 		std::vector<AssDialogue *> lines;
 	};
 	std::vector<Job> jobs;
-	auto add = [&](SimpleEffect effect, bool quick, AssDialogue *line) {
+	auto add = [&](SimpleEffect effect, int room, AssDialogue *line) {
 		effect.second = false;
-		auto it = std::find_if(jobs.begin(), jobs.end(), [&](Job const& job) { return job.effect == effect && job.quick == quick; });
-		if (it == jobs.end()) it = jobs.insert(it, Job{effect, quick, {}});
+		auto it = std::find_if(jobs.begin(), jobs.end(), [&](Job const& job) { return job.effect == effect && job.room == room; });
+		if (it == jobs.end()) it = jobs.insert(it, Job{effect, room, {}});
 		it->lines.push_back(line);
 	};
 	Collect();
-	// Is there another sentence shortly before or after this one?
-	std::vector<int> starts, ends;
-	for (auto const& s : sentences)
-		if (s.IsTimed()) starts.push_back(s.start), ends.push_back(s.end);
-	std::sort(starts.begin(), starts.end());
-	std::sort(ends.begin(), ends.end());
-	auto any_between = [](std::vector<int> const& all, int from, int to) {
-		auto it = std::lower_bound(all.begin(), all.end(), from);
-		return it != all.end() && *it <= to;
+	// Is there another sentence shortly before or after this one? The bundled
+	// effects can be faster without losing anything, others only if people want it.
+	std::vector<int> decided(sentences.size()), automatic(sentences.size());
+	for (auto const& meeting : Meetings()) {
+		if (meeting.choice != FxGiveWay::NOBODY_ASKED && meeting.IsClash()) {
+			decided[meeting.before] |= GetFxRoom(meeting.choice, meeting.tail, meeting.lead, meeting.gap, false);
+			decided[meeting.after] |= GetFxRoom(meeting.choice, meeting.tail, meeting.lead, meeting.gap, true);
+		}
+		else if (meeting.gap <= 700) {
+			automatic[meeting.before] |= FX_SHORT_END;
+			automatic[meeting.after] |= FX_SHORT_START;
+		}
+	}
+	auto room = [&](SimpleEffect const& effect, size_t n) {
+		auto item = effect.id[0] == '=' ? nullptr : FxLibrary::Get().Find(effect.id);
+		return decided[n] | (item && item->origin != FxItem::Original ? 0 : automatic[n]);
 	};
+	std::vector<std::pair<AssDialogue *, AssDialogue *>> translations; ///< Which have to follow their original
 	for (size_t i = 0; i < sentences.size(); ++i) {
 		auto const& s = sentences[i];
 		auto effect = GetEffect(i);
-		bool quick = any_between(starts, s.end - 200, s.end + 700) || any_between(ends, s.start - 700, s.start + 200);
 		if (!s.IsTimed() || s.main->Comment || effect.id.empty()) continue;
-		add(effect, quick, s.main);
+		add(effect, room(effect, i), s.main);
 		if (!s.second || s.second->Comment) continue;
 		if (!effect.second) {
 			effect = SimpleEffect();
 			effect.id = quiet_effect;
 		}
-		add(effect, quick, s.second);
+		else
+			translations.emplace_back(s.main, s.second);
+		add(effect, room(effect, i), s.second);
 	}
 	if (jobs.empty()) return true;
 	// What is nearest to the edge stays there, and the other language makes room for it
@@ -643,14 +725,17 @@ bool SimpleModel::MakeEffects(wxWindow *parent) {
 		record.before = Look(line);
 		SetExtra(line, source_key, record.Write());
 	}
+	// Every character of a translation lights up together with what it means
+	for (auto [main, second] : translations) {
+		if (HasKaraoke(second->Text)) continue;
+		if (!HasKaraoke(main->Text)) main->Text = TimeSyllables(*main);
+		auto known = GetKnownKaraoke(c, *second);
+		second->Text = known.empty() ? MatchKaraoke(main->Text, second->Text) : known;
+	}
 	for (auto const& job : jobs) {
-		for (auto line : job.lines) {
-			if (HasKaraoke(line->Text)) continue;
-			auto text = GetKnownKaraoke(c, *line);
-			if (text.empty()) text = KaraokeBySound(*line, c->project->AudioProvider());
-			if (!text.empty()) line->Text = text;
-		}
-		auto result = ApplyFx(c, job.lines, job.effect.Rows(job.quick), job.effect.seed, parent, false);
+		for (auto line : job.lines)
+			if (!HasKaraoke(line->Text)) line->Text = TimeSyllables(*line);
+		auto result = ApplyFx(c, job.lines, job.effect.Rows(job.room), job.effect.seed, parent, false);
 		if (result.ok) continue;
 		error = result.cancelled ? "" : result.error.empty() ? "?" : result.error;
 		Plain();
@@ -731,15 +816,15 @@ void SimpleModel::SetTime(int n, int start, int end) {
 	auto& s = sentences[n];
 	start = std::max(0, start);
 	end = std::max(start, end);
-	auto words = GetKnownKaraoke(c, *s.main);
 	for (auto line : {s.main, s.second}) {
 		if (!line) continue;
+		auto words = GetKnownKaraoke(c, *line);
 		int old_start = line->Start, old_end = line->End;
 		line->Start = start;
 		line->End = end;
 		if (old_end <= old_start) continue;
 		line->Text = FitKaraoke(*line, old_start, old_end);
-		if (line != s.main || words.empty()) continue;
+		if (words.empty()) continue;
 		AssDialogue timed(*line);
 		timed.Text = words;
 		SetExtra(*line, known_karaoke_key, FitKaraoke(timed, old_start, old_end));
@@ -758,12 +843,14 @@ std::vector<hearing::Line> SimpleModel::ToListen() const {
 	return ret;
 }
 
-void SimpleModel::SetHeard(int n, hearing::Line const& line) {
-	SetTime(n, line.start, line.end);
+void SimpleModel::SetHeard(int n, hearing::Line const& line, bool keep) {
+	if (!keep) SetTime(n, line.start, line.end);
 	auto exact = line;
 	// The file only has hundredths of seconds
 	exact.start = sentences[n].start;
 	exact.end = sentences[n].end;
+	// What was matched to the old times doesn't fit any more
+	if (sentences[n].second) SetExtra(*sentences[n].second, known_karaoke_key, "");
 	// Without an effect nobody wants to see it
 	SetExtra(*sentences[n].main, known_karaoke_key, MakeKaraoke(exact));
 }

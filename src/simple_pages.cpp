@@ -22,6 +22,7 @@
 #include "async_video_provider.h"
 #include "auto4_base.h"
 #include "compat.h"
+#include "dialog_karaoke_match.h"
 #include "dialog_listen.h"
 #include "dialogs.h"
 #include "font_picker.h"
@@ -30,12 +31,14 @@
 #include "fx_gallery.h"
 #include "fx_images.h"
 #include "fx_library.h"
+#include "fx_meeting.h"
 #include "fx_params.h"
 #include "fx_recipe.h"
 #include "fx_strips.h"
 #include "fx_title.h"
 #include "include/aegisub/context.h"
 #include "libresrc/libresrc.h"
+#include "line_place.h"
 #include "listen/listen.h"
 #include "lyrics_export.h"
 #include "lyrics_import.h"
@@ -46,6 +49,7 @@
 #include "subs_controller.h"
 #include "text_file_writer.h"
 #include "theme.h"
+#include "timing_repair.h"
 #include "utils.h"
 #include "video_controller.h"
 #include "video_frame.h"
@@ -56,6 +60,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <map>
 #include <random>
 #include <sstream>
 #include <wx/menu.h>
@@ -66,6 +71,50 @@
 #include <wx/utils.h>
 
 namespace {
+/// Sentences which flicker or are too short. Their numbers are in the order of the sentences.
+TimingFindings FindFlicker(SimpleModel const& model, std::vector<int>& which) {
+	std::vector<TimedLine> lines;
+	which.clear();
+	for (size_t n = 0; n < model.Sentences().size(); ++n) {
+		auto const& s = model.Sentences()[n];
+		if (!s.IsTimed()) continue;
+		TimedLine line;
+		line.start = s.start;
+		line.end = s.end;
+		line.exact = IsSign(*s.main);
+		lines.push_back(line);
+		which.push_back(static_cast<int>(n));
+	}
+	return FindTimingRepairs(lines);
+}
+
+/// How many of them can be repaired without asking anybody?
+int CountFlicker(SimpleModel const& model) {
+	std::vector<int> which;
+	auto found = FindFlicker(model, which);
+	return std::count_if(found.repairs.begin(), found.repairs.end(), [](TimingRepair const& repair) { return repair.sure && repair.new_end != repair.end; });
+}
+
+/// Let people decide about sentences whose effects are on top of each other
+/// @return Did they?
+bool DecideMeetings(SimpleView& view) {
+	auto& model = view.Model();
+	auto clashes = model.Clashes();
+	std::vector<FxMeetingRow> rows;
+	for (auto const& clash : clashes) {
+		auto const& before = model.Sentences()[clash.before];
+		auto const& after = model.Sentences()[clash.after];
+		rows.push_back({before.text, after.text, before.end, after.start, clash.tail, clash.lead, clash.choice});
+	}
+	if (!AskFxGiveWay(view.Context(), &view, rows)) return false;
+	wxBusyCursor wait;
+	model.Change(_("make room between effects"), [&] {
+		for (size_t i = 0; i < rows.size(); ++i) model.SetMeeting(clashes[i].before, rows[i].choice);
+	}, &view);
+	view.Say(_("Done. Only the effects are different, the times of the sentences are the same."), 6000);
+	return true;
+}
+
 // ---------------------------------------------------------- 1. The text
 
 class WordsPage final : public SimplePage {
@@ -374,6 +423,7 @@ class TimingPage final : public SimplePage {
 	flat::HoldPad *pad;
 	flat::SentenceList *list;
 	flat::Button *back, *again, *stop;
+	flat::Notice *flicker;
 
 	int target = -1;         ///< Sentence which gets its time next
 	bool running = false;    ///< Is the song playing for that?
@@ -505,14 +555,25 @@ class TimingPage final : public SimplePage {
 		if (!Count()) return view.Say(_("Write the text first. Then the computer can find out when it's sung."));
 		view.Stop();
 		int timed = Count() - model.CountUntimed();
-		if (timed > 2 && flat::Ask(&view, GETBUNDLE(easy_listen, 24), _("Find all times again?"), fmt_tl("%d sentences already have a time. It will be replaced. Undo brings everything back.", timed), {_("Find them"), _("Keep mine")}) != 0) return;
+		// Nobody wants to lose what was timed by hand
+		bool keep = false;
+		if (timed) {
+			int answer = flat::Choose(&view, GETBUNDLE(easy_listen, 24), fmt_tl("%d sentences have a time already", timed), "", {
+				{GETBUNDLE(easy_done, 24), timed < Count() ? _("Keep the times and find the others") : _("Keep the times"), _("Not a single start or end is changed. Only every word gets its time, for effects which follow the singer.")},
+				{GETBUNDLE(easy_rewind, 24), _("Find all times again"), _("The times as they are now are thrown away")}});
+			if (answer < 0) return;
+			keep = answer == 0;
+		}
 		if (!PrepareListening(&view, c)) return;
 		auto lines = model.ToListen();
-		if (!ListenForTimes(&view, c, lines)) return;
+		std::vector<bool> fixed(Count());
+		for (int n = 0; keep && n < Count(); ++n)
+			if (All()[n].IsTimed()) fixed[n] = true, lines[n].start = All()[n].start, lines[n].end = All()[n].end;
+		if (!(keep ? ListenWithinTimes(&view, c, lines) : ListenForTimes(&view, c, lines))) return;
 		int found = 0;
 		std::set<int> doubtful;
 		for (int n = 0; n < Count(); ++n) {
-			if (lines[n].end <= lines[n].start) continue;
+			if (lines[n].end <= lines[n].start || lines[n].times.empty()) continue;
 			++found;
 			if (IsDoubtful(lines[n])) doubtful.insert(n);
 		}
@@ -520,12 +581,20 @@ class TimingPage final : public SimplePage {
 			flat::Ask(&view, GETBUNDLE(easy_listen, 24), _("The text was not found in this song"), _("Are these the right lyrics? If nobody can be understood because the music is too loud, set the times with the space bar."), {_("OK")});
 			return;
 		}
-		model.Change(_("find the times"), [&] {
+		model.Change(keep ? _("find the words") : _("find the times"), [&] {
 			for (int n = 0; n < Count(); ++n) {
-				if (lines[n].end > lines[n].start) model.SetHeard(n, lines[n]);
-				else model.SetTime(n, 0, 0);
+				if (lines[n].end > lines[n].start && !lines[n].times.empty()) model.SetHeard(n, lines[n], fixed[n]);
+				else if (!keep) model.SetTime(n, 0, 0);
 			}
 		});
+		if (keep && timed == Count()) {
+			history.clear();
+			list->SetMarks(doubtful);
+			UpdatePad();
+			view.Say(found < Count() ? fmt_tl("Every word of %d sentences has its time. The sentences start and end as before.", found) : _("Every word has its time now. The sentences start and end as before."), 9000);
+			return;
+		}
+		if (keep) found = Count() - model.CountUntimed();
 		history.clear();
 		target = NextUntimed(0);
 		list->SetMarks(doubtful);
@@ -579,7 +648,29 @@ class TimingPage final : public SimplePage {
 		stop->Show(running);
 		again->Show(!running);
 		again->Enable(model.Current() >= 0);
+		// It's only in the way while there is still something to do
+		int count = running || down >= 0 || target >= 0 || view.IsLearning() ? 0 : CountFlicker(model);
+		if (count) flicker->SetText(count == 1 ? _("One sentence flickers: it's gone for a moment too short to be seen") : fmt_tl("%d places flicker: the text is gone for just a moment", count));
+		flicker->Show(count > 0);
 		Layout();
+	}
+
+	void RepairFlicker() {
+		std::vector<AssDialogue *> lines;
+		std::map<AssDialogue *, int> numbers;
+		for (int n = 0; n < Count(); ++n) {
+			if (!All()[n].IsTimed()) continue;
+			lines.push_back(All()[n].main);
+			numbers[lines.back()] = n;
+		}
+		ShowTimingRepairDialog(view.Context(), &view, lines, [&](std::vector<std::pair<AssDialogue *, int>> const& changes) {
+			std::vector<std::pair<int, int>> ends;
+			for (auto const& [line, end] : changes) ends.emplace_back(numbers[line], end);
+			wxBusyCursor wait;
+			model.Change(_("repair flickering subtitles"), [&] { for (auto [n, end] : ends) model.SetTime(n, All()[n].start, end); });
+			view.Say(fmt_tl("%d places don't flicker any more. Undo brings back how it was.", static_cast<int>(ends.size())), 6000);
+		});
+		UpdatePad();
 	}
 
 public:
@@ -629,6 +720,10 @@ public:
 		list->on_play = [this](int n) { Checked(n); this->view.PlaySentence(n); };
 		rows->AddSpacer(gap);
 		rows->Add(list, wxSizerFlags(1).Expand().Border(wxLEFT | wxRIGHT, pad_size));
+
+		flicker = new flat::Notice(this, GETBUNDLE(fx_flicker, 20), _("Have a look"), [this] { CallAfter([this] { RepairFlicker(); }); });
+		flicker->Hide();
+		rows->Add(flicker, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT | wxTOP, pad_size));
 
 		auto all = new wxBoxSizer(wxHORIZONTAL);
 		auto label = new flat::Text(this, _("Does everything come too late or too early?"), flat::Text::DIM);
@@ -716,6 +811,7 @@ public:
 	wxWindow *Find(std::string const& name) override { return name == "pad" ? static_cast<wxWindow *>(pad) : name == "list" ? static_cast<wxWindow *>(list) : name == "listen" ? automatic : nullptr; }
 	void Do(std::string const& what) override {
 		if (what == "listen") Listen();
+		if (what == "flicker") RepairFlicker();
 		if (what == "earlier") Shift(-100);
 		if (what == "later") Shift(100);
 	}
@@ -764,7 +860,8 @@ class LookPage final : public SimplePage {
 	FxGallery *gallery;
 	wxPanel *options;
 	flat::Segments *scope, *strength;
-	flat::Button *other, *none, *translation;
+	flat::Button *other, *none, *translation, *match;
+	flat::Notice *meeting;
 	wxBoxSizer *dots;
 	bool only_one = false;
 
@@ -1068,6 +1165,8 @@ class LookPage final : public SimplePage {
 		translation->Show(model.IsBilingual());
 		translation->Enable(any);
 		translation->SetActive(effect.second);
+		match->Show(model.IsBilingual() && any && effect.second);
+		ShowMeetings();
 
 		dots->Clear(true);
 		if (item) {
@@ -1098,6 +1197,46 @@ class LookPage final : public SimplePage {
 		effects->Layout();
 	}
 	std::string picked;
+
+	/// Say if sentences are still there when the next one appears
+	void ShowMeetings() {
+		auto clashes = model.Clashes();
+		int count = static_cast<int>(clashes.size());
+		int open = std::count_if(clashes.begin(), clashes.end(), [](auto const& clash) { return clash.choice == FxGiveWay::NOBODY_ASKED; });
+		if (open) meeting->SetText(open == 1 ? _("At one place, a sentence isn't gone yet when the next one appears") : fmt_tl("At %d places, a sentence isn't gone yet when the next one appears", open), _("Decide"), true);
+		else if (count) meeting->SetText(_("Sentences close to each other: as you wanted it"), _("Choose again"), false);
+		meeting->Show(count > 0 && !view.IsLearning());
+	}
+
+	/// Which character of the translation belongs to which word of the original?
+	void MatchTranslation() {
+		std::vector<KaraokePair> pairs;
+		std::vector<int> which;
+		size_t current = 0;
+		for (int n = 0; n < static_cast<int>(model.Sentences().size()); ++n) {
+			auto const& s = model.Sentences()[n];
+			if (!s.IsTimed() || !s.second || s.second_text.empty() || !model.GetEffect(n).second) continue;
+			KaraokePair pair;
+			pair.original = model.GetMainKaraoke(n, pair.guessed);
+			pair.translation = model.GetSecondKaraoke(n);
+			if (pair.translation.empty()) pair.translation = from_wx(s.second_text);
+			pair.start = s.start;
+			pair.end = s.end;
+			if (n <= model.Current()) current = pairs.size();
+			pairs.push_back(std::move(pair));
+			which.push_back(n);
+		}
+		if (pairs.empty()) return view.Say(_("No sentence with a translation has a time yet"));
+		view.Stop();
+		if (!EditKaraokePairs(c, &view, pairs, current)) return;
+		wxBusyCursor wait;
+		model.Change(_("match the translation"), [&] {
+			for (size_t i = 0; i < pairs.size(); ++i)
+				if (pairs[i].use && !pairs[i].result.empty()) model.SetSecondKaraoke(which[i], pairs[i].result);
+		}, &view);
+		view.Say(_("The translation lights up together with the original now"), 6000);
+		PlayOne();
+	}
 
 	/// Use the effect or the chosen piece with other settings
 	void Adjust(FxPiece const& changed) {
@@ -1260,9 +1399,14 @@ class LookPage final : public SimplePage {
 		});
 		last->Add(name(_("Used for")), wxSizerFlags().Center().Border(wxRIGHT, gap));
 		last->Add(scope, wxSizerFlags().Center());
+		match = button("", GETBUNDLE(fx_match, 18), _("Look which characters of the translation light up together with which word, and correct it"), [this] { CallAfter([this] { MatchTranslation(); }); });
 		last->Add(translation, wxSizerFlags().Center().Border(wxLEFT, gap));
+		last->Add(match, wxSizerFlags().Center().Border(wxLEFT, FromDIP(4)));
 		lines->Add(last, wxSizerFlags().Border(wxTOP, gap));
 		options->SetSizer(lines);
+		meeting = new flat::Notice(effects, GETBUNDLE(fx_meeting, 20), _("Decide"), [this] { CallAfter([this] { DecideMeetings(view); }); });
+		meeting->Hide();
+		all->Add(meeting, wxSizerFlags().Expand().Border(wxTOP, FromDIP(10)));
 		all->Add(options, wxSizerFlags().Expand().Border(wxTOP, FromDIP(12)));
 		effects->SetSizer(all);
 	}
@@ -1539,9 +1683,23 @@ public:
 
 	bool IsBusy() const override { return !queue.empty() || wxGetMouseState().LeftIsDown(); }
 
+	void OnNext() override {
+		Flush();
+		auto clashes = model.Clashes();
+		if (!view.IsLearning() && std::any_of(clashes.begin(), clashes.end(), [](auto const& clash) { return clash.choice == FxGiveWay::NOBODY_ASKED; }))
+			DecideMeetings(view);
+		SimplePage::OnNext();
+	}
+
 	void Do(std::string const& what) override {
 		auto rest = what.substr(what.find(':') + 1);
 		if (what.compare(0, 4, "tab:") == 0) return ShowTab(rest == "puzzle" ? 1 : rest == "looks" ? 2 : rest == "title" ? 3 : 0);
+		if (what == "meeting" || what == "match") {
+			if (!effects->IsShown()) ShowTab(0);
+			if (what == "match") return MatchTranslation();
+			if (!model.Clashes().empty()) { DecideMeetings(view); return; }
+			return view.Say(_("No effects get in the way of each other"));
+		}
 		if (what == "none") {
 			if (!effects->IsShown()) ShowTab(0);
 			return Use({});
@@ -1603,11 +1761,10 @@ class ExportPage final : public SimplePage {
 		std::vector<int> order;
 		for (int n = 0; n < count; ++n) if (all[n].IsTimed()) order.push_back(n);
 		std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return all[a].start < all[b].start; });
-		int overlaps = 0, flashes = 0;
+		int overlaps = 0;
 		for (size_t i = 0; i < order.size(); ++i) {
 			auto const& s = all[order[i]];
-			if (i + 1 < order.size() && s.end > all[order[i + 1]].start + 20) ++overlaps;
-			if (s.end - s.start < 500 && s.text.size() > 2) ++flashes;
+			if (i + 1 < order.size() && s.end > all[order[i + 1]].start + 300) ++overlaps;
 		}
 		if (overlaps && overlaps * 2 < static_cast<int>(order.size()) + 2)
 			ret.push_back({fmt_tl("%d sentences are still there when the next one starts", overlaps), _("Repair"), change([=, this] {
@@ -1617,15 +1774,17 @@ class ExportPage final : public SimplePage {
 					if (s.end > next && next > s.start + 200) model.SetTime(order[i], s.start, next);
 				}
 			})});
-		if (flashes)
-			ret.push_back({fmt_tl("%d sentences are gone before anyone could read them", flashes), _("Repair"), change([=, this] {
-				for (size_t i = 0; i < order.size(); ++i) {
-					auto const& s = model.Sentences()[order[i]];
-					if (s.end - s.start >= 500 || s.text.size() <= 2) continue;
-					int next = i + 1 < order.size() ? model.Sentences()[order[i + 1]].start : 1 << 30;
-					model.SetTime(order[i], s.start, std::max(s.end, std::min(s.start + 1500, next)));
-				}
+		// The tutorial only shows one thing after the other
+		if (int flicker = view.IsLearning() ? 0 : CountFlicker(model))
+			ret.push_back({fmt_tl("%d places flicker: gaps or sentences which are too short to be seen", flicker), _("Repair"), change([this] {
+				std::vector<int> which;
+				for (auto const& repair : FindFlicker(model, which).repairs)
+					if (repair.sure && repair.new_end != repair.end)
+						for (size_t n : repair.lines) model.SetTime(which[n], model.Sentences()[which[n]].start, repair.new_end);
 			})});
+		auto clashes = view.IsLearning() ? std::vector<SimpleModel::Meeting>() : model.Clashes();
+		if (int open = std::count_if(clashes.begin(), clashes.end(), [](auto const& clash) { return clash.choice == FxGiveWay::NOBODY_ASKED; }))
+			ret.push_back({fmt_tl("At %d places, a sentence isn't gone yet when the next one appears", open), _("Decide"), [this] { DecideMeetings(view); }});
 
 		int end = c->videoController->TimeAtFrame(c->project->VideoProvider()->GetFrameCount());
 		if (int late = std::count_if(all.begin(), all.end(), [&](Sentence const& s) { return s.IsTimed() && s.start >= end - 100; }))

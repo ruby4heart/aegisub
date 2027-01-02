@@ -60,6 +60,7 @@ public:
 		bool cancelled = false;
 		std::string error;
 		std::vector<std::string> lines; ///< Generated lines in ASS format
+		std::vector<size_t> from; ///< Which one each of them was made of, counted like used, or npos
 		std::vector<size_t> used; ///< Which of the lines that aren't rows had a template, starting at 0
 	};
 

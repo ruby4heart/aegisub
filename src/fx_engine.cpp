@@ -229,7 +229,7 @@ FxEngine::Result FxEngine::RunScript(std::string const& script, Options const& o
 	push_value(L, options.width);
 	push_value(L, options.height);
 	push_value(L, options.fps);
-	if (lua_pcall(L, 5, 2, 0)) {
+	if (lua_pcall(L, 5, 3, 0)) {
 		result.error = get_string_or_default(L, -1);
 		lua_settop(L, 0);
 	}
@@ -247,6 +247,8 @@ FxEngine::Result FxEngine::RunScript(std::string const& script, Options const& o
 		}
 		std::istringstream used(get_string_or_default(L, 2));
 		for (size_t n; used >> n; ) result.used.push_back(n - 1);
+		std::istringstream from(get_string_or_default(L, 3));
+		for (size_t n; from >> n; ) result.from.push_back(n - 1);
 	}
 	lua_settop(L, 0);
 	// Effects leave a lot of garbage behind

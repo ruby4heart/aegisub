@@ -15,8 +15,8 @@ import cairosvg
 from PIL import Image
 
 ACCENT = set('''button_audio_commit button_color_one button_color_two button_color_three button_color_four button_play
-easy_video easy_music easy_open easy_learn easy_magic easy_tap easy_dice easy_import easy_export easy_photo easy_package easy_fix easy_recent easy_puzzle easy_save easy_listen easy_write easy_title easy_beat easy_gif easy_alpha easy_clip easy_history button_playline button_playsel save_toolbutton save_as_toolbutton automation_toolbutton kara_mode kara_split_accept fx_library
-fx_variants fx_mask fx_render fx_apply fx_karaoke visual_standard styling_toolbutton style_toolbutton
+easy_video easy_music easy_open easy_learn easy_magic easy_tap easy_dice easy_import easy_export easy_photo easy_package easy_fix easy_recent easy_puzzle easy_save easy_listen easy_write easy_title easy_beat easy_gif easy_alpha easy_clip easy_history easy_end easy_start button_playline button_playsel save_toolbutton save_as_toolbutton automation_toolbutton kara_mode kara_split_accept fx_library
+fx_variants fx_meeting fx_match fx_flicker fx_mask fx_render fx_apply fx_karaoke visual_standard styling_toolbutton style_toolbutton
 video_to_substart video_to_subend substart_to_video subend_to_video'''.split())
 SIZES = [16, 20, 24, 32, 48, 64]
 

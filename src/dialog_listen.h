@@ -38,6 +38,12 @@ bool PrepareListening(wxWindow *parent, agi::Context *c, bool words = true);
 /// @return Was it finished? Lines which were not found have no end.
 bool ListenForTimes(wxWindow *parent, agi::Context *c, std::vector<hearing::Line>& lines, int start = 0, int end = 0);
 
+/// The same for lines of which some have their time already, so their start and
+/// end must stay exactly as they are. Only their syllables get times, which are
+/// empty if they weren't found. Lines without a time get one between the others.
+/// @return Was it finished?
+bool ListenWithinTimes(wxWindow *parent, agi::Context *c, std::vector<hearing::Line>& lines);
+
 /// Write down what is sung
 std::optional<std::vector<hearing::Line>> ListenForText(wxWindow *parent, agi::Context *c);
 

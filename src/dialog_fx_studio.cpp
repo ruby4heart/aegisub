@@ -25,6 +25,7 @@
 #include "fx_board.h"
 #include "fx_gallery.h"
 #include "fx_library.h"
+#include "fx_meeting.h"
 #include "fx_params.h"
 #include "fx_preview.h"
 #include "fx_recipe.h"
@@ -616,6 +617,7 @@ class FxStudioDialog final : public wxDialog {
 		else if (!result.cancelled)
 			wxMessageBox(to_wx(result.error), _("The effect could not be generated"), wxOK | wxICON_ERROR | wxCENTER, this);
 		UpdateApply();
+		if (result.ok) CheckFxMeetings(c, this, true);
 	}
 
 	void Save() {

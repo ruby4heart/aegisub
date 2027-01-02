@@ -182,8 +182,9 @@ local function clone(t)
 	return r
 end
 
--- Returns the generated lines as text and the numbers of the lines which they
--- were made of, or nil and what went wrong
+-- Returns the generated lines as text, the numbers of the lines which got an
+-- effect and the numbers of the lines which every generated one was made of, or
+-- nil and what went wrong
 function fx_run(text, new_seed, w, h, frame_rate)
 	log, calls, current = {}, {}, ""
 	seed, resx, resy, fps = new_seed, w, h, frame_rate
@@ -210,16 +211,17 @@ function fx_run(text, new_seed, w, h, frame_rate)
 		return nil, tostring(err)
 	end
 
-	local out, used = {}, {}
+	local out, used, from = {}, {}, {}
 	for _, line in rawipairs(list) do
 		if line.source and line.comment and line.effect == "karaoke" then used[#used + 1] = line.source end
 		if line.class == "dialogue" and line.effect == "fx" and line.end_time > line.start_time then
+			from[#from + 1] = line.source or 0
 			out[#out + 1] = ("Dialogue: %d,%s,%s,%s,%s,%d,%d,%d,fx,%s"):format(math.max(0, line.layer), to_time(line.start_time),
 				to_time(line.end_time), line.style, line.actor or "", line.margin_l or 0, line.margin_r or 0, line.margin_t or 0,
 				(line.text:gsub("[\r\n]", " ")))
 		end
 	end
-	return table.concat(out, "\n"), table.concat(used, " ")
+	return table.concat(out, "\n"), table.concat(used, " "), table.concat(from, " ")
 end
 
 -- Find out where lines are shown, see keep-positions.lua. Their effect field

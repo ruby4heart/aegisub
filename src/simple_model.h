@@ -36,6 +36,7 @@ struct FxItem;
 struct FxRow;
 struct FxTitle;
 struct Lyrics;
+enum class FxGiveWay;
 namespace hearing { struct Line; }
 
 /// A line which is sung and maybe its translation
@@ -66,8 +67,8 @@ struct SimpleEffect {
 	/// What it's made of
 	FxRecipe Recipe() const;
 	/// Template rows with everything applied
-	/// @param quick For sentences right before or after another one
-	std::vector<FxRow> Rows(bool quick = false) const;
+	/// @param room Which ends have to be short, see FxRoom
+	std::vector<FxRow> Rows(int room = 0) const;
 };
 
 /// Effects are made for lines as they are at that moment. To let people change
@@ -101,6 +102,7 @@ class SimpleModel final : private agi::signal::ConnectionScope {
 	/// Make the lines of the title again if something they depend on is different
 	void WriteTitle(FxTitle const& title);
 	bool MakeEffects(wxWindow *parent);
+	std::string TimeSyllables(AssDialogue const& line, bool *guessed = nullptr) const;
 	/// Throw away what doesn't fit to the file any more
 	void Reset();
 	void OnCommit(int type);
@@ -138,7 +140,8 @@ public:
 	/// The sentences as something to listen for, without the translations
 	std::vector<hearing::Line> ToListen() const;
 	/// Give the sentence the times of its words as they were heard. Only inside of Change.
-	void SetHeard(int n, hearing::Line const& line);
+	/// @param keep Don't touch the time of the sentence
+	void SetHeard(int n, hearing::Line const& line, bool keep = false);
 	/// Remove a sentence. Only inside of Change.
 	void RemoveSentence(int n);
 	/// How many sentences run out of the picture? Effects break them on their
@@ -155,6 +158,29 @@ public:
 	void Import(Lyrics const& lyrics);
 	/// What other programs can understand as well
 	Lyrics ToLyrics() const;
+
+	/// Two sentences which are so close that their effects could get in the way of each other
+	struct Meeting {
+		int before, after; ///< Numbers of the sentences
+		int gap;           ///< Time between them
+		int tail, lead;    ///< How far their effects reach into it if nothing is done about it
+		FxGiveWay choice;
+		int Overlap() const { return tail + lead - gap; }
+		/// Is it more than a nice crossfade?
+		bool IsClash() const;
+	};
+	std::vector<Meeting> Meetings() const;
+	/// The ones which people should know about
+	std::vector<Meeting> Clashes() const;
+	/// Only inside of Change
+	void SetMeeting(int before, FxGiveWay choice);
+	/// Times of the syllables of the translation which people have chosen. Only inside of Change.
+	/// @param text With karaoke tags, or empty to let the program do it
+	void SetSecondKaraoke(int n, std::string const& text);
+	std::string GetSecondKaraoke(int n) const;
+	/// The sentence with the times of its syllables
+	/// @param[out] guessed Are they only a guess?
+	std::string GetMainKaraoke(int n, bool& guessed) const;
 
 	SimpleEffect GetEffect(int n) const;
 	/// @param n Sentence or -1 for all of them

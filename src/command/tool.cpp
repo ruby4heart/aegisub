@@ -158,13 +158,25 @@ struct tool_style_manager final : public Command {
 
 struct tool_time_kanji final : public Command {
 	CMD_NAME("tool/time/kanji")
-	CMD_ICON(kara_timing_copier)
-	STR_MENU("&Kanji Timer...")
-	STR_DISP("Kanji Timer")
-	STR_HELP("Open the Kanji timer copier")
+	CMD_ICON(fx_match)
+	STR_MENU("&Match the karaoke of two languages...")
+	STR_DISP("Match the karaoke of two languages")
+	STR_HELP("Give every character of the translation the time at which its word is sung in the original")
 
 	void operator()(agi::Context *c) override {
-		ShowKanjiTimerDialog(c);
+		ShowKaraokeMatchDialog(c);
+	}
+};
+
+struct tool_time_flicker final : public Command {
+	CMD_NAME("tool/time/flicker")
+	CMD_ICON(fx_flicker)
+	STR_MENU("Repair &flickering subtitles...")
+	STR_DISP("Repair flickering subtitles")
+	STR_HELP("Find short gaps, small overlaps and lines which are too short, and repair them")
+
+	void operator()(agi::Context *c) override {
+		ShowTimingRepairDialog(c);
 	}
 };
 
@@ -272,6 +284,7 @@ namespace cmd {
 		reg(std::make_unique<tool_styling_assistant_commit>());
 		reg(std::make_unique<tool_styling_assistant_preview>());
 		reg(std::make_unique<tool_style_manager>());
+		reg(std::make_unique<tool_time_flicker>());
 		reg(std::make_unique<tool_time_kanji>());
 		reg(std::make_unique<tool_time_postprocess>());
 		reg(std::make_unique<tool_translation_assistant>());

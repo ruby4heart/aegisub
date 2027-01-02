@@ -59,14 +59,43 @@ struct FxRecipe {
 	int Put(FxPiece piece, int instead = -1);
 
 	/// @param fill Show the plain text wherever no piece does
-	/// @param quick For a line which is right before or after another one
-	std::vector<FxRow> Rows(bool fill = true, bool quick = false) const;
+	/// @param room Which ends have to be short, see FxRoom
+	std::vector<FxRow> Rows(bool fill = true, int room = 0) const;
 };
 
 /// Show the plain text in front of rows whenever none of these effects does
-void FillFxRows(std::vector<FxRow>& rows, std::vector<FxItem const *> const& items, bool quick = false);
-/// Make the bundled effects shorter, for a line which is right before or after another one
-void HurryFxRows(std::vector<FxRow>& rows);
+void FillFxRows(std::vector<FxRow>& rows, std::vector<FxItem const *> const& items, int room = 0);
+/// What to do with an effect if another line is shown right before or after it
+enum FxRoom {
+	FX_SHORT_START = 1, ///< It may not appear much earlier than the line
+	FX_SHORT_END = 2,   ///< It has to be gone when the line ends
+	FX_SHORT = 3,
+	FX_FORMER = 4,      ///< As version 1.3 has done it, to recognise what is in old files
+	FX_LATE_START = 8   ///< It may only appear right when the line starts
+};
+
+/// What to change if two effects are on top of each other
+enum class FxGiveWay {
+	NOBODY_ASKED, ///< Both a bit, until people decide
+	END,          ///< The line in front disappears faster
+	START,        ///< The next line appears later
+	KEEP          ///< It should look like that
+};
+/// A bit of crossfading looks good, in milliseconds
+constexpr int fx_crossfade = 150;
+
+/// Which ends of the effects of two lines have to be short, see FxRoom
+/// @param tail How long the first one is visible after its end
+/// @param lead How long the second one is visible before its start
+/// @param gap Time between both lines
+/// @param second For the second line and not for the first one?
+int GetFxRoom(FxGiveWay choice, int tail, int lead, int gap, bool second);
+
+/// Make the bundled effects shorter
+void HurryFxRows(std::vector<FxRow>& rows, int room = FX_SHORT);
+/// Make any effect shorter, no matter who has written it
+/// @param force Not only if the rows don't know themselves how to be shorter
+void ShortenFxRows(std::vector<FxRow>& rows, int room, bool force = false);
 
 /// Change strength and colours of the rows of an effect
 std::vector<FxRow> AdjustFxRows(std::vector<FxRow> rows, int strength, std::map<std::string, std::string> const& colours);

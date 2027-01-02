@@ -21,9 +21,11 @@
 #include "../compat.h"
 #include "../dialog_listen.h"
 #include "../dialogs.h"
+#include "../format.h"
 #include "../frame_main.h"
 #include "../fx_apply.h"
 #include "../fx_images.h"
+#include "../fx_meeting.h"
 #include "../include/aegisub/context.h"
 #include "../karaoke_auto.h"
 #include "../karaoke_split.h"
@@ -32,6 +34,7 @@
 #include "../options.h"
 #include "../project.h"
 #include "../selection_controller.h"
+#include "../simple_widgets.h"
 
 #include <libaegisub/ass/karaoke.h>
 #include <libaegisub/audio/provider.h>
@@ -79,6 +82,11 @@ FX_COMMAND(fx_generate, "fx/generate", "&Generate effects again", "Generate effe
 	}
 };
 
+FX_COMMAND(fx_meeting_cmd, "fx/meeting", "Effects which &meet...", "Effects which meet", "Find places where the end of an effect covers the start of the next line, and decide what should give way")
+	CMD_ICON(fx_meeting)
+	void operator()(agi::Context *c) override { CheckFxMeetings(c, c->parent, false); }
+};
+
 struct remove_base : public Command {
 	bool templates;
 	remove_base(bool templates) : templates(templates) { }
@@ -122,38 +130,26 @@ std::string WithoutKaraoke(AssDialogue const& line) {
 	return text;
 }
 
-/// Find the syllables of lines which already have a time
+/// Find the syllables of lines which already have a time. The time stays as it is.
 /// @return Which ones were found
-std::set<AssDialogue *> ListenForSyllables(agi::Context *c, std::vector<AssDialogue *> lines) {
+std::set<AssDialogue *> ListenForSyllables(agi::Context *c, std::vector<AssDialogue *> const& lines) {
 	std::set<AssDialogue *> found;
-	std::stable_sort(lines.begin(), lines.end(), [](AssDialogue *a, AssDialogue *b) { return a->Start < b->Start; });
-	// Lines at the same time have to be searched one after the other
-	while (!lines.empty()) {
-		std::vector<AssDialogue *> now, later;
-		for (auto line : lines) {
-			if (line->End <= line->Start) continue;
-			(now.empty() || now.back()->End <= line->Start + 200 ? now : later).push_back(line);
-		}
-		if (now.empty()) break;
-		std::vector<hearing::Line> heard;
-		for (auto line : now) {
-			auto& h = heard.emplace_back();
-			h.syllables = GetSyllables(*line);
-			h.from = std::max(0, line->Start - 250);
-			h.to = line->End + 250;
-		}
-		if (!ListenForTimes(c->parent, c, heard, std::max(0, now.front()->Start - 4000), now.back()->End + 4000)) break;
-		for (size_t i = 0; i < now.size(); ++i) {
-			auto& h = heard[i];
-			auto line = now[i];
-			if (h.end <= h.start || h.fit < -14) continue;
-			h.start = line->Start;
-			h.end = line->End;
-			for (auto& time : h.times) time = std::clamp(time, h.start, h.end);
-			line->Text = MakeKaraoke(h);
-			found.insert(line);
-		}
-		lines = std::move(later);
+	std::vector<AssDialogue *> timed;
+	std::vector<hearing::Line> heard;
+	for (auto line : lines) {
+		if (line->End <= line->Start) continue;
+		auto& h = heard.emplace_back();
+		h.syllables = GetSyllables(*line);
+		h.start = line->Start;
+		h.end = line->End;
+		timed.push_back(line);
+	}
+	if (heard.empty()) return found;
+	ListenWithinTimes(c->parent, c, heard);
+	for (size_t i = 0; i < timed.size(); ++i) {
+		if (heard[i].times.empty()) continue;
+		timed[i]->Text = MakeKaraoke(heard[i]);
+		found.insert(timed[i]);
 	}
 	return found;
 }
@@ -241,7 +237,47 @@ FX_COMMAND(fx_listen_time, "fx/listen/time", "Find the &times by listening", "Fi
 			for (auto& line : c->ass->Events)
 				if (IsFxLine(line) && line.Style == active->Style) lines.push_back(&line);
 		}
-		if (lines.empty() || !PrepareListening(c->parent, c)) return;
+		if (lines.empty()) return;
+
+		// Times which somebody has set are never replaced without a question.
+		// Several lines at the same time are new ones which nobody has timed yet.
+		std::map<std::pair<int, int>, int> same;
+		for (auto line : lines) ++same[{line->Start, line->End}];
+		auto is_timed = [&](AssDialogue *line) { return line->End > line->Start && (line->Start > 0 || lines.size() == 1 || same[{line->Start, line->End}] == 1); };
+		int timed = std::count_if(lines.begin(), lines.end(), is_timed), count = static_cast<int>(lines.size());
+		if (timed) {
+			int answer = flat::Choose(c->parent, GETBUNDLE(fx_listen, 24), _("These lines have a time already"), fmt_tl("%d of %d lines have one.", timed, count), {
+				{GETBUNDLE(easy_done, 24), timed < count ? _("Keep the times and find the others") : _("Keep the times"), _("Not a single start or end is changed. Only the syllables get their times (karaoke).")},
+				{GETBUNDLE(easy_rewind, 24), _("Find all times again"), _("The times as they are now are thrown away")}});
+			if (answer < 0) return;
+			if (answer == 0) {
+				if (!PrepareListening(c->parent, c)) return;
+				std::vector<hearing::Line> known(lines.size());
+				for (size_t i = 0; i < lines.size(); ++i) {
+					known[i].syllables = GetSyllables(*lines[i]);
+					if (is_timed(lines[i])) known[i].start = lines[i]->Start, known[i].end = lines[i]->End;
+				}
+				ListenWithinTimes(c->parent, c, known);
+				int found = 0;
+				for (size_t i = 0; i < lines.size(); ++i) {
+					if (known[i].times.empty()) continue;
+					if (!is_timed(lines[i])) {
+						lines[i]->Start = known[i].start;
+						lines[i]->End = known[i].end;
+						known[i].start = lines[i]->Start;
+						known[i].end = lines[i]->End;
+					}
+					lines[i]->Text = MakeKaraoke(known[i]);
+					++found;
+				}
+				if (!found) return c->frame->StatusTimeout(_("No words were found"));
+				c->ass->Commit(_("find the syllables"), AssFile::COMMIT_DIAG_TIME | AssFile::COMMIT_DIAG_TEXT);
+				if (std::any_of(lines.begin(), lines.end(), [](AssDialogue *line) { return line->Comment; })) cmd::call("fx/generate", c);
+				c->frame->StatusTimeout(fmt_tl("The syllables of %d lines have their time. The lines start and end as before.", found), 15000);
+				return;
+			}
+		}
+		if (!PrepareListening(c->parent, c)) return;
 		std::vector<hearing::Line> heard(lines.size());
 		for (size_t i = 0; i < lines.size(); ++i) heard[i].syllables = GetSyllables(*lines[i]);
 		if (!ListenForTimes(c->parent, c, heard)) return;
@@ -257,7 +293,8 @@ FX_COMMAND(fx_listen_time, "fx/listen/time", "Find the &times by listening", "Fi
 			line.Start = heard[it->second].start;
 			line.End = heard[it->second].end;
 		}
-		int count = 0, doubtful = 0;
+		int doubtful = 0;
+		count = 0;
 		for (size_t i = 0; i < lines.size(); ++i) {
 			auto& h = heard[i];
 			if (h.end <= h.start) continue;
@@ -354,6 +391,7 @@ namespace cmd {
 		reg(std::make_unique<fx_clear>());
 		reg(std::make_unique<fx_clear_all>());
 		reg(std::make_unique<fx_fold_cmd>());
+		reg(std::make_unique<fx_meeting_cmd>());
 		reg(std::make_unique<fx_listen_time>());
 		reg(std::make_unique<fx_listen_write>());
 		reg(std::make_unique<fx_karaoke_auto>());
