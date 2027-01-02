@@ -58,6 +58,24 @@ def windows(pid):
     return ret
 
 
+def dialog(pid):
+    """Does the program show a dialog of the system?"""
+    found = []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def look(handle, _):
+        owner = ctypes.c_ulong()
+        user32.GetWindowThreadProcessId(ctypes.c_void_p(handle), ctypes.byref(owner))
+        name = ctypes.create_unicode_buffer(64)
+        user32.GetClassNameW(ctypes.c_void_p(handle), name, 64)
+        if owner.value == pid and name.value == '#32770' and user32.IsWindowVisible(ctypes.c_void_p(handle)):
+            found.append(handle)
+        return True
+
+    user32.EnumWindows(look, 0)
+    return bool(found)
+
+
 class Program:
     def __init__(self, folder, out, name, options, files=()):
         self.out, self.name = out, name
@@ -129,6 +147,12 @@ class Program:
 
     def save(self, target, name):
         """Answer the question for the name of a file and wait until it is there"""
+        # The first one of the system takes its time, and loses what is typed before
+        for _ in range(40):
+            if dialog(self.process.pid):
+                break
+            time.sleep(.5)
+        time.sleep(3)
         self.key(0x11, ord('A'))
         self.type(target)
         self.key(0x0D, wait=3)
