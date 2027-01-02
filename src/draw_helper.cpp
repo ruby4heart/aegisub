@@ -50,13 +50,12 @@ class ScriptText final : public SubtitlesProvider {
 public:
 	std::string text;
 	void DrawSubtitles(VideoFrame&, double) override { }
-	using SubtitlesProvider::LoadSubtitles;
 };
 }
 
 std::string DrawHelper::GetScript(AssFile& subs) {
 	ScriptText script;
-	script.LoadSubtitles(&subs);
+	static_cast<SubtitlesProvider&>(script).LoadSubtitles(&subs);
 	// LoadText adds the mark at the beginning again
 	return script.text.compare(0, 3, "\xEF\xBB\xBF") == 0 ? script.text.substr(3) : script.text;
 }
