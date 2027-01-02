@@ -44,6 +44,7 @@
 #include "compat.h"
 #include "crash_writer.h"
 #include "dialogs.h"
+#include "draw_helper.h"
 #include "export_fixstyle.h"
 #include "export_framerate.h"
 #include "format.h"
@@ -76,6 +77,7 @@
 
 #include <boost/interprocess/streams/bufferstream.hpp>
 #include <filesystem>
+#include <fstream>
 #include <optional>
 #include <wx/clipbrd.h>
 #include <wx/fontenum.h>
@@ -253,6 +255,14 @@ bool AegisubApp::OnInit() {
 	(void)wxLog::GetActiveTarget();
 
 	agi::util::InitLocale();
+
+	// Started by another Aegisub which draws faster with some help
+	if (auto const& args = argv.GetArguments(); args.size() == 3 && args[1] == draw_helper_argument) {
+		try { RunDrawHelper(from_wx(args[2])); }
+		catch (...) { }
+		SetErrorExitCode(0);
+		return false;
+	}
 
 	agi::dispatch::Init([](agi::dispatch::Thunk f) {
 		auto evt = new ValueEvent<agi::dispatch::Thunk>(EVT_CALL_THUNK, -1, std::move(f));
@@ -483,6 +493,20 @@ bool AegisubApp::OnInit() {
 				if (answer == 0 && frames[0]->context->project->LoadUnfinished(file.marker, file.copy, file.original)) SettleEffects(frames[0]->context.get());
 				if (answer == 1)
 					for (auto const& other : all) agi::fs::Remove(other.marker);
+			});
+		// Used to find out how long it takes: "quality,drawers,kind;file", makes a video of the files and ends
+		if (wxString wanted; wxGetEnv("AEGISUB_FX_ENCODE", &wanted))
+			CallAfter([=, this] {
+				auto c = frames[0]->context.get();
+				FxExport what;
+				int output = 0;
+				sscanf(from_wx(wanted).c_str(), "%d,%d,%d", &what.quality, &what.drawers, &output);
+				what.output = static_cast<FxOutput>(output);
+				what.target = from_wx(wanted.AfterFirst(';'));
+				bool ok = c->project->VideoProvider() && ExportFx(c, what, frames[0]);
+				std::ofstream(agi::fs::path(what.target) += ".txt") << (ok ? "done\n" : "failed\n") << what.report;
+				SetErrorExitCode(ok ? 0 : 1);
+				ExitMainLoop();
 			});
 	}
 	catch (agi::Exception const& e) {

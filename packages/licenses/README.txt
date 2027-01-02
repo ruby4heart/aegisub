@@ -6,6 +6,8 @@ Aegisub             BSD                 https://github.com/ruby4heart/aegisub (b
 VSFilterMod         GPL 3               https://github.com/Masaiki/VSFilterMod
 FFmpeg 8.1          LGPL 2.1 / GPL 3    https://ffmpeg.org  (ffmpeg.exe is a GPL build, see tools/build-ffmpeg.sh)
 x264 stable         GPL 2 or later      https://code.videolan.org/videolan/x264
+nv-codec-headers 11 MIT                 https://github.com/FFmpeg/nv-codec-headers  (in ffmpeg.exe, for NVIDIA cards)
+AMF headers 1.4.36  MIT                 https://github.com/GPUOpen-LibrariesAndSDKs/AMF  (in ffmpeg.exe, for AMD cards)
 FFMS2               MIT / GPL           https://github.com/FFMS/ffms2
 libass 0.17.5       ISC                 https://github.com/libass/libass
 wxWidgets 3.3.4     wxWindows Licence   https://www.wxwidgets.org

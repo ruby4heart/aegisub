@@ -89,6 +89,7 @@ class AsyncVideoProvider {
 	/// Timecodes used to find out which frames a line is visible on
 	agi::vfr::Framerate timecodes;
 
+	std::atomic<bool> prefetch_paused{ false };
 	void PrefetchStep(uint_fast32_t req_version, int current, int next, int last, int reported);
 	void ForgetLine(AssDialogue const& line);
 
@@ -140,6 +141,8 @@ public:
 	///
 	/// Stops as soon as anything else is requested
 	void Prefetch(int current, int first, int last);
+	/// Don't render anything in the background for now, something else needs the time
+	void PausePrefetch(bool pause) { prefetch_paused = pause; }
 	/// Inclusive ranges of frames which can be shown without rendering subtitles
 	std::vector<std::pair<int, int>> GetPrefetched() const { return overlay.Ranges(); }
 	void SetPrefetchLimit(size_t bytes);

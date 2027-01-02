@@ -334,7 +334,7 @@ void AsyncVideoProvider::Prefetch(int current, int first, int last) {
 
 void AsyncVideoProvider::PrefetchStep(uint_fast32_t req_version, int current, int next, int last, int reported) {
 	// Anything the user does is more important than this
-	if (req_version < version) return;
+	if (req_version < version || prefetch_paused) return;
 
 	while (next <= last && overlay.Contains(next)) ++next;
 	bool done = next > last;

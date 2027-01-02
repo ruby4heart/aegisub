@@ -1739,8 +1739,20 @@ struct Problem {
 
 class ExportPage final : public SimplePage {
 	wxPanel *checks = nullptr;
-	flat::Chips *quality, *sound;
+	flat::Chips *quality, *sound, *encoder;
+	flat::Text *card_text; ///< Can the graphics card help?
+	wxTimer look;
 	flat::Card *video, *transparent, *clip, *lyrics;
+
+	void ShowGraphicsCard() {
+		bool known = true;
+		wxString brief = _("Takes longer"), all = _("The processor encodes the video. That takes longer.");
+		if (encoder->GetSelection() == 0) all = DescribeGraphicsCard(c, known, &brief);
+		card_text->SetText(brief);
+		card_text->SetToolTip(all);
+		encoder->SetToolTip(all);
+		if (!known) look.StartOnce(300);
+	}
 
 	std::vector<Problem> FindProblems() {
 		std::vector<Problem> ret;
@@ -1945,7 +1957,7 @@ class ExportPage final : public SimplePage {
 		if (!agi::fs::HasExtension(what.target, type)) what.target += "." + type;
 		if (!ExportFx(c, what, &view)) return;
 		int answer = flat::Ask(&view, GETBUNDLE(easy_done, 24), what.output == FxOutput::GIF ? _("Your picture is ready") : _("Your video is ready"),
-			what.target.wstring() + (what.output == FxOutput::OVERLAY ? "\n\n" + _("Put it on a track above your video in the other program. Everything around the text is transparent.") : wxString()),
+			wxString(what.target.wstring()) + "\n" + what.took + (what.output == FxOutput::OVERLAY ? "\n\n" + _("Put it on a track above your video in the other program. Everything around the text is transparent.") : wxString()),
 			{what.output == FxOutput::OVERLAY ? _("OK") : _("Watch it"), _("Open its folder"), _("Close")});
 		if (answer == 0 && what.output != FxOutput::OVERLAY) wxLaunchDefaultApplication(what.target.wstring());
 		if (answer == 1) wxLaunchDefaultApplication(what.target.parent_path().wstring());
@@ -2006,21 +2018,36 @@ public:
 		rows->AddSpacer(gap);
 		rows->Add(video, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, pad));
 		auto choices = new wxFlexGridSizer(2, gap, gap);
-		auto add = [&](wxString const& label, std::vector<wxString> const& options) {
+		auto add = [&](wxString const& label, std::vector<wxString> const& options, std::function<void ()> change = [] { }) {
 			auto text = new flat::Text(this, label, flat::Text::DIM);
 			text->SetMinSize(wxSize(GetTextExtent(label).x + FromDIP(4), GetCharHeight() + FromDIP(4)));
-			auto chips = new flat::Chips(this, options, false, [] { });
+			auto chips = new flat::Chips(this, options, false, change);
 			chips->SetMinSize(FromDIP(wxSize(300, 26)));
 			choices->Add(text, wxSizerFlags().Center());
-			choices->Add(chips, wxSizerFlags().Center());
+			choices->Add(chips, wxSizerFlags().CenterVertical());
 			return chips;
 		};
 		quality = add(_("Quality"), {_("Small file"), _("Good"), _("Best")});
 		quality->SetSelection(1);
 		sound = add(_("Sound"), {_("As it is"), _("Without the voice (karaoke)")});
 		sound->SetSelection(0);
+		encoder = add(_("Encode with"), {_("Graphics card"), _("Processor")}, [this] {
+			OPT_SET("Video/Export/Graphics Card")->SetBool(encoder->GetSelection() == 0);
+			ShowGraphicsCard();
+		});
+		encoder->SetSelection(OPT_GET("Video/Export/Graphics Card")->GetBool() ? 0 : 1);
+		look.Bind(wxEVT_TIMER, [this](wxTimerEvent&) { ShowGraphicsCard(); });
+		// What it means for this computer is next to it
+		card_text = new flat::Text(this, " ", flat::Text::LABEL);
+		auto both = new wxBoxSizer(wxHORIZONTAL);
+		choices->Detach(encoder);
+		encoder->SetMinSize(wxSize(GetTextExtent(_("Graphics card") + _("Processor")).x + FromDIP(2 * 24 + 8), FromDIP(26)));
+		both->Add(encoder, wxSizerFlags().Center());
+		both->Add(card_text, wxSizerFlags(1).Center().Border(wxLEFT, FromDIP(10)));
+		choices->Add(both, wxSizerFlags().Expand());
+		choices->AddGrowableCol(1, 1);
 		rows->AddSpacer(gap);
-		rows->Add(choices, wxSizerFlags().Border(wxLEFT | wxRIGHT, pad));
+		rows->Add(choices, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, pad));
 		rows->AddSpacer(FromDIP(16));
 		auto more = new wxGridSizer(2, gap, gap);
 		auto card = [&](wxBitmapBundle const& icon, wxString const& title, wxString const& text, std::function<void ()> work) {
@@ -2038,7 +2065,11 @@ public:
 		rows->AddStretchSpacer();
 	}
 
-	void Enter() override { MakeChecks(); }
+	void Enter() override {
+		MakeChecks();
+		encoder->SetSelection(OPT_GET("Video/Export/Graphics Card")->GetBool() ? 0 : 1);
+		ShowGraphicsCard();
+	}
 	void OnChange() override { MakeChecks(); }
 	wxWindow *Find(std::string const& name) override { return name == "video" ? static_cast<wxWindow *>(video) : name == "checks" ? static_cast<wxWindow *>(checks) : name == "transparent" ? transparent : name == "clip" ? clip : name == "lyrics" ? lyrics : nullptr; }
 	void Do(std::string const& what) override {

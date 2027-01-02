@@ -39,9 +39,11 @@
 #include "options.h"
 #include "utils.h"
 #include "video_frame.h"
+#include "yuv_convert.h"
 
 #include <libaegisub/fs.h>
 
+#include <optional>
 #include <string_view>
 
 using agi::ycbcr_matrix;
@@ -74,6 +76,30 @@ bool IsHDRFrame(const FFMS_Frame *frame) {
 	return false;
 }
 
+/// Bits of each value if YuvToRgb knows this kind of picture, otherwise 0
+int GetBits(FFMS_Frame const& frame) {
+	static const int usual = FFMS_GetPixFmt("yuv420p"), full = FFMS_GetPixFmt("yuvj420p"), ten = FFMS_GetPixFmt("yuv420p10le");
+	if (frame.EncodedWidth % 2 || frame.EncodedHeight % 2 || frame.EncodedWidth < 16 || frame.EncodedHeight < 8) return 0;
+	return frame.EncodedPixelFormat == usual || frame.EncodedPixelFormat == full ? 8 : frame.EncodedPixelFormat == ten ? 10 : 0;
+}
+
+/// The same factors as swscale has, or nothing for unusual ones
+std::optional<RgbToYuv::Matrix> GetMatrix(ycbcr::header_colorspace space) {
+	RgbToYuv::Matrix ret;
+	ret.full = space.range == ycbcr_range::JPEG;
+	switch (space.matrix) {
+		case ycbcr_matrix::BT709: break;
+		case ycbcr_matrix::Unspecified:
+		case ycbcr_matrix::SMPTE170M:
+		case ycbcr_matrix::BT470BG: ret.red = .299, ret.blue = .114; break;
+		case ycbcr_matrix::FCC: ret.red = .3, ret.blue = .11; break;
+		case ycbcr_matrix::SMPTE240M: ret.red = .212, ret.blue = .087; break;
+		case ycbcr_matrix::BT2020_NCL: ret.red = .2627, ret.blue = .0593; break;
+		default: return std::nullopt;
+	}
+	return ret;
+}
+
 /// @class FFmpegSourceVideoProvider
 /// @brief Implements video loading through the FFMS library.
 class FFmpegSourceVideoProvider final : public VideoProvider, FFmpegSourceProvider {
@@ -90,6 +116,13 @@ class FFmpegSourceVideoProvider final : public VideoProvider, FFmpegSourceProvid
 	ycbcr::header_colorspace ColorSpace;   ///< color space currently used to convert the video to RGB
 
 	bool HDR = false;
+
+	/// Get the pictures as they are in the file and convert them here, which
+	/// is a lot faster. Only for the usual kinds of videos.
+	bool direct = false;
+	std::optional<YuvToRgb> converter; ///< For the present colour space
+	int converter_bits = 0;
+	void UseLibrary();
 
 	char FFMSErrMsg[1024];          ///< FFMS error message
 	FFMS_ErrorInfo ErrInfo;         ///< FFMS error codes/messages
@@ -110,6 +143,8 @@ public:
 			throw VideoOpenError(std::string("Failed to set input format: ") + ErrInfo.Buffer);
 
 		ColorSpace = {CM, CR};
+		converter.reset();
+		if (direct && !GetMatrix(ColorSpace)) UseLibrary();
 	}
 
 	int GetFrameCount() const override             { return VideoInfo->NumFrames; }
@@ -245,11 +280,9 @@ void FFmpegSourceVideoProvider::LoadVideo(agi::fs::path const& filename, ycbcr::
 	VideoColorSpace = {static_cast<ycbcr_matrix>(TempFrame->ColorSpace), static_cast<ycbcr_range>(TempFrame->ColorRange)};
 	HDR = IsHDRFrame(TempFrame);
 
+	direct = GetBits(*TempFrame) != 0;
 	SetColorSpace(colormatrix);
-
-	const int TargetFormat[] = { FFMS_GetPixFmt("bgra"), -1 };
-	if (FFMS_SetOutputFormatV2(VideoSource, TargetFormat, Width, Height, FFMS_RESIZER_BICUBIC, &ErrInfo))
-		throw VideoOpenError(std::string("Failed to set output format: ") + ErrInfo.Buffer);
+	if (!direct) UseLibrary();
 
 	// get frame info data
 	FFMS_Track *FrameData = FFMS_GetTrackFromVideo(VideoSource);
@@ -280,6 +313,14 @@ void FFmpegSourceVideoProvider::LoadVideo(agi::fs::path const& filename, ycbcr::
 		Timecodes = agi::vfr::Framerate(TimecodesVector);
 }
 
+/// Let the library convert the colours
+void FFmpegSourceVideoProvider::UseLibrary() {
+	direct = false;
+	const int TargetFormat[] = { FFMS_GetPixFmt("bgra"), -1 };
+	if (FFMS_SetOutputFormatV2(VideoSource, TargetFormat, Width, Height, FFMS_RESIZER_BICUBIC, &ErrInfo))
+		throw VideoOpenError(std::string("Failed to set output format: ") + ErrInfo.Buffer);
+}
+
 void FFmpegSourceVideoProvider::GetFrame(int n, VideoFrame &out) {
 	n = mid(0, n, GetFrameCount() - 1);
 
@@ -287,24 +328,43 @@ void FFmpegSourceVideoProvider::GetFrame(int n, VideoFrame &out) {
 	if (!frame)
 		throw VideoDecodeError(std::string("Failed to retrieve frame: ") +  ErrInfo.Buffer);
 
-	out.data.assign(frame->Data[0], frame->Data[0] + frame->Linesize[0] * Height);
+	// The kind of picture can change in the middle of some files
+	if (int bits = direct ? GetBits(*frame) : 0; direct && (!bits || frame->EncodedWidth != Width || frame->EncodedHeight != Height)) {
+		UseLibrary();
+		frame = FFMS_GetFrame(VideoSource, n, &ErrInfo);
+		if (!frame)
+			throw VideoDecodeError(std::string("Failed to retrieve frame: ") +  ErrInfo.Buffer);
+	}
+	else if (direct) {
+		if (!converter || converter_bits != bits) {
+			converter.emplace(*GetMatrix(ColorSpace), Width, Height, bits);
+			converter_bits = bits;
+		}
+		out.data.resize(static_cast<size_t>(Width) * Height * 4);
+		converter->Convert(frame->Data, frame->Linesize, out.data.data());
+		out.pitch = Width * 4;
+	}
+	if (!direct) {
+		out.data.assign(frame->Data[0], frame->Data[0] + frame->Linesize[0] * Height);
+		out.pitch = frame->Linesize[0];
+	}
 	out.flipped = false;
 	out.width = Width;
 	out.height = Height;
-	out.pitch = frame->Linesize[0];
+	const int pitch = out.pitch;
 
 	// Handle flip
 	if (VideoInfo->Flip > 0)
 		for (int x = 0; x < Height; ++x)
 			for (int y = 0; y < Width / 2; ++y)
 				for (int ch = 0; ch < 4; ++ch)
-					std::swap(out.data[frame->Linesize[0] * x + 4 * y + ch], out.data[frame->Linesize[0] * x + 4 * (Width - 1 - y) + ch]);
+					std::swap(out.data[pitch * x + 4 * y + ch], out.data[pitch * x + 4 * (Width - 1 - y) + ch]);
 
 	else if (VideoInfo->Flip < 0)
 		for (int x = 0; x < Height / 2; ++x)
 			for (int y = 0; y < Width; ++y)
 				for (int ch = 0; ch < 4; ++ch)
-					std::swap(out.data[frame->Linesize[0] * x + 4 * y + ch], out.data[frame->Linesize[0] * (Height - 1 - x) + 4 * y + ch]);
+					std::swap(out.data[pitch * x + 4 * y + ch], out.data[pitch * (Height - 1 - x) + 4 * y + ch]);
 
 	// Handle rotation
 	if (VideoInfo->Rotation % 360 == 180 || VideoInfo->Rotation % 360 == -180) {
@@ -313,7 +373,7 @@ void FFmpegSourceVideoProvider::GetFrame(int n, VideoFrame &out) {
 		for (int x = 0; x < Height; ++x)
 			for (int y = 0; y < Width; ++y)
 				for (int ch = 0; ch < 4; ++ch)
-					out.data[4 * (Width * x + y) + ch] = data[frame->Linesize[0] * (Height - 1 - x) + 4 * (Width - 1 - y) + ch];
+					out.data[4 * (Width * x + y) + ch] = data[pitch * (Height - 1 - x) + 4 * (Width - 1 - y) + ch];
 		out.pitch = 4 * Width;
 	}
 	else if (VideoInfo->Rotation % 180 == 90 || VideoInfo->Rotation % 360 == -270) {
@@ -322,7 +382,7 @@ void FFmpegSourceVideoProvider::GetFrame(int n, VideoFrame &out) {
 		for (int x = 0; x < Width; ++x)
 			for (int y = 0; y < Height; ++y)
 				for (int ch = 0; ch < 4; ++ch)
-					out.data[4 * (Height * x + y) + ch] = data[frame->Linesize[0] * y + 4 * (Width - 1 - x) + ch];
+					out.data[4 * (Height * x + y) + ch] = data[pitch * y + 4 * (Width - 1 - x) + ch];
 		out.width = Height;
 		out.height = Width;
 		out.pitch = 4 * Height;
@@ -333,7 +393,7 @@ void FFmpegSourceVideoProvider::GetFrame(int n, VideoFrame &out) {
 		for (int x = 0; x < Width; ++x)
 			for (int y = 0; y < Height; ++y)
 				for (int ch = 0; ch < 4; ++ch)
-					out.data[4 * (Height * x + y) + ch] = data[frame->Linesize[0] * (Height - 1 - y) + 4 * x + ch];
+					out.data[4 * (Height * x + y) + ch] = data[pitch * (Height - 1 - y) + 4 * x + ch];
 		out.width = Height;
 		out.height = Width;
 		out.pitch = 4 * Height;

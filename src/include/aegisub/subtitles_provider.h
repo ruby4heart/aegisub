@@ -63,6 +63,9 @@ public:
 namespace agi { class BackgroundRunner; }
 
 struct SubtitlesProviderFactory {
-	static std::unique_ptr<SubtitlesProvider> GetProvider(agi::BackgroundRunner *br);
+	/// @param[out] used Name of the one which was really created
+	static std::unique_ptr<SubtitlesProvider> GetProvider(agi::BackgroundRunner *br, std::string *used = nullptr);
+	/// Get this one or throw
+	static std::unique_ptr<SubtitlesProvider> GetExactly(std::string const& name);
 	static std::vector<std::string> GetClasses();
 };

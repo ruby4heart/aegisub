@@ -83,6 +83,11 @@ void VideoController::UpdatePrefetchLimit() {
 	SchedulePrefetch();
 }
 
+void VideoController::PausePrefetch(bool pause) {
+	if (provider) provider->PausePrefetch(pause);
+	if (!pause) SchedulePrefetch();
+}
+
 void VideoController::SchedulePrefetch() {
 	if (provider && !IsPlaying())
 		prefetch.StartOnce(350);

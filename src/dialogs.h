@@ -83,11 +83,20 @@ struct FxExport {
 	int quality = 1;          ///< 0: small file, 1: good, 2: best
 	int start = 0, end = 0;   ///< In milliseconds, everything if both are 0
 	bool music_only = false;  ///< Take the voice out of the sound
+	int drawers = 0;          ///< How many draw subtitles at the same time, 0 to find out
+	std::string report;       ///< How long it took and why
+	wxString took;            ///< The same for people
 };
 /// Make a video with subtitles without any questions
 /// @return Did it work? Shows the error if there was one.
 /// @param wanted The target becomes the file which was really written
 bool ExportFx(agi::Context *c, FxExport& wanted, wxWindow *parent);
+/// Tell if the graphics card is going to help with a video of this size
+///
+/// Finding out happens in the background, so ask again when it isn't known yet.
+/// @param[out] known Is this the final answer?
+/// @param[out] brief The same with a few words
+wxString DescribeGraphicsCard(agi::Context *c, bool& known, wxString *brief = nullptr);
 /// @param effect Id of an effect to try
 void ShowFxStudio(agi::Context *c, std::string const& effect = "");
 /// Look at earlier versions of the subtitles

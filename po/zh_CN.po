@@ -10268,3 +10268,72 @@ msgstr "找出前一句特效还没走完、下一句就出来的地方，再决
 
 msgid "Choose again"
 msgstr "重新选"
+
+#, c-format
+msgid "Encode video with %s"
+msgstr "用 %s 导出视频"
+
+msgid "Trying out the graphics card..."
+msgstr "正在试用显卡……"
+
+msgid "The graphics card has a problem. Starting again without it..."
+msgstr "显卡出了点问题，改用处理器重新开始……"
+
+#, c-format
+msgid "%d seconds"
+msgstr "%d 秒"
+
+#, c-format
+msgid "%d:%02d minutes"
+msgstr "%d 分 %02d 秒"
+
+#, c-format
+msgid "It took %s."
+msgstr "用了 %s。"
+
+#, c-format
+msgid "It took %s with the help of %s."
+msgstr "用了 %s，由 %s 加速。"
+
+msgid "The processor does this kind of file."
+msgstr "这种文件用处理器来做。"
+
+msgid "The processor encodes the video. That takes longer."
+msgstr "只用处理器导出，会慢一些。"
+
+msgid "Encode with"
+msgstr "加速"
+
+msgid "Graphics card"
+msgstr "用显卡"
+
+msgid "Processor"
+msgstr "只用处理器"
+
+msgid "Trying out if the graphics card can help..."
+msgstr "正在看看显卡能不能帮忙……"
+
+#, c-format
+msgid "%s helps, so it goes a lot faster."
+msgstr "%s 会帮忙，导出快很多。"
+
+msgid "The graphics card could help, but its driver is too old. The processor does it until the driver is updated."
+msgstr "显卡本来可以帮忙，但驱动太旧了。更新显卡驱动就能加速，现在先用处理器。"
+
+msgid "The graphics card of this computer can't do this, so the processor does it."
+msgstr "这台电脑的显卡帮不上忙，会用处理器来导出。"
+
+msgid "Trying it out..."
+msgstr "正在试……"
+
+msgid "Needs a newer driver"
+msgstr "显卡驱动太旧"
+
+msgid "Not possible here"
+msgstr "这台电脑用不上"
+
+msgid "Takes longer"
+msgstr "会慢一些"
+
+msgid "The program which makes the video has stopped without giving a reason. Please try again. If it happens every time, an antivirus program may be blocking ffmpeg.exe."
+msgstr "制作视频的程序突然停了，没有说明原因。请再试一次。如果每次都这样，可能是杀毒软件拦住了 ffmpeg.exe。"

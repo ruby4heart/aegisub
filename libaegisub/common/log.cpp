@@ -22,6 +22,7 @@
 
 #include <boost/range/algorithm/remove_if.hpp>
 #include <chrono>
+#include <cstring>
 #include <fstream>
 
 namespace agi::log {
@@ -93,7 +94,9 @@ Message::Message(const char *section, Severity severity, const char *file, const
 }
 
 Message::~Message() {
-	sm.message = std::string(buffer, (std::string::size_type)msg.tellp());
+	// There is no position after writing more than fits
+	auto size = static_cast<std::streamoff>(msg.tellp());
+	sm.message = size < 0 ? std::string(buffer, strnlen(buffer, sizeof buffer)) : std::string(buffer, static_cast<size_t>(size));
 	agi::log::log->Log(sm);
 }
 

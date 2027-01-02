@@ -633,6 +633,9 @@
 			},
 			"Pattern" : false
 		},
+		"Export" : {
+			"Graphics Card" : true
+		},
 		"PlayRes Mismatch" : 0,
 		"Last PlayRes Mismatch Choice" : 0,
 		"Untagged Matrix Warning" : true,

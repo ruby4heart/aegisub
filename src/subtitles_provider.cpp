@@ -25,8 +25,11 @@
 #include "options.h"
 #include "subtitles_provider_csri.h"
 
-#include <mutex>
 #include "subtitles_provider_libass.h"
+
+#include <libaegisub/exception.h>
+
+#include <mutex>
 
 namespace {
 	struct factory {
@@ -52,7 +55,7 @@ std::vector<std::string> SubtitlesProviderFactory::GetClasses() {
 	return ::GetClasses(factories());
 }
 
-std::unique_ptr<SubtitlesProvider> SubtitlesProviderFactory::GetProvider(agi::BackgroundRunner *br) {
+std::unique_ptr<SubtitlesProvider> SubtitlesProviderFactory::GetProvider(agi::BackgroundRunner *br, std::string *used) {
 	auto preferred = OPT_GET("Subtitle/Provider")->GetString();
 	auto sorted = GetSorted(factories(), preferred);
 
@@ -60,7 +63,10 @@ std::unique_ptr<SubtitlesProvider> SubtitlesProviderFactory::GetProvider(agi::Ba
 	for (auto factory : sorted) {
 		try {
 			auto provider = factory->create(factory->subtype, br);
-			if (provider) return provider;
+			if (provider) {
+				if (used) *used = factory->name;
+				return provider;
+			}
 		}
 		catch (agi::UserCancelException const&) { throw; }
 		catch (agi::Exception const& err) { error += factory->name + ": " + err.GetMessage() + "\n"; }
@@ -68,6 +74,12 @@ std::unique_ptr<SubtitlesProvider> SubtitlesProviderFactory::GetProvider(agi::Ba
 	}
 
 	throw error;
+}
+
+std::unique_ptr<SubtitlesProvider> SubtitlesProviderFactory::GetExactly(std::string const& name) {
+	for (auto const& factory : factories())
+		if (factory.name == name) return factory.create(factory.subtype, nullptr);
+	throw agi::EnvironmentError("There is no renderer " + name);
 }
 
 void SubtitlesProvider::LoadSubtitles(AssFile *subs, int time) {

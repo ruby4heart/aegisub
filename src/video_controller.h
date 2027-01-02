@@ -129,6 +129,9 @@ public:
 	/// Is the video currently playing?
 	bool IsPlaying() const { return playback.IsRunning(); }
 
+	/// Don't draw frames in advance as long as something else needs the time
+	void PausePrefetch(bool pause);
+
 	/// Get the current frame number
 	int GetFrameN() const { return frame_n; }
 

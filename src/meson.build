@@ -35,6 +35,7 @@ aegisub_src = files(
     'auto4_lua_progresssink.cpp',
     'base_grid.cpp',
     'charset_detect.cpp',
+    'child_process.cpp',
     'colorspace.cpp',
     'colour_button.cpp',
     'command/app.cpp',
@@ -92,6 +93,7 @@ aegisub_src = files(
     'dialog_video_details.cpp',
     'dialog_video_properties.cpp',
     'download.cpp',
+    'draw_helper.cpp',
     'export_fixstyle.cpp',
     'export_framerate.cpp',
     'fft.cpp',
@@ -99,6 +101,7 @@ aegisub_src = files(
     'easy_colour.cpp',
     'font_picker.cpp',
     'frame_main.cpp',
+    'frame_maker.cpp',
     'fx_apply.cpp',
     'fx_arrange.cpp',
     'fx_board.cpp',
@@ -189,6 +192,7 @@ aegisub_src = files(
     'version.cpp',
     'video_box.cpp',
     'video_controller.cpp',
+    'video_encoder.cpp',
     'video_display.cpp',
     'video_frame.cpp',
     'video_out_gl.cpp',
@@ -206,6 +210,7 @@ aegisub_src = files(
     'visual_tool_rotatez.cpp',
     'visual_tool_scale.cpp',
     'visual_tool_vector_clip.cpp',
+    'yuv_convert.cpp',
 )
 
 if host_machine.system() == 'darwin'
